@@ -312,9 +312,9 @@ export function createItemEntry(env: ItemEnv, first: Item): Entry<Item> {
       shown = item;
       // Hover, focus and the page's marks.
       const range = item.source;
-      const state = range ? linkState(outer(), range) : { linked: false, marked: false };
-      frame.classList.toggle("pg-linked", state.linked);
-      frame.classList.toggle("pg-marked", state.marked);
+      const { linked, marked } = linkState(range && outer());
+      frame.classList.toggle("pg-linked", !!range && linked(range));
+      frame.classList.toggle("pg-marked", !!range && marked(range));
       paintBand(frame, outer(), range ? [range] : []);
       // The actions: buttons that act on this item while it is live.
       const list = item.actions ?? [];

@@ -123,16 +123,30 @@ export function paintBand(
     );
 }
 
-/** Whether a part with `range` is linked now (hover, here or in another output) or marked by the page. */
+/**
+ * Whether a part with a range is linked now (the reader is `at` a place of it, or a part here or in another
+ * output links to it) or marked by the page. The linker is read at the first range asked for and once for them
+ * all; with no range it is not read, since that loads the `marks` feature.
+ */
 export function linkState(
   linker: Linker | undefined,
-  range: Range,
-): { linked: boolean; marked: boolean } {
-  const hovered = linker?.hovered();
+  at = (linker: Linker | undefined) => linker?.hovered(),
+): Record<"linked" | "marked", (range: Range) => boolean> {
+  const read = () => ({
+    at: at(linker),
+    linked: linker?.linked?.() ?? [],
+    marked: linker?.marked?.() ?? [],
+  });
+  let state: ReturnType<typeof read> | undefined;
+  const now = () => {
+    state ??= read();
+    return state;
+  };
   return {
-    linked:
-      (!!hovered && rangeHas(range, hovered)) ||
-      (linker?.linked?.() ?? []).some((r) => rangesOverlap(r, range)),
-    marked: (linker?.marked?.() ?? []).some((r) => rangesOverlap(r, range)),
+    linked: (range) => {
+      const { at, linked } = now();
+      return (!!at && rangeHas(range, at)) || linked.some((r) => rangesOverlap(r, range));
+    },
+    marked: (range) => now().marked.some((r) => rangesOverlap(r, range)),
   };
 }

@@ -312,6 +312,11 @@ const itemParts = (): Member[] => [
   m("item-svg", "", "An SVG image."),
   m("item-image", "", "An image of pixels (PNG, JPEG, WebP), or its text where it is not drawn."),
   m(
+    "area",
+    "",
+    "A part of a picture that shows a part of the code: a button over it, with no look of its own until it is linked, marked or focused.",
+  ),
+  m(
     "item-file",
     "",
     "A file the program hands the reader: its name, its size, Download (`action`).",

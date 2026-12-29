@@ -11,6 +11,9 @@
 // - the run's args, if the page gave any (D52);
 // - for a first line `play`, only a sound (D258): half a second of a tone for each line, and a cue that
 //   says the line and names its place, the first one as long as two;
+// - for a first line `areas`, only two pictures with areas (D268): a wide drawing with a part for each
+//   word of the lines, all their places its ranges, the first word's around the others, and an image of
+//   pixels with the third line's;
 // - for a line `print`, a text before all this and ten after it, one every 200 ms;
 // - steps for a renderer of its own that links (renderers/steps.js, D53).
 // Written without this repo's libraries.
@@ -34,8 +37,38 @@ function tone(seconds) {
       "\x01\0\x08\0" + "data" + u32(samples.length) + samples,
   );
 }
+function pictures(lines) {
+  var words = lines.filter(function (line, i) { return lines.indexOf(line) === i; });
+  var area = function (word, box) {
+    var ranges = lines.flatMap(function (line, i) { return line === word ? [lineRange(i, line)] : []; });
+    return { box: box, ranges: ranges, label: "the word " + word };
+  };
+  var boxes = words.map(function (word, i) { return i === 0 ? [-100, 0, 1600, 100] : [i * 700 - 600, 20, 200, 60]; });
+  var drawn = boxes.map(function (b, i) {
+    return '<rect x="' + b[0] + '" y="' + b[1] + '" width="' + b[2] + '" height="' + b[3] + '" fill="' +
+      (i === 0 ? "none" : "var(--pg-border)") + '"/>';
+  });
+  return [
+    {
+      kind: "image/svg+xml",
+      data: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-100 0 1600 100"><title>The words</title>' + drawn.join("") + "</svg>",
+      areas: words.map(function (word, i) { return area(word, boxes[i]); }),
+    },
+    {
+      kind: "image/png",
+      data: {
+        base64: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+        alt: "A green square",
+        width: 100,
+        height: 100,
+      },
+      areas: [area(lines[2], [50, 0, 50, 100])],
+    },
+  ];
+}
 function items(text) {
   var lines = text.split("\n");
+  if (lines[0] === "areas") return pictures(lines);
   if (lines[0] === "play")
     return [
       {

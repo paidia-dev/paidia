@@ -93,7 +93,8 @@ const view: ItemViewFactory = (host, first, ctx) => {
 
   /** Sets the classes of the mapped ranges: hovered here or linked now, and marked. */
   function refresh(): void {
-    const states = mappings().map((m) => linkState(ctx.linker, m.to));
+    const { linked, marked } = linkState(ctx.linker);
+    const states = mappings().map(({ to }) => ({ linked: linked(to), marked: marked(to) }));
     for (const span of code.querySelectorAll<HTMLElement>(".pg-map")) {
       const maps = (span.dataset["maps"] ?? "").split(" ").map(Number);
       span.classList.toggle(

@@ -761,6 +761,7 @@ the others are as in [Sums](#a-small-language-whole).
 | can check an exercise | `tests` on the output | [Tests](#tests) |
 | shows something about the place of the cursor | `needs` and `follow: "cursor"` on the output | protocol §5.1 |
 | draws, or makes files | the kinds of the output | [Images](#images) and what follows it |
+| draws what the text says, such as a diagram | `areas` on the item, so that a press on a part leads to its line | [Images](#images) |
 | checks a proof sentence by sentence | `features: ["steps", …]` on the variant | [Stepping and goals](#stepping-and-goals) |
 | lets the reader download a whole project | `project` | protocol §2 |
 | has titles in other languages | `l10n` | [Your titles in other languages](#your-titles-in-other-languages) |
@@ -1367,6 +1368,34 @@ function png(bytes: Uint8Array, title: string): Item {
   return { kind: "image/png", data: { base64: btoa(binary), alt: title }, text: title };
 }
 ```
+
+**A picture whose parts lead to the code.** Give the item `areas`, one for each part that shows a part of the text:
+where it is in the drawing, its places in the text, and a few words for a screen reader. The reader points at a bar and
+sees its number marked in the code, or puts the cursor on a number and sees its bar. A press on a bar goes to the number.
+The page marks the areas itself, so the output needs no `follow: "cursor"`. For the bars:
+
+```ts
+import { type PictureArea, positionAt } from "@paidia/protocol";
+
+// In `run` above, in place of its last line:
+const { text } = document;
+const areas = [...text.matchAll(/\S+/g)].map(({ 0: word, index }, i): PictureArea => {
+  const height = Math.max(0, Number(word) || 0);
+  return {
+    // The bar's left, top, width and height, in the units of the drawing.
+    box: [20 * i + 4, 100 - height, 16, height],
+    ranges: [{ start: positionAt(text, index), end: positionAt(text, index + word.length) }],
+    label: `Bar ${i + 1}: ${word}`,
+  };
+});
+return { status: "ok", items: [{ kind: "image/svg+xml", data: svg, text: words, areas }] };
+```
+
+It works the same over a PNG. What a library has laid out it can also tell: Graphviz writes the place of each node as
+JSON: in `pos` its centre `x,y` in points, with `y` upwards, and its `width` and `height` in inches. Its SVG has a margin
+of 4 points around that, so where `H` is the height of the `viewBox`, the `box` is
+`[x + 4 - 36 * width, H - 4 - y - 36 * height, 72 * width, 72 * height]`
+([protocol.md](protocol.md#areas-of-a-picture)).
 
 ### Formulas
 

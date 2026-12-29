@@ -2380,7 +2380,7 @@ export function render(data: unknown, element: HTMLElement, host: {
   // every output mark them. At most 64 ranges, 30 calls a second.
   link(ranges: Range[] | null, options?: { scroll?: boolean }): void;
   // What is linked and marked now (a part hovered anywhere, the page's marks), at once and on
-  // every change: mark your own parts that overlap.
+  // every change, the first 64 ranges of each: mark your own parts that overlap.
   onLinks(handler: (links: { linked: Range[]; marked: Range[] }) => void): void;
 }): void | Promise<void>;
 ```

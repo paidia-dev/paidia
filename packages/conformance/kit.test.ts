@@ -563,6 +563,35 @@ describe.concurrent("the conformance kit", () => {
     );
   });
 
+  it("fails an area that lies nowhere in its picture, or has no name (D268)", async () => {
+    const drawn = async (svg: string, box: number[], other = box, label = "a") => {
+      const ranges = [{ start: { line: 0, character: 0 }, end: { line: 0, character: 1 } }];
+      const areas = [
+        { box, ranges, label: "a" },
+        { box: other, ranges, label },
+      ];
+      const item = { data: svg, areas };
+      const dir = await echo((s) =>
+        s.replace(
+          'kind: "text/plain", data: greeting',
+          `kind: "image/svg+xml", ...${JSON.stringify(item)}`,
+        ),
+      );
+      return report(await checkPackage(dir, options));
+    };
+    expect(await drawn('<svg viewBox="-9 0 20 10"/>', [-9, 0, 5, 5], [0, 11, 5, 5])).toMatch(
+      /FAIL server:js: run on world: .*svg\+xml has an area that nobody sees: area 2, 0 11 5 5, in a picture of -9 0 20 10/,
+    );
+    const moved = '<svg width="9" height="9" viewBox="0 0 20 10" preserveAspectRatio="none"/>';
+    for (const svg of ["<svg/>", moved])
+      expect(await drawn(svg, [0, 0, 5, 5])).toMatch(
+        /svg\+xml has areas, and a page cannot place them/,
+      );
+    expect(await drawn('<svg viewBox="0 0 9 9"/>', [0, 0, 5, 5], [0, 0, 5, 5], " \u200e")).toMatch(
+      /svg\+xml has an area that a screen reader cannot name: area 2/,
+    );
+  });
+
   it("fails a canvas with no words, and one with no image to show in its place (D203)", async () => {
     const kind = "application/vnd.playground.canvas+json";
     const drawn = async (alt: string, ...kinds: string[]) => {

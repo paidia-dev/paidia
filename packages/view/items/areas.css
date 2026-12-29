@@ -1,0 +1,36 @@
+/*
+ * The areas of a picture (docs/plan.md D268): adopted with their chunk, after `playground.css` and in its
+ * cascade layer. Nothing is seen of one until it is linked, marked or has the focus.
+ */
+@layer paidia {
+  /* The line that holds them comes after the picture, which ends its item all the same: no space below the last. */
+  .pg-item-frame:last-child .pg-item:has(+ div > .pg-areas) {
+    margin-bottom: 0;
+  }
+  .pg-area {
+    border-radius: var(--pg-radius-small, var(--pgd-radius-small));
+  }
+  /* A picture may have the line's colour: the line stands off the area, on an opaque ground of the page's. */
+  .pg-area:is(.pg-linked, .pg-marked, :focus-visible) {
+    box-shadow: 0 0 0 5px var(--pg-surface, var(--pgd-surface));
+    outline-offset: 2px;
+  }
+  .pg-area.pg-marked {
+    background: var(--pg-pointed, var(--pgd-pointed));
+  }
+  .pg-area.pg-linked {
+    background: var(--pg-linked, var(--pgd-linked));
+  }
+  /* Solid when linked and dashed when marked, as in the code. */
+  .pg-area.pg-marked:not(:focus-visible) {
+    outline: 2px dashed var(--pg-accent, var(--pgd-accent));
+  }
+  .pg-area.pg-linked:not(:focus-visible) {
+    outline: 2px solid var(--pg-accent, var(--pgd-accent));
+  }
+  @media print {
+    .pg-areas {
+      display: none;
+    }
+  }
+}

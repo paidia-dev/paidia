@@ -4,11 +4,20 @@
  * A picture that is wider than its place (docs/plan.md D236): it is drawn as wide as that, so that the
  * reader sees it whole first, and a button above it shows it at its full size and back. At its full
  * size it scrolls in a box of its own, a tab stop while it does, so that the arrow keys scroll it.
+ *
+ * In the same box lie the areas of a picture that has some (D268), a chunk of their own (`areas.ts`), and then the
+ * box is a group with the picture's name.
  */
 import type { Translator } from "../../core/i18n.ts";
 import { addDefaultSheet } from "../../core/styles.ts";
+import type { Box } from "../../data/areas.ts";
+import type { Item } from "../../protocol/index.ts";
 import { buttonNames, h, set, setText } from "../dom.ts";
+import type { Areas } from "./areas.ts";
 import css from "./full-size.css?raw";
+import type { ItemCtx } from "./types.ts";
+
+const AREAS = { load: () => import("./areas.ts").then((m) => m.areasOver) };
 
 export interface FullSize {
   /** The button and the box around the picture, for the item's place. */
@@ -17,16 +26,23 @@ export interface FullSize {
   wide(width: number): void;
   /** The button's word, in the view's language, and the picture's name. */
   say(t: Translator): void;
+  /** The item's areas and what is linked in them now; `view` is what the picture shows, in their units. */
+  areas(item: Item, view: Box | undefined): void;
   stop(): void;
 }
 
-export function fullSize(picture: HTMLImageElement): FullSize {
+export function fullSize(
+  picture: HTMLImageElement,
+  ctx: Pick<ItemCtx, "linker" | "stale">,
+): FullSize {
   addDefaultSheet(css);
   let width = 0;
   let space = Number.POSITIVE_INFINITY;
   let word = "";
   /** What the reader chose: it stays while the item changes, and while its place is wide enough. */
   let full = false;
+  let over: Promise<Areas | undefined> | undefined;
+  let hasAreas = false;
   const button = h("button", {
     type: "button",
     ...buttonNames("full-size"),
@@ -49,8 +65,8 @@ export function fullSize(picture: HTMLImageElement): FullSize {
     box.classList.toggle("pg-picture-full", scrolls);
     picture.style.width = scrolls ? `${width}px` : "";
     set(box, "tabindex", stop && 0);
-    set(box, "role", stop && "group");
-    set(box, "aria-label", stop && (picture.alt || word));
+    set(box, "role", (stop || hasAreas) && "group");
+    set(box, "aria-label", (stop || hasAreas) && (picture.alt || word));
   };
   const sizes = new ResizeObserver(([entry]) => {
     if (!entry) return;
@@ -70,6 +86,22 @@ export function fullSize(picture: HTMLImageElement): FullSize {
       word = t("fullSize");
       show();
     },
-    stop: () => sizes.disconnect(),
+    areas(item, view) {
+      hasAreas = !!item.areas?.length && !!ctx.linker;
+      show();
+      if (hasAreas)
+        over ??= AREAS.load().then(
+          (areasOver) => areasOver(picture, ctx),
+          (error: unknown) => {
+            console.error("a picture is shown without its areas:", error);
+            return undefined;
+          },
+        );
+      void over?.then((areas) => areas?.update(item.areas, view));
+    },
+    stop() {
+      sizes.disconnect();
+      void over?.then((areas) => areas?.stop());
+    },
   };
 }

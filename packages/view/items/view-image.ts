@@ -17,7 +17,7 @@ import { fullSize } from "./full-size.ts";
 import type { ItemViewFactory } from "./types.ts";
 import css from "./view-image.css?raw";
 
-const view: ItemViewFactory = (host, _, ctx) => {
+const view: ItemViewFactory = (host, first, ctx) => {
   addDefaultSheet(css);
   const attrs = { class: "pg-item pg-item-image", part: "item-image" };
   const text = h("p", attrs);
@@ -28,6 +28,7 @@ const view: ItemViewFactory = (host, _, ctx) => {
   let loaded = false;
   /** The box is the file's own, not the item's: a file the browser turns (by its metadata) has another. */
   let own = false;
+  let latest = first;
 
   const img = h("img", {
     ...attrs,
@@ -44,7 +45,7 @@ const view: ItemViewFactory = (host, _, ctx) => {
       if (url) describe();
     },
   });
-  const size = fullSize(img);
+  const size = fullSize(img, ctx);
   const placed = () => size.nodes[1].parentNode === host;
   const place = () => {
     if (!placed()) host.replaceChildren(...size.nodes);
@@ -55,6 +56,7 @@ const view: ItemViewFactory = (host, _, ctx) => {
     set(img, "height", height);
     img.style.aspectRatio = `${width} / ${height}`;
     size.wide(width);
+    size.areas(latest, [0, 0, width, height]);
   };
   /** The image as text; nothing for an empty `alt`. */
   const describe = (...more: Node[]) =>
@@ -68,6 +70,7 @@ const view: ItemViewFactory = (host, _, ctx) => {
   return {
     update(item) {
       if (!isImage(item)) return;
+      latest = item;
       const { base64, alt, width, height } = item.data;
       set(img, "alt", alt);
       setText(text, alt);

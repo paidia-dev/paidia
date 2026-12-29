@@ -302,6 +302,15 @@ export const MODULES = {
     entry: "view/items/view-image.ts",
     reach: "page",
   },
+  "view-areas": {
+    holds:
+      "the areas of a picture (D268): a button over each part that shows a part of the code, and the keys between them",
+    by: ["a picture with areas"],
+    loads: "item",
+    needs: ["playground"],
+    entry: "view/items/areas.ts",
+    reach: "page",
+  },
   "view-file": {
     holds:
       "the view of a file a program hands the reader (D194): its name, cleaned, its size and a Download button",

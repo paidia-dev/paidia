@@ -47,6 +47,7 @@ To use this skill in another project, copy its directory into that project's `.c
    | asks for input while it runs | `takes`, too | `ctx.input()`, with JSPI around the runtime's blocking read; a host without the feature `input` gives the lines of `stdin` |
    | has choices, such as an optimisation level | `options` | `ctx.options` |
    | shows something about the place of the cursor | `follow: "cursor"` | |
+   | draws what the text says, such as a diagram | | `areas` on the item: its parts lead to the code, and the cursor marks them |
    | keeps its environment between runs | `session: true` | `ctx.session`; `serve()` calls `reset` and `release` |
    | is built with files beside the program, such as a `Cargo.toml` | `project`: what a reader downloads with the code | |
    | is written with symbols that no keyboard has | `editor.abbreviations`, a table of names ("Symbols by name" in Paidia's `docs/guide.md`) | |

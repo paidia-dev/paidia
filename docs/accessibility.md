@@ -104,7 +104,7 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 | 1.4.11 Non-text Contrast (AA) | met | The status icon, the focus ring, the borders of the editor's fields and the lines that mark a text reach 3:1. [More](#1411-non-text-contrast-aa) | T34, T35, T36, T87, T109 |
 | 1.4.12 Text Spacing (AA) | met | With the spacing the criterion asks for, no word is cut, 1000 and 320 px wide (tested in English). | T26 |
 | 1.4.13 Content on Hover or Focus (AA) | met | Escape closes the editor's tooltip, which stays while the pointer is on it, and the detail of a term in an output, which is drawn below the item or at the lower edge of its output. The pointer need not move. | T33, T49, T97, T119 |
-| 2.1.1 Keyboard (A) | met | The controls, the editor, tabs, lists, terms and sliders work by key. A program that reads the pointer alone does not. [More](#211-keyboard-a) | T1, T3, T6, T9, T16, T26, T28, T33, T43, T45, T52, T56, T60, T61, T69, T71, T75, T81, T84, T89, T90, T91, T115, T118, T120 |
+| 2.1.1 Keyboard (A) | met | The controls, the editor, tabs, lists, terms and sliders work by key. A program that reads the pointer alone does not. [More](#211-keyboard-a) | T1, T3, T6, T9, T16, T26, T28, T33, T43, T45, T52, T56, T60, T61, T69, T71, T75, T81, T84, T89, T90, T91, T115, T118, T120, T121 |
 | 2.1.2 No Keyboard Trap (A) | met | Escape, then Tab, leaves the editor, and its description says so. [More](#212-no-keyboard-trap-a) | T1, T6, T10, T71, T81, T90 |
 | 2.1.4 Character Key Shortcuts (A) | met | No control takes a bare letter as its key: a letter typed in the code is text. A program that draws hears letters only while its canvas has the focus. | T7, T40, T71 |
 | 2.2.1 Timing Adjustable (A) | partly | A program that asks for a line waits ten minutes. Then its own time limit counts and a note says so, but the reader cannot extend it. | T39 |
@@ -127,7 +127,7 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 | 3.3.2 Labels or Instructions (A) | met | The code's field says its keys, and each input field has a label. | T1, T6, T20, T21 |
 | 3.3.3 Error Suggestion (AA) | met | The fixes that the language's server offers are listed at the cursor. | T32 |
 | 3.3.4 Error Prevention (Legal, Financial, Data) (AA) | met | Reset can be undone: the same button brings the reader's text back. | T16 |
-| 4.1.2 Name, Role, Value (A) | met | Controls, fields, tabs, terms and the parts of an output that link to the code have a name, a role and a state. [More](#412-name-role-value-a) | T5, T6, T28, T33, T43, T46, T56, T68, T69, T71, T73, T75, T76, T81, T115, T120 |
+| 4.1.2 Name, Role, Value (A) | met | Controls, fields, tabs, terms and the parts of an output that link to the code have a name, a role and a state. [More](#412-name-role-value-a) | T5, T6, T28, T33, T43, T46, T56, T68, T69, T71, T73, T75, T76, T81, T115, T120, T121 |
 | 4.1.3 Status Messages (AA) | partly | The start, end and failure of a run and the results of a press are said, and the focus stays. What is said of a growing output depends on the browser ([below](#known-limits)). [More](#413-status-messages-aa) | T2, T9, T14, T16, T18, T20, T53, T54, T60, T73, T75, T90, T102, T104, T119 |
 
 **Not on the list**, as a playground has none of it or it is the page's own: 1.2.2 to 1.2.5, 1.3.5,
@@ -189,6 +189,7 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 ### 1.4.11 Non-text Contrast (AA)
 
 - This holds in the default look and each preset.
+- The line around an area of a picture stands on a ground of the page's, as the picture has colours of its own.
 - In forced colours each control has a border, and the words of each kind of item, a graph's too, stand out from their ground.
 
 ### 2.1.1 Keyboard (A)
@@ -198,6 +199,8 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 - **A part of an output that links to the code** marks it on focus, and Enter or Space scrolls to it.
 - **What is wider than its output** (a table, a graph, a formula, a picture at its full size) is a tab stop while it is, and the arrow keys
   scroll it. So is an output longer than its pane.
+- **The areas of a picture** that show a part of the code are one tab stop. The arrow keys move between them, and Home and End go to the
+  first and the last. Each marks its places in the code, and Enter or Space goes to the first.
 - **Buttons:** the heads and the pages of a long table, and the number of a note on a line, which Tab reaches from the code.
 - **Sliders:** the width of a drawn web page, the steps of a run and the place in a sound. The last two have the keys a slider has (arrows,
   Home, End, Page Up and Down), and nothing takes one from the page. A press on the words of a sound, or on their place in the code, only
@@ -257,6 +260,8 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 - **Smaller, as the criterion allows:** the head of a column that sorts may be 23 px high, and passes by the distance to the next target. A
   range of code, a term or the number of a note on a line may be narrower than 24 px, as it stands in a line of text.
 - The parts of an output that link to the code are in lines 24 px apart.
+- **The areas of a picture** are as large as what they lie on, since they have to lie there. At its full size they are larger, and the same place can
+  be reached in the code.
 
 ### 3.2.2 On Input (A)
 
@@ -270,6 +275,7 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 
 - **A phrase that points at code** is a button that says whether its mark is kept, and to which line a press goes.
 - **The number of a note on a line** is a button, "Note 1", and the text it opens a dialog of the same name.
+- **An area of a picture** is a button with the name that the package gives it, in a group with the picture's name.
 - **The frame of a web page** is named by the page's title, else by the title of its output, as that of a package's renderer is.
 - **The steps of a run** are a native slider with a name and, once the reader settles, the words of its step as its value.
 - **A sound** is a group named by what is heard, with a button and a slider in it. The slider's value says the time and the length once the
@@ -430,3 +436,4 @@ A change to one of these changes the rows that name it. "Three" is Chromium, Fir
 | T118 | `tests/abbreviations.spec.ts` | a name becomes its symbol as it is typed, from the list and by Tab, and one undo gives it back (D260) | three |
 | T119 | `tests/abbreviations.spec.ts` | a symbol says how it is typed, under the pointer and to a screen reader (D260) | Chromium |
 | T120 | `tests/mentions.spec.ts` | a phrase marks its lines while it is pointed at, and a press goes there and keeps them (D261) | three |
+| T121 | `tests/areas.spec.ts` | an area lies over its part of the picture and nowhere else, and works by pointer, key and cursor (D268) | three |

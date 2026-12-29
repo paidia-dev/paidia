@@ -744,9 +744,9 @@ test("a package's own renderer links ranges and hears what is linked and marked 
   await pointer(leaf, "mouseleave");
   await expect(row(3)).not.toHaveClass(/\blinked\b/);
 
-  // The page's marks reach it too.
+  // The page's marks reach it too, the first 64 of any number.
   const line1 = { start: { line: 1, character: 0 }, end: { line: 1, character: 4 } };
-  await mark(el, [line1]);
+  await mark(el, Array(65).fill(line1));
   await expect(row(2)).toHaveClass(/\bmarked\b/);
   await mark(el, null);
   await expect(row(2)).not.toHaveClass(/\bmarked\b/);

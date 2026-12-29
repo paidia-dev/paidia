@@ -47,9 +47,13 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import { type Box, shareOf } from "../data/areas.ts";
+import { oneLine } from "../data/one-line.ts";
 import { bytesOf } from "../data/base64.ts";
 import { fileName } from "../data/file-name.ts";
 import { parseFormula } from "../data/formula.ts";
+import { imageSize, isImage } from "../data/images.ts";
+import { svgSize } from "../data/svg-title.ts";
 import { strayTitles } from "../data/titles.ts";
 import { readWav } from "../data/wav.ts";
 import { translate } from "../core/highlight-translate.ts";
@@ -356,10 +360,19 @@ function scopesOf(node: unknown, found = new Set<string>()): Set<string> {
   return found;
 }
 
+/** What a picture shows, in the units of its areas (D268). */
+function viewOf(item: Item): Box | undefined {
+  if (!isImage(item)) return svgSize(String(item.data))?.view;
+  const { base64, width, height } = item.data;
+  const size = width && height ? { width, height } : imageSize(item.kind, base64);
+  return size && [0, 0, size.width, size.height];
+}
+
 /**
  * What a host makes of an item that its author does not expect (docs/protocol.md §5.3), in words: an
  * address beside an image's file, which it ignores; a file's name, which it cleans; a formula it
- * refuses; a sound it cannot play, and a cue after its end; buttons without an `id`; the same in the items of a trace's steps, which it names.
+ * refuses; a sound it cannot play, and a cue after its end; an area that lies nowhere in its picture or has
+ * no name; buttons without an `id`; the same in the items of a trace's steps, which it names.
  */
 function itemMistake(item: Item): string | undefined {
   if (item.kind === TRACE_KIND)
@@ -390,6 +403,17 @@ function itemMistake(item: Item): string | undefined {
     const late = cues?.findIndex(({ startMs }) => startMs > wav.durationMs) ?? -1;
     if (late >= 0)
       return `lasts ${Math.round(wav.durationMs)} ms, and cue ${late + 1} begins after that: nobody hears it`;
+  }
+  if (item.areas?.length) {
+    const view = viewOf(item);
+    if (!view)
+      return "has areas, and a page cannot place them: the picture says no size (an SVG's `viewBox`), or the root's `preserveAspectRatio` moves the drawing in it";
+    const lost = item.areas.findIndex(({ box }) => !shareOf(box, view));
+    if (lost >= 0)
+      return `has an area that nobody sees: area ${lost + 1}, ${item.areas[lost]?.box.join(" ")}, in a picture of ${view.join(" ")}`;
+    const nameless = item.areas.findIndex(({ label }) => !oneLine(label));
+    if (nameless >= 0)
+      return `has an area that a screen reader cannot name: area ${nameless + 1}, whose \`label\` has no letter`;
   }
   if (item.actions?.length && !item.id)
     return "has buttons (`actions`) and no `id`: a press names the item by it, so nobody can press them";

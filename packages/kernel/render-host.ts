@@ -448,7 +448,8 @@ function renderInFrame(options: Common & FrameDocument): Drawing {
       gate.reset();
     },
     links: (links) => {
-      latest = { linked: [...links.linked], marked: [...links.marked] };
+      // The frame takes no message with more. A picture's area may link to thousands (D268).
+      latest = { linked: links.linked.slice(0, 64), marked: links.marked.slice(0, 64) };
       port?.postMessage({ type: "links", ...latest });
     },
   };

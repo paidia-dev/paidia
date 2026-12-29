@@ -42,6 +42,7 @@
         "application/vnd.playground.graph+json",
         "application/vnd.playground.table+json",
         "image/svg+xml",
+        "image/png",
         "audio/wav",
         "application/vnd.playground.diagnostics+json",
         "text/plain",

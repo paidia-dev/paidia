@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PlaygroundModel } from "../core/facade.ts";
-import { linkerFor } from "./linker.ts";
+import { linkerFor, linkState } from "./linker.ts";
 
 /**
  * An item's linker (docs/plan.md D90, D140): what is linked, marked and hovered is the `marks`
@@ -34,6 +34,14 @@ describe("an item's linker", () => {
     linker.hovered();
     expect(feature).toHaveBeenCalledTimes(1);
     expect(feature).toHaveBeenCalledWith("marks");
+  });
+
+  it("is read for the first range, and not for an item without one", () => {
+    const { linker, feature } = rig();
+    const { linked, marked } = linkState(linker);
+    expect(feature).not.toHaveBeenCalled();
+    expect([linked(range), marked(range)]).toEqual([false, true]);
+    expect(feature).toHaveBeenCalledTimes(1);
   });
 
   it("links through the feature: once it is in, at once", async () => {

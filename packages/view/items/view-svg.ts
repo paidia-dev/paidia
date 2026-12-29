@@ -30,7 +30,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
     },
     onerror: () => failed(img),
   });
-  const size = fullSize(img);
+  const size = fullSize(img, ctx);
   const paper = h("img", {
     class: "pg-item",
     part: "item-svg",
@@ -92,6 +92,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
       // The output's title follows the page's language (D205).
       for (const image of [img, paper]) set(image, "alt", own || (ctx.title ?? ""));
       size.say(ctx.translator());
+      size.areas(item, measured?.view);
       if (other) theme.look();
     },
     destroy() {
