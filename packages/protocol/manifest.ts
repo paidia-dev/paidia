@@ -456,7 +456,8 @@ const written = refine(
     languageId: optional(identifier),
     /** More names in code fences; absent, none. */
     aliases: optional(array(identifier)),
-    extensions: array(string({ pattern: /^\.[A-Za-z0-9.+-]{1,16}$/ })),
+    /** The endings of its files, with the dot. One ends a document's URI as it is, so it has only characters that a URI takes. */
+    extensions: array(string({ pattern: /^\.[A-Za-z0-9_.+-]{1,16}$/ })),
     /** A TextMate grammar (D9), fetched by the page itself, before activation. */
     grammar: object({
       scopeName: string({ pattern: /^[A-Za-z0-9._-]+$/ }),

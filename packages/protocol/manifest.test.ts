@@ -36,6 +36,7 @@ describe("manifest", () => {
     expect(check(unnamed)).toBe("ok");
     expect(check({ ...toyManifest(), id: "toy-two", languageId: "toy" })).toBe("ok");
     expect(check({ ...toyManifest(), license: "NOASSERTION" })).toBe("ok");
+    expect(check({ ...toyManifest(), extensions: [".toy_en"] })).toBe("ok");
   });
 
   it("takes a table of symbols whose names can be typed, and one place for the cursor in each (D260)", () => {

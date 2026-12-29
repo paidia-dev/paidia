@@ -316,7 +316,7 @@ A package needs these:
 | `id` | the package's name, and what code fences say: `[a-z][a-z0-9-]*`, at most 64 characters |
 | `name`, `version` | for people |
 | `license` | an SPDX expression of at most 1024 characters (`MAX_LICENSE_LENGTH`), or `NOASSERTION` for a package that states none |
-| `extensions` | file extensions, with the dot |
+| `extensions` | file extensions, with the dot: up to 16 letters, digits and `_ . + -` |
 | `grammar` | the TextMate grammar: `{ scopeName, path, hash?, compiled? }` ([below](#grammar)) |
 | `workers` | one or more workers (§3) |
 | `outputs` | what the package can produce: the tabs that the page shows before activation (§5.1) |
@@ -2474,6 +2474,7 @@ none. Each later addition adds its row.
 | a language that reads files | manifest `readsFiles?` (§2) | declared | says nothing to the site's author | declares none: a page that gives it files says that it works on one |
 | symbols typed by name | manifest `editor.abbreviations?` and its file (§2) | declared | leaves the names as they are typed | declares none |
 | a language without line numbers | manifest `editor.lineNumbers?` (§2) | declared | numbers the lines | says nothing: the lines have numbers |
+| an extension with `_` | manifest `extensions` (§2) | declared | refuses the package | has none |
 | a language whose long lines wrap | manifest `editor.wrap?` (§2) | declared | scrolls them | says nothing: they scroll |
 | an example's files | manifest `examples[].files?` (§2) | declared | shows and runs the example's code alone | has none |
 | interrupt word | `self.playground.interrupt` (§4.4); `interrupt` in `variants[].features` (§3), beside `requires: ["threads"]` | declared, and only in an isolated frame; the worker feature `interrupt` says it too | gives no word: a computation that yields to nothing ends with a restart | declares none, gets none, is restarted as before |
