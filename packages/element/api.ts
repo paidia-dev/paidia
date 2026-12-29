@@ -154,7 +154,7 @@ const LIVE: Readonly<Record<AttributeRow["live"], string>> = {
   update: "",
   view: "",
   remake:
-    "A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one.",
+    "A change makes a new playground with the code as it is and with what the reader gave its fields. The outputs and the editor's history go with the old one.",
 };
 
 /** The sentence a row's `live` adds to its prose; a value with no entry throws. */

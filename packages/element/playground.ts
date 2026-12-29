@@ -46,6 +46,7 @@ import {
   type PlaygroundView,
   type PlaygroundViewOptions,
 } from "../view/playground.ts";
+import { fieldsOf, keepFields } from "../core/fields.ts";
 import { isOwn, type Opened, openedOf, reopen } from "../core/opened.ts";
 import { type Beside, besideOf, pressFor } from "../core/pressed-for.ts";
 import { tellReader } from "../core/said.ts";
@@ -225,6 +226,8 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
   #foreign = false;
   /** What it was, the playground's own program or an example (D263), and in which language. */
   #opened: Opened = {};
+  /** What the reader gave its fields (D91). */
+  #fields: ReturnType<typeof fieldsOf> | undefined;
   #language: string | undefined;
   /** What each row of `#content` gave when the model last took it, as JSON. */
   readonly #applied = new Map<string, string | undefined>();
@@ -698,6 +701,8 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
     if (!this.#foreign && this.#code === this.#given) this.#code = undefined;
     this.#given = options.code;
     const model = createPlayground(options);
+    // Whatever the page wrote since: a new text leaves the fields of a model that is there alone too.
+    if (this.#fields) keepFields(model, this.#fields);
     if (wrote !== undefined) {
       // The page gave another text since the last model read it: a swap of the code beside the language,
       // say. It takes the place of the kept one, and of a stored or shared one, as it does in a model.
@@ -716,6 +721,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
     this.#code = undefined;
     this.#foreign = false;
     this.#opened = {};
+    this.#fields = undefined;
     this.#language = options.language;
     this.#model = model;
     if (options.autorun) this.#autoran = true;
@@ -1019,6 +1025,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
     this.#code = model.code;
     this.#foreign = model.provenance === "foreign";
     this.#opened = openedOf(model);
+    this.#fields = fieldsOf(model);
     this.#unseed = undefined;
     model.dispose();
     this.#model = undefined;
@@ -1298,6 +1305,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
     this.#code = undefined;
     this.#foreign = false;
     this.#opened = {};
+    this.#fields = undefined;
     this.#setForm(this.#page());
   }
 

@@ -363,6 +363,25 @@ test("stdin, argv and options reach the run; copy and download act on a press, a
     await expect(only.locator(".pg-output")).toContainText("onlyfrom the page--three");
   });
 
+  await test.step("a change that makes a new playground leaves what the reader typed and chose in the fields (D91)", async () => {
+    const only = page.locator("#only");
+    await only.evaluate((el) => el.setAttribute("inputs", ""));
+    await only.getByLabel("Arguments").fill("--mine");
+    await only.getByRole("radio", { name: "Upper case" }).check();
+    const same = await only.evaluate((el) => {
+      const it = el as HTMLElement & { playground: unknown };
+      const was = it.playground;
+      it.setAttribute("scope", "another");
+      return it.playground === was;
+    });
+    expect(same).toBe(false);
+    await expect(only.getByRole("textbox", { name: "Input" })).toHaveValue("|typed!");
+    await expect(only.getByLabel("Arguments")).toHaveValue("--mine");
+    await expect(only.getByRole("radio", { name: "Upper case" })).toBeChecked();
+    await only.locator(".pg-run").click();
+    await expect(only.locator(".pg-output")).toContainText("ONLY|typed!--mine");
+  });
+
   await test.step("without `inputs` a `stdin` template is what each run sends, and a new one is sent next", async () => {
     const piped = page.locator("#piped");
     await piped.locator(".pg-run").click();

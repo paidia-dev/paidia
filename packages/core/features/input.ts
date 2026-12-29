@@ -23,6 +23,9 @@
  * option (the element's `inputs` attribute, a fence's `inputs`) once the package is in and an
  * output declares input. Without it nothing is drawn, nothing stored or shared is applied, and a
  * run sends only the page's own `argv`.
+ *
+ * What the reader gave outlives the model, for the next one of the same element (`../fields.ts`): the arguments too, since
+ * they stay on the page.
  */
 import {
   hasFields,
@@ -41,6 +44,7 @@ import type { FeatureHost } from "../model/feature.ts";
 import type { InputKeys, InputKind, InputValues } from "../model/types.ts";
 import type { ProgramInput } from "../storage.ts";
 import { splitArgv } from "../argv.ts";
+import { fieldsOf, type Held, keepFields } from "../fields.ts";
 
 /** What a reader can give an output. */
 type Field = InputKind | "params";
@@ -161,9 +165,6 @@ const optionKey = ({ id, values, default: first = values[0]?.id }: OutputOption)
 const paramKey = ({ id, type, default: first, minimum, maximum, maxLength }: OutputParam): string =>
   JSON.stringify(["param", id, type, first, minimum, maximum, maxLength]);
 
-/** What the reader typed and chose, by the input and not by the output: outputs that take it alike share it. */
-type Held = ReadonlyMap<string, ParamValue>;
-
 /** The options and the parameters of an output, each with its key: its own, as above. */
 const choicesOf = (decl: OutputDecl): [id: string, key: string][] =>
   (ownValue(decl, "options") ?? []).map((option) => [option.id, optionKey(option)]);
@@ -190,7 +191,8 @@ export const input = coreFeature({
   name: "input",
   install: (host: FeatureHost, core: CorePort): InputApi => {
     const model = host.model;
-    let held: Held = new Map();
+    // What the reader gave the element's model before this one, else nothing.
+    let held = fieldsOf(model);
 
     /** The fields that the page shows. */
     const shown = (): readonly InputKind[] => {
@@ -270,6 +272,7 @@ export const input = coreFeature({
       const before = sent();
       core.changeParams(() => {
         held = next;
+        keepFields(model, next);
       });
       slice.set({});
       for (const [id, now] of sent()) if (before.get(id) !== now) core.renew(id, reset);

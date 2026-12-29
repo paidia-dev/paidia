@@ -1,7 +1,7 @@
 /**
  * What a reader typed is never lost without a word (docs/plan.md D246), in the browser: the last edit before the page is
- * left, two tabs with one key, a browser that gives no store, a link that holds no program, and what the browser itself
- * brings back. What the store hears, and when, is in `packages/core/features/stored.test.ts`.
+ * left, two tabs with one key, a new playground in the same element, a browser that gives no store, a link that holds no
+ * program, and what the browser itself brings back. What the store hears, and when, is in `packages/core/features/stored.test.ts`.
  */
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import { FULL, openPage, servePage } from "./sites.ts";
@@ -29,7 +29,7 @@ async function open(page: Page, attributes: string, hash = "") {
   await servePage(page, NAME, playground(attributes));
   await openPage(page, `${NAME}${hash}`);
   const el = page.locator("#p");
-  const code = el.getByRole("textbox").first();
+  const code = el.getByRole("textbox", { name: "Code" });
   await expect(code).toHaveValue(/./);
   // The store has answered: what is typed from here on is on top of it.
   await el.evaluate(async (node) => {
@@ -100,6 +100,28 @@ test("two tabs that both changed the code: the page asks which to keep, and show
   await expect(two.code).toBeFocused();
   await expect(two.el.getByRole("alert")).toHaveCount(0);
   await expect.poll(kept).toBe("a2");
+});
+
+test("a change that makes a new playground asks nothing: the store has what the reader typed here, and gets their next edit", async ({
+  page,
+}) => {
+  const { el, code } = await open(page, 'storage="local" storage-key="anew" inputs="stdin"');
+  const input = el.getByRole("textbox", { name: "Input" });
+  await input.fill("mine");
+  const kept = () =>
+    page.evaluate(() => {
+      const entry = JSON.parse(localStorage.getItem("paidia:anew") ?? "null") as {
+        files: { text: string }[];
+        input?: unknown;
+      } | null;
+      return entry && [entry.files[0]?.text, entry.input];
+    });
+  await expect.poll(kept).toEqual(["a", { run: { stdin: "mine" } }]);
+  await el.evaluate((node) => node.setAttribute("variant", "single"));
+  await expect(input).toHaveValue("mine");
+  await type(page, code, "1");
+  await expect.poll(kept).toEqual(["a1", { run: { stdin: "mine" } }]);
+  await expect(el.getByRole("alert")).toHaveCount(0);
 });
 
 test("a browser that gives no store, and a link that holds no program: the page says so and runs", {
