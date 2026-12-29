@@ -5,10 +5,10 @@
  */
 import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { history, isolateHistory, redo, redoDepth, undo, undoDepth } from "@codemirror/commands";
+import { isolateHistory, redo, redoDepth, undo, undoDepth } from "@codemirror/commands";
 import { EditorState, Transaction } from "@codemirror/state";
 import { diffText, type TextChange } from "../changes.ts";
-import { historyNotes, noteOf, noting } from "../editor/history.ts";
+import { clearHistory, noteOf, noting, undoHistory } from "../editor/history.ts";
 import type { EditorAdapter, EditorOptions, HistoryNote } from "../editor.ts";
 import { exampleParts } from "../examples.ts";
 import { createPlayground, type PlaygroundModel } from "../facade.ts";
@@ -251,6 +251,7 @@ function historyEditor() {
       ),
     applyLocal: step,
     setText: (next, note) => next !== text() && step(diffText(text(), next), note),
+    clearHistory: () => clearHistory((spec) => dispatch(state.update(spec))),
     // One without it is made anew for other hidden code, and its history is gone.
     setPrefix: () => {},
     history: {
@@ -267,7 +268,7 @@ function historyEditor() {
   return {
     make: (given: EditorOptions) => {
       told = given;
-      state = EditorState.create({ doc: given.doc, extensions: [history(), historyNotes] });
+      state = EditorState.create({ doc: given.doc, extensions: undoHistory });
       return editor as EditorAdapter;
     },
     type: () => step([{ from: text().length, to: text().length, insert: "!" }]),
@@ -293,7 +294,7 @@ function store() {
 describe("the parts, the name and what is kept follow the code", () => {
   const PAGE = "the page's";
   const text = "in whole.echo";
-  /** Each text with what was typed after it. A Redo of a step from before the site wrote may make one of two: no such. */
+  /** Each text with what was typed after it. A step from before the site wrote in its place may make one of two: no such. */
   const ONE = /^(in whole\.echo|in plain\.echo|the page's|the site's(, since)?)(!| # theirs)*$/;
   /** The example that `code` belongs to, by its text; that it `says`, where the text is of two. */
   const nameIn = (code = "", says?: string) =>
@@ -351,9 +352,19 @@ describe("the parts, the name and what is kept follow the code", () => {
     const names = Object.keys(WAYS);
     const steps = names.flatMap((a) => names.flatMap((b) => [first, a, b]));
     let reached = 0;
+    /** The site wrote since the history began. */
+    let written = false;
     const wrong: string[] = [];
     for (const [i, name] of steps.entries()) {
+      const before = openedOf(model).id;
       await WAYS[name]?.();
+      const isOther = openedOf(model).id !== before;
+      if (/^(loadText|update)$/.test(name)) written = true;
+      else if (name === "remake" || (options.storage && /^(whole|plain|ownKey)$/.test(name)))
+        written = false;
+      const { undo = false, redo = false } = model.snapshot.history ?? {};
+      if ((!written && !ONE.test(model.code)) || (isOther && (undo || redo)))
+        wrong.push(`${steps.slice(Math.max(0, i - 4), i + 1).join(", ")}: ${model.code}, of two`);
       // What an Undo brings comes once the editor's change is over.
       await new Promise((done) => setTimeout(done));
       if (options.storage) await (await model.feature("storage")).flush();
@@ -395,6 +406,16 @@ describe("the parts, the name and what is kept follow the code", () => {
     const { kept, program, storage } = store();
     await walk("whole", { storage, storageKey: "k" }, () => [...kept.keys()].map(program));
   }, 120000);
+
+  it("with nothing of before to undo where the same is opened again after a Reset", async () => {
+    const { model, examples } = await open({ storage: store().storage, storageKey: "k" });
+    await model.attach({} as HTMLElement, { editor: historyEditor().make });
+    for (const _ of [1, 2]) {
+      await examples.open("0");
+      expect(model.undo()).toBe(false);
+      await model.reset();
+    }
+  });
 
   it("with its input and arguments, which an undone Reset brings back too", async () => {
     const { model, examples } = await open({ inputs: ["argv"], argv: "page" });

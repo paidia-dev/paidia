@@ -652,6 +652,53 @@ test("an example with files, hidden code, tests and arguments opens whole, and U
   await expect(kept.locator(".cm-content")).toContainText("bound for you");
 });
 
+for (const rung of ["full", "plain"])
+  test(`Undo writes nothing of the program before into the one that was opened in its place, on ${rung} (D263)`, {
+    tag: "@cross-browser",
+  }, async ({ page }) => {
+    await wholePage(page, { p: `storage="local" editor="${rung}"` });
+    const p = page.locator("#p");
+    const editor = p.locator(rung === "plain" ? "textarea" : ".cm-content");
+    type Pg = { code: string; feature(name: string): Promise<Store> };
+    type Store = { key: string; openKey(key: string, code: string): Promise<void> };
+    type Host = { ready: Promise<Pg> };
+    const code = () => p.evaluate(async (el) => (await (el as unknown as Host).ready).code);
+    // `Plain`: with other hidden code the whole `plain` editor is made anew, and has no history then.
+    const open = async () => {
+      await p.locator(".pg-examples").press("ArrowDown");
+      await page.keyboard.press("Enter");
+      await expect.poll(code).toBe("alone");
+    };
+    /** A step of the editor's own is there at once. */
+    const undone = async (then: string) => {
+      await editor.press("ControlOrMeta+z");
+      expect(await code()).toBe(then);
+    };
+    await editor.press("ControlOrMeta+End");
+    await page.keyboard.type(" work");
+    await editor.press("ControlOrMeta+a");
+    await page.keyboard.press("Delete");
+    await expect.poll(code).toBe("");
+    await open();
+    await undone("alone");
+
+    // The reader's own again, by the page's menu, after a Reset of the example.
+    await editor.press("ControlOrMeta+End");
+    await page.keyboard.type("you");
+    await p.locator(".pg-reset").click();
+    await expect.poll(code).toBe("mine");
+    await p.evaluate(async (el) => {
+      const store = await (await (el as unknown as Host).ready).feature("storage");
+      await store.openKey(store.key, "mine");
+    });
+    await expect.poll(code).toBe("");
+    await undone("");
+    // What is typed since is a step as ever.
+    await page.keyboard.type("1");
+    expect(await code()).toBe("1");
+    await undone("");
+  });
+
 test("Back brings the reader's own program, not the text of an example that was open in its place (D263)", {
   tag: "@cross-browser",
 }, async ({ page }) => {

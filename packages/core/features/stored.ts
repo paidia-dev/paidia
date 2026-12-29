@@ -712,7 +712,7 @@ export const storage = coreFeature({
         if (files[0]?.text === undefined) return undefined;
         offered = entry ? { open, program } : undefined;
         const { input, example, ...its } = versionOf(open, program);
-        const rest = { ...its, opened: { ...next, example } };
+        const rest = { ...its, newer, opened: { ...next, example } };
         if (!newer) return { ...rest, input };
         tellShared(open, program);
         // What the reader typed in a field stays where the entry says nothing of it.

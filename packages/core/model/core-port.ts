@@ -49,7 +49,8 @@ export interface StoredSource {
   readonly rank: number;
   /**
    * `force`: the store alone is asked (`openKey`). Without an `input` of its own the fields stay as they are. `opened`
-   * is what the program is, whose example has its parts by now (`exampleParts`).
+   * is what the program is, whose example has its parts by now (`exampleParts`); `newer`: it is the one that is open, as
+   * another tab saved it since.
    */
   lookup(
     names: ReadonlySet<string>,
@@ -60,6 +61,7 @@ export interface StoredSource {
         provenance: Provenance;
         input?: unknown;
         opened: Opened;
+        newer?: boolean;
       }
     | undefined
   >;

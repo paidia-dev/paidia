@@ -19,7 +19,8 @@
  *   `setPrefix`. Diagnostics, marks and links are editor parts, which a field has none of (D138).
  * - **Edits** the reader types, pastes or drops are typed input; undo and redo are not (the
  *   same split as CodeMirror's `input.type` events). A site's calls (`applyLocal`, `insert`,
- *   `setText`) set the value directly: the browser may drop its undo steps then.
+ *   `setText`) set the value directly: the browser may drop its undo steps then. For another
+ *   program (`clearHistory`) the field is a new one, since no script empties a field's undo stack.
  * - **Lines** (`lines`, D152): a layer over the field, one element per line of the code, that a
  *   feature's `lines` part marks and numbers; made when a part first asks. A hidden line is not
  *   in the field: the field holds the lines shown, `text()` and every offset the adapter gives
@@ -51,6 +52,7 @@ export type PlainOptions = Omit<EditorOptions, "highlighter" | "language">;
 export type LinesModule = typeof import("./lines.ts");
 
 export interface PlainEditor extends EditorAdapter {
+  /** The field now: another one once `clearHistory` was called. */
   readonly field: HTMLTextAreaElement;
   /**
    * The field's lines, for the features' `lines` parts (D152): only this field gives them. The
@@ -126,7 +128,7 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
   const description = document.createElement("span");
   description.id = described;
   description.hidden = true;
-  const field = document.createElement("textarea");
+  let field = document.createElement("textarea");
   field.setAttribute("part", PARTS);
   field.rows = 1;
   field.spellcheck = false;
@@ -227,6 +229,8 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
 
   /** The text the listeners last heard, to tell what an `input` changed. */
   let last = field.value;
+  /** The browser's undo stack holds steps in this field. */
+  let steps = false;
   /** Escape was pressed: the next Tab leaves the field. */
   let leaving = false;
 
@@ -351,7 +355,25 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
     return fits ? [made] : guess;
   };
 
-  field.addEventListener("input", (event) => {
+  /**
+   * Hears the field, the first one and each that `clearHistory` makes. Not its root: what a part puts beside the
+   * field, such as a note with a link, has keys and a focus of its own.
+   */
+  const hear = (its: HTMLTextAreaElement) => {
+    its.addEventListener("input", onInput);
+    its.addEventListener("keydown", onKeyDown);
+    its.addEventListener("focus", () => options.onFocus?.());
+    its.addEventListener("blur", () => {
+      leaving = false;
+    });
+    its.addEventListener("scroll", () => {
+      if (layer) layer.scrollLeft = its.scrollLeft;
+    });
+  };
+  hear(field);
+
+  function onInput(event: Event): void {
+    steps = true;
     const before = last;
     if (field.value === before) return;
     // Undo and redo are not the reader's typing; a paste, a drop, a deletion and a correction are.
@@ -374,15 +396,9 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
       field.setSelectionRange(toField(at), toField(at));
     } else shownText();
     changed(was, typed, true, changes, history);
-  });
-  field.addEventListener("scroll", () => {
-    if (layer) layer.scrollLeft = field.scrollLeft;
-  });
-  field.addEventListener("focus", () => options.onFocus?.());
-  field.addEventListener("blur", () => {
-    leaving = false;
-  });
-  field.addEventListener("keydown", (event) => {
+  }
+
+  function onKeyDown(event: KeyboardEvent): void {
     const { key } = event;
     // A control's key, before the field's own keys.
     if (options.onKey?.(event)) {
@@ -402,7 +418,7 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
     if (leaving || field.readOnly || command) return;
     event.preventDefault();
     indent(event.shiftKey);
-  });
+  }
 
   /** Enter: the new line starts where the one before it does (D227). Without an indent the key is the browser's. */
   function newLine(event: KeyboardEvent): void {
@@ -527,7 +543,9 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
   };
 
   return {
-    field,
+    get field() {
+      return field;
+    },
     linesWith,
     setReadOnly: (readOnly) => {
       field.readOnly = readOnly;
@@ -554,6 +572,21 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
         full = text;
       }
       changed(before, false, true);
+    },
+    clearHistory: () => {
+      if (!steps) return;
+      steps = false;
+      const { value, selectionStart, selectionEnd } = field;
+      const focused = root.activeElement === field;
+      const next = field.cloneNode() as HTMLTextAreaElement;
+      next.value = value;
+      hear(next);
+      resized?.unobserve(field);
+      field.replaceWith(next);
+      field = next;
+      resized?.observe(field);
+      field.setSelectionRange(selectionStart, selectionEnd);
+      if (focused) field.focus({ preventScroll: true });
     },
     text: () => full,
     insert: (text, at) => {

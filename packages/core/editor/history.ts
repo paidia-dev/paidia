@@ -1,11 +1,18 @@
 /**
  * Which steps of CodeMirror's undo history may bring back what it held at a mark (docs/plan.md
  * D115): the model marks the history when other text took a foreign one's place, and the reader's
- * later undo of their own typing stays theirs. And what a step says of the code before it and after it
- * (`HistoryNote`, D263), which moves with the history.
+ * later undo of their own typing stays theirs. What a step says of the code before it and after it
+ * (`HistoryNote`, D263), which moves with the history. And how the history starts anew, for another program.
  */
-import { invertedEffects, redoDepth, undoDepth } from "@codemirror/commands";
-import { type EditorState, StateEffect, type Transaction } from "@codemirror/state";
+import { history, invertedEffects, redoDepth, undoDepth } from "@codemirror/commands";
+import {
+  Compartment,
+  type EditorState,
+  type Extension,
+  StateEffect,
+  type Transaction,
+  type TransactionSpec,
+} from "@codemirror/state";
 import type { HistoryNote } from "../editor.ts";
 
 const noted = StateEffect.define<HistoryNote>();
@@ -19,10 +26,20 @@ export const noteOf = (tr: Transaction): HistoryNote | undefined =>
   tr.effects.find((effect) => effect.is(noted))?.value;
 
 /** Keeps the note of each step in the history. */
-export const historyNotes = invertedEffects.of((tr) => {
+const historyNotes = invertedEffects.of((tr) => {
   const note = noteOf(tr);
   return noting(note && { before: note.after, after: note.before });
 });
+
+const slot = new Compartment();
+
+/** CodeMirror's undo history, with the notes. */
+export const undoHistory: Extension = [slot.of(history()), historyNotes];
+
+/** Empties it: once it left the state it comes back with nothing to undo or redo. */
+export function clearHistory(dispatch: (spec: TransactionSpec) => void): void {
+  for (const its of [[], history()]) dispatch({ effects: slot.reconfigure(its) });
+}
 
 export interface HistoryMark {
   /** All that the history of `state` holds now, to undo and to redo, is from before the mark. */

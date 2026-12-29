@@ -665,6 +665,8 @@ The rest is optional, and the model asks before it calls:
 - `setKeymap` and `setWrap` follow the attributes of these names;
 - `history` gives the page's Undo and Redo buttons something to do;
 - `markHistory` tells a step back to foreign text from one of the reader's;
+- `clearHistory` leaves nothing to undo, once another program is open (an example or a key of the store). Without it, Undo there
+  writes parts of the program before into this one, and the store keeps them;
 - the `note` that `applyLocal` and `setText` give goes with the step: say it in `onLocalChange`, and again where that step is
   taken back, with `before` and `after` in each other's place, or made again. Without it, Undo of an example that was opened leaves its files
   and hidden parts beside your code;

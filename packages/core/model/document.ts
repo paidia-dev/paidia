@@ -294,6 +294,11 @@ const TRUST: readonly Provenance[] = ["site", "reader", "foreign"];
  *
  * Everything that sets the code whole comes through here, so here is decided what the program is: `opened`, or the text
  * alone under the key that is open (D263). A stranger's choice of parts is gone before the text counts as the site's.
+ *
+ * What takes the place of the program past the editor's history (without `write`) leaves nothing of the one before to
+ * undo, where it is another one or `begins` anew. The site's text in the place of the same one leaves the steps, which the
+ * editor maps: a page may write back each edit that it hears, a little changed. `begins: false`: it is that program still,
+ * as another tab saved it.
  */
 export function load(
   me: Parts,
@@ -304,10 +309,12 @@ export function load(
     write,
     said = true,
     opened,
+    begins,
   }: {
     write?: (editor: EditorAdapter) => void;
     said?: boolean;
     opened?: Opened | undefined;
+    begins?: boolean;
   } = {},
 ): void {
   const next = lineFeeds(given);
@@ -323,8 +330,8 @@ export function load(
   const { opened: before } = me.document;
   const now = opened ?? { ...before, example: undefined };
   me.document.opened = now;
-  const other = !isSame(before, now);
-  const replaced = !write && (other || next !== me.model.code);
+  const other = !write && !isSame(before, now);
+  const replaced = other || (!write && begins !== false && next !== me.model.code);
   try {
     setCode(me, by, next, write);
   } finally {
@@ -332,7 +339,10 @@ export function load(
     if (me.model.code !== next && me.document.opened === now) me.document.opened = before;
   }
   if (me.model.code !== next) return;
-  if (replaced) me.document.loads++;
+  if (replaced) {
+    me.document.loads++;
+    if (other || begins) me.attach.editor?.clearHistory?.();
+  }
   tellOpened(me);
   if (was === "foreign") {
     me.document.replacedForeign = true;
@@ -912,8 +922,8 @@ export async function loadStored(me: Parts, force = false, asked = false): Promi
   const { text } = found;
   // Foreign unless the source says `site` or `reader`, as a part of the document is.
   const provenance = vouched(found.provenance) ?? "foreign";
-  const { opened } = found;
-  told(me, asked, () => load(me, "foreign", text, provenance, { opened }));
+  const { opened, newer } = found;
+  told(me, asked, () => load(me, "foreign", text, provenance, { opened, begins: !newer }));
   // The reader's input that came with it (D91).
   if (Object.hasOwn(found, "input")) me.model.installed("input")?.take(found.input);
   from?.taken?.();
@@ -939,7 +949,7 @@ export function fallbackText(
     return;
   }
   me.document.edited = false;
-  told(me, asked, () => load(me, "site", text, "site", { opened }));
+  told(me, asked, () => load(me, "site", text, "site", { opened, begins: true }));
   const reads = me.model.outputs.filter((o) => o.takes?.includes("stdin"));
   me.model
     .installed("input")

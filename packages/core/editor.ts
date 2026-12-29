@@ -35,7 +35,6 @@ import { editorPhrases } from "./editor/phrases.ts";
 import { closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
 import {
   defaultKeymap,
-  history,
   historyKeymap,
   indentWithTab,
   isolateHistory,
@@ -94,7 +93,7 @@ import {
   togglePrelude,
 } from "./editor/code.ts";
 import { fixedCells, fixedLines, tailExtension } from "./editor/fixed.ts";
-import { historyMark, historyNotes, noteOf, noting } from "./editor/history.ts";
+import { clearHistory, historyMark, noteOf, noting, undoHistory } from "./editor/history.ts";
 import { ownEdits } from "./editor/own-edits.ts";
 import { upright } from "./editor/selection.ts";
 import {
@@ -716,6 +715,11 @@ export interface EditorAdapter {
    */
   markHistory?(): void;
   /**
+   * Leaves nothing to undo or redo. The model calls it once another program took the place of the one before, such as
+   * the one that is kept under another key (D236): a step from before would write the one into the other.
+   */
+  clearHistory?(): void;
+  /**
    * The undo history as the editor's keys move it (D171): whether there is a step back and one
    * forth, read after each change, and the steps, each told to `onLocalChange` as the keys' are. An
    * editor without it has no Undo and Redo buttons.
@@ -1029,8 +1033,7 @@ export function createEditor(options: EditorOptions): Editor {
         on("active-line") ? [highlightActiveLineGutter(), highlightActiveLine()] : [],
         drawSelection(),
         turnMarks,
-        history(),
-        historyNotes,
+        undoHistory,
         on("closing-brackets") ? closeBrackets() : [],
         justTyped,
         syntaxExtension(options.syntax),
@@ -1269,6 +1272,7 @@ export function createEditor(options: EditorOptions): Editor {
       });
     },
     markHistory: () => mark.set(view.state),
+    clearHistory: () => clearHistory((spec) => view.dispatch(spec)),
     history: {
       get undoable() {
         return undoDepth(view.state) > 0;
