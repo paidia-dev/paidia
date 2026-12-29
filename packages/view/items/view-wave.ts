@@ -117,15 +117,23 @@ const view: ItemViewFactory = (host, _first, ctx) => {
     if (!wav || width === 0 || height === 0) return;
     const word = theme.token("wave-shape");
     const name = Object.hasOwn(SHAPES, word) ? (word as keyof typeof SHAPES) : "smooth";
-    const pixels = (token: string) => Math.max(0, Number.parseFloat(theme.token(token)) || 0);
+    // The sheet puts these lengths where the browser turns any into pixels, `0.2rem` too.
+    const pixels = (token: string, used: string) => {
+      theme.token(token); // so that a change draws the wave again
+      return Math.max(0, Number.parseFloat(used) || 0);
+    };
+    const { columnWidth, columnGap } = getComputedStyle(wave);
     const [wide, gap] =
       name === "bars"
-        ? [Math.max(1, pixels("wave-bar-width")), pixels("wave-bar-gap")]
+        ? [Math.max(1, pixels("wave-bar-width", columnWidth)), pixels("wave-bar-gap", columnGap)]
         : [SLICE[name], 0];
     const many = Math.max(1, Math.round(width / (wide + gap)));
     const share = gap / (wide + gap);
     // Silence is a line, of a pixel and a half with its outline.
-    const outline = pixels(shown.length > 0 ? "wave-track-stroke-width" : "wave-stroke-width");
+    const outline = pixels(
+      shown.length > 0 ? "wave-track-stroke-width" : "wave-stroke-width",
+      getComputedStyle(ahead).strokeWidth,
+    );
     const least = Math.max(0.5, 1.5 - outline);
     const timed = theme.token("wave-axis") !== "none";
     const t = ctx.translator();

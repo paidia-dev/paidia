@@ -33,8 +33,8 @@ const TOKENS: Token[] = [
     light: "smooth",
     doc: "The wave's shape: `smooth` (a curve), `bars` or `steps`.",
   },
-  { name: "wave-bar-width", light: "3px", doc: "Width of a bar, in `px`, with `bars`." },
-  { name: "wave-bar-gap", light: "2px", doc: "Space between two bars, in `px`." },
+  { name: "wave-bar-width", light: "3px", doc: "Width of a bar, with `bars`." },
+  { name: "wave-bar-gap", light: "2px", doc: "Space between two bars." },
   {
     name: "wave-fill",
     // Paler than the accent in each preset, so that what has been heard stands out by more than its hue.
@@ -85,7 +85,7 @@ const TOKENS: Token[] = [
     doc: "The tracks of a sound that tells them: `rows`, `layers` in one wave, or `none` (the wave of all together).",
   },
   { name: "wave-track-height", light: "2.25rem", doc: "Height of a track's row." },
-  { name: "wave-track-stroke-width", light: "1px", doc: "Width of a track's outline, in `px`." },
+  { name: "wave-track-stroke-width", light: "1px", doc: "Width of a track's outline." },
   {
     name: "wave-track-opacity",
     light: "0.25",

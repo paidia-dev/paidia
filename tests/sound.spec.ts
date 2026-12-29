@@ -360,7 +360,7 @@ test("its wave is a part of the output, and a second view of the one player", {
     const shape = () => wave.getAttribute("d");
     const smooth = await shape();
     await w.evaluate((w: HTMLElement) => {
-      const look = { shape: "bars", "bar-width": "8px", "bar-gap": "2px", axis: "block" };
+      const look = { shape: "bars", "bar-width": "0.5rem", "bar-gap": "2px", axis: "block" };
       for (const [name, value] of Object.entries(look))
         w.style.setProperty(`--pg-wave-${name}`, value);
     });

@@ -128,12 +128,18 @@
     height: 100%;
     /* Half of the line is outside at both ends. */
     overflow: visible;
+    /* These two do nothing here: `shape()` reads them, in pixels. */
+    column-width: var(--pg-wave-bar-width, var(--pgd-wave-bar-width));
+    column-gap: var(--pg-wave-bar-gap, var(--pgd-wave-bar-gap));
     & path {
       stroke-linejoin: round;
       vector-effect: non-scaling-stroke;
     }
     & > svg {
       stroke-width: var(--pg-wave-stroke-width, var(--pgd-wave-stroke-width));
+    }
+    .pg-wave-box:is(.pg-wave-rows, .pg-wave-layers) & > svg {
+      stroke-width: var(--pg-wave-track-stroke-width, var(--pgd-wave-track-stroke-width));
     }
     & > .pg-wave-ahead {
       fill: var(--pg-wave-fill, var(--pgd-wave-fill));
@@ -147,7 +153,6 @@
     & [class^="pg-wave-colour"] {
       fill: var(--_track);
       stroke: var(--_track);
-      stroke-width: var(--pg-wave-track-stroke-width, var(--pgd-wave-track-stroke-width));
     }
     & > .pg-wave-ahead [class^="pg-wave-colour"] {
       fill-opacity: var(--pg-wave-track-opacity, var(--pgd-wave-track-opacity));
