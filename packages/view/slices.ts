@@ -10,7 +10,7 @@ import type { PlaygroundModel, PlaygroundSnapshot } from "../core/facade.ts";
 import type { FixedPart, LanguageInfo } from "../core/model/types.ts";
 import type { Token } from "../core/highlight.ts";
 import type { Prefix } from "../data/prefix.ts";
-import type { Titled } from "../protocol/index.ts";
+import { type StepItem, type Titled, type Trace, TRACE_KIND } from "../protocol/index.ts";
 
 /**
  * What the built-in controls read of a control's snapshot, which is the model's whole: typing changes
@@ -215,9 +215,15 @@ export const statusSlice = (s: PlaygroundSnapshot) => ({
   canUndoReset: s.canUndoReset,
 });
 
+/** Whether an item has areas, or one in the steps of a run (D268). */
+const hasAreas = ({ areas, kind, data }: StepItem): boolean =>
+  areas !== undefined ||
+  (kind === TRACE_KIND && (data as Trace).steps.some(({ items }) => items.some(hasAreas)));
+
 /**
  * The pane of these outputs: their snapshots and steps, the state (stale, the remote's question),
  * the line a program asks for, what this browser lacks, where the code starts, and the marks the items show.
+ * Where the cursor is, only for areas: else each move of it would draw the items again.
  */
 export const paneSlice = (outputs: readonly string[]) => (s: PlaygroundSnapshot) => ({
   outputs: outputs.map((id) => s.outputs[id]),
@@ -231,5 +237,6 @@ export const paneSlice = (outputs: readonly string[]) => (s: PlaygroundSnapshot)
   marked: s.marked,
   linked: s.linked,
   hovered: s.hovered,
+  pointed: outputs.some((id) => s.outputs[id]?.items.some(hasAreas)) ? s.pointed : undefined,
   bands: s.bands,
 });

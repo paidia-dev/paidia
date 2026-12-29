@@ -4,9 +4,9 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EngineState } from "../kernel/engine.ts";
-import type { Item, Manifest } from "../protocol/index.ts";
+import { type Item, type Manifest, TRACE_KIND } from "../protocol/index.ts";
 import type { EditorAdapter, EditorOptions } from "../core/editor.ts";
-import { createPlayground, type PlaygroundModel } from "../core/facade.ts";
+import { createPlayground, type PlaygroundModel, type PlaygroundSnapshot } from "../core/facade.ts";
 import { fakeLanguage, fakeRegistry } from "../core/kernel-fake.ts";
 import { CONTROLS } from "../core/controls/builtin.ts";
 import { control, controlSnapshot, defineControl, loadControl } from "../core/controls/index.ts";
@@ -305,6 +305,22 @@ describe("the view's parts", () => {
     expect(drawn()).toMatchObject({ tokens: kept.tokens, gutterless: false });
     pg.update({ disable: ["syntax-highlighting", "line-numbers"] });
     expect(drawn()).toMatchObject({ tokens: [], gutterless: true });
+  });
+
+  it("the pane follows the cursor for a picture with areas alone, in a step too (D268)", () => {
+    const pg = rig();
+    const at = { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
+    const pointed = (...items: object[]) =>
+      paneSlice(["run"])({
+        ...pg.snapshot,
+        pointed: at,
+        outputs: { run: { items } },
+      } as unknown as PlaygroundSnapshot).pointed;
+    const picture = { kind: "image/svg+xml", data: "<svg/>" };
+    const run = (item: object) => ({ kind: TRACE_KIND, data: { steps: [{ items: [item] }] } });
+    expect(pointed(picture, run(picture))).toBeUndefined();
+    expect(pointed(picture, { ...picture, areas: [] })).toBe(at);
+    expect(pointed(run({ ...picture, areas: [] }))).toBe(at);
   });
 
   it("stops drawing once disposed", async () => {

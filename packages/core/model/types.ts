@@ -455,6 +455,8 @@ export interface MarksKeys {
   readonly linkedAs: string | undefined;
   /** The range the pointer is over in the editor. */
   readonly hovered: CodeRange | undefined;
+  /** The place in the editor that the reader went to last, with the pointer over it or with the cursor (D268). */
+  readonly pointed: CodeRange | undefined;
   /** With `bands`: each distinct source range the outputs map to, in the order of the code. */
   readonly bands: readonly Band[];
 }

@@ -319,6 +319,7 @@ const EMPTY = {
   linkedAs: undefined,
   linked: [],
   hovered: undefined,
+  pointed: undefined,
   bands: [],
   pinned: {},
   uses: [],

@@ -39,6 +39,7 @@ export async function mountItemView(
   const linker: Linker = {
     show: (ranges, scroll) => frame.setPart(ranges, scroll),
     hovered: () => outer()?.hovered(),
+    pointed: () => outer()?.pointed?.(),
     lineOffset: () => outer()?.lineOffset?.() ?? 0,
     numbered: () => outer()?.numbered?.() ?? outer()?.lineOffset?.() ?? 0,
     linked: () => outer()?.linked?.() ?? [],

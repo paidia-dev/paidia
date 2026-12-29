@@ -2,7 +2,7 @@
  * The `marks` feature's part of the editor (docs/plan.md D39, D52, D90, D138): the ranges the site
  * marks (`pg-marked`) and links (`pg-linked`), the page's markers, bands and deleted lines, the
  * problems a run names (the editor's own `editor/problems.ts` draws them, D169), and
- * where the pointer is. The model extends it into every editor on the `basic` and `full` rungs,
+ * where the pointer and the cursor are. The model extends it into every editor on the `basic` and `full` rungs,
  * after each remake and change of rung; `plain` draws none. The markers' own module
  * (`editor/markers.ts`) loads only when the page declares some.
  *
@@ -10,7 +10,13 @@
  * with the feature, so the feature holds functions and never the editor.
  */
 import { Compartment, type Extension, StateEffect, StateField } from "@codemirror/state";
-import { Decoration, type DecorationSet, EditorView, ViewPlugin } from "@codemirror/view";
+import {
+  Decoration,
+  type DecorationSet,
+  EditorView,
+  ViewPlugin,
+  type ViewUpdate,
+} from "@codemirror/view";
 import type { Diagnostic, Position, Range } from "../../protocol/index.ts";
 import type { EditorDecorations } from "../editor.ts";
 import { codeReader, offsetOf, positionAt } from "../editor/code.ts";
@@ -46,6 +52,8 @@ export interface MarksSide {
   mounted(drawer: MarksDrawer): () => void;
   /** The pointer is over this position of the document, or left the editor (`null`). */
   hover(position: Position | null): void;
+  /** The reader is at this position, with the pointer or the cursor, or at none (`null`). */
+  point(position: Position | null): void;
 }
 
 /** The markers' module: a chunk of its own, loaded the first time a page's decorations are drawn. */
@@ -124,6 +132,19 @@ export function marksPart(side: MarksSide): (context: EditorContext) => Extensio
           (error: unknown) => console.error("the code is shown without its marks:", error),
         );
       };
+      /**
+       * Tells where the cursor is while the editor has the focus, after a word that it is still on: not at once, as
+       * an update may be under way.
+       */
+      const cursor = () =>
+        queueMicrotask(() => {
+          if (gone) return;
+          const { state } = view;
+          const { head } = state.selection.main;
+          const at = state.wordAt(head)?.to === head ? head - 1 : head;
+          side.point(view.hasFocus ? positionAt(state.doc, at) : null);
+        });
+      cursor();
       const off = side.mounted({
         mark: (ranges, scroll) => setMarks(view, marked.set, ranges, scroll),
         link: (ranges, scroll) => setMarks(view, linked.set, ranges, scroll),
@@ -148,6 +169,10 @@ export function marksPart(side: MarksSide): (context: EditorContext) => Extensio
         decorate(decorations);
       });
       return {
+        cursor,
+        update(update: ViewUpdate) {
+          if (update.selectionSet || update.focusChanged) cursor();
+        },
         destroy: () => {
           gone = true;
           off();
@@ -156,12 +181,15 @@ export function marksPart(side: MarksSide): (context: EditorContext) => Extensio
     },
     {
       eventHandlers: {
-        mousemove: (event, view) => {
+        mousemove(event, view) {
           const at = view.posAtCoords({ x: event.clientX, y: event.clientY });
-          side.hover(at === null ? null : positionAt(view.state.doc, at));
+          const place = at === null ? null : positionAt(view.state.doc, at);
+          side.hover(place);
+          side.point(place);
         },
-        mouseleave: () => {
+        mouseleave() {
           side.hover(null);
+          this.cursor();
         },
       },
     },

@@ -17,6 +17,8 @@ export interface Linker {
   show(ranges: readonly Range[], scroll?: boolean): void;
   /** The document position under the pointer in the editor, if any. */
   hovered(): { line: number; character: number } | undefined;
+  /** The document position the reader went to last in the editor, with the pointer or the cursor (D268). */
+  pointed?(): { line: number; character: number } | undefined;
   /** Lines of the document before the reader's code: places are shown from the code (D49). */
   lineOffset?(): number;
   /**
@@ -43,6 +45,8 @@ export function linkerFor(pg: PlaygroundModel, firstLine: () => number | undefin
     start: { line: r.start.line + base(), character: r.start.character },
     end: { line: r.end.line + base(), character: r.end.character },
   });
+  const placeOf = (r: CodeRange | undefined) =>
+    r && r.part === undefined ? toDoc(r).start : undefined;
   let marks: Promise<MarksApi> | undefined;
   let api: MarksApi | undefined;
   const feature = (): Promise<MarksApi> => {
@@ -68,10 +72,8 @@ export function linkerFor(pg: PlaygroundModel, firstLine: () => number | undefin
           () => {},
         );
     },
-    hovered: () => {
-      const h = read().hovered;
-      return h && h.part === undefined ? toDoc(h).start : undefined;
-    },
+    hovered: () => placeOf(read().hovered),
+    pointed: () => placeOf(read().pointed),
     lineOffset: base,
     numbered: () => {
       const { prelude } = pg.snapshot.fixed;

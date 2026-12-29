@@ -1,7 +1,8 @@
 /**
  * The `marks` feature (docs/plan.md D39, D52, D90, D117): ranges of the code a site marks
  * (`mark`, the "problem" colour) or links to what the reader points at (`link`, the "linked"
- * colour), the range the pointer is over (`hovered`), the page's `markers` (lines and words, `ins`
+ * colour), the range the pointer is over (`hovered`), the place it or the cursor went to last (`pointed`,
+ * D268), the page's `markers` (lines and words, `ins`
  * and `del`, labels), the deleted lines of a `diff` fence, the bands and the problems a run's
  * diagnostics items name (D169). They are drawn by the
  * feature's part of every editor on the `basic` and `full` rungs (`marks.editor.ts`, D138), the page's
@@ -17,7 +18,7 @@
 import { type Marker, parseFence } from "../../data/fence.ts";
 import type { CodeRange, OutputSnapshot, RangeInput } from "../../data/snapshot.ts";
 import { TREE_LEVELS } from "../../data/tree-levels.ts";
-import type { Diagnostic, Item, Range } from "../../protocol/index.ts";
+import type { Diagnostic, Item, Position, Range } from "../../protocol/index.ts";
 import { layoutOf, resolveRange, toCodeRange, toDocumentRange } from "../code-range.ts";
 import type { EditorDecorations } from "../editor.ts";
 import { coreFeature } from "../model/core-port.ts";
@@ -68,10 +69,11 @@ const PLACES = { load: () => import("./marks.places.ts").then((m) => m.placesOf)
 /** How many colours bands cycle through (`--pg-band-1` to `-8`). */
 export const BAND_COLOURS = 8;
 
-/** The source ranges an item's parts map to: its own, a code item's mappings, the nodes of a tree or a graph, a table's rows. Those of a tree that are drawn (`TREE_LEVELS`). */
+/** The source ranges an item's parts map to: its own, a picture's areas, a code item's mappings, the nodes of a tree or a graph, a table's rows. Those of a tree that are drawn (`TREE_LEVELS`). */
 export function sourceRanges(item: Item): Range[] {
   const found: Range[] = [];
   if (item.source) found.push(item.source);
+  for (const area of item.areas ?? []) found.push(...area.ranges);
   const data = item.data as Record<string, unknown> | undefined;
   if (item.kind.endsWith("code+json") && Array.isArray(data?.["mappings"]))
     for (const m of data["mappings"] as { to?: Range }[]) if (m.to) found.push(m.to);
@@ -140,11 +142,14 @@ export const marks = coreFeature({
       linked: [],
       linkedAs: undefined,
       hovered: undefined,
+      pointed: undefined,
       bands: [],
     });
     /** The editors mounted now that draw the marks (`marks.editor.ts`). */
     const drawers = new Set<MarksDrawer>();
     const layout = () => layoutOf(host);
+    const placeIn = (position: Position | null) =>
+      position ? toCodeRange({ start: position, end: position }, layout()) : undefined;
 
     const announce = (ranges: readonly CodeRange[], origin: "mark" | "hover") =>
       host.emit("playground-link", { ranges: ranges.length > 0 ? [...ranges] : null, origin });
@@ -241,10 +246,8 @@ export const marks = coreFeature({
         }
         return () => void drawers.delete(drawer);
       },
-      hover: (position) =>
-        slice.set({
-          hovered: position ? toCodeRange({ start: position, end: position }, layout()) : undefined,
-        }),
+      hover: (position) => slice.set({ hovered: placeIn(position) }),
+      point: (position) => slice.set({ pointed: placeIn(position) }),
     };
     host.editor.part({ codemirror: { load: () => PART.load().then((make) => make(side)) } });
     follow();
