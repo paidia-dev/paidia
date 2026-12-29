@@ -90,7 +90,10 @@ const view: ItemViewFactory = (host, _first, ctx) => {
         }
       }
       // The output's title follows the page's language (D205).
-      for (const image of [img, paper]) set(image, "alt", own || (ctx.title ?? ""));
+      for (const image of [img, paper]) {
+        set(image, "alt", own || (ctx.title ?? ""));
+        set(image, "lang", own ? item.lang : undefined);
+      }
       size.say(ctx.translator());
       size.areas(item, measured?.view);
       if (other) theme.look();

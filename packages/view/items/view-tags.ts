@@ -24,7 +24,7 @@
 import { htmlSink } from "../../kernel/index.ts";
 import { addDefaultSheet } from "../../core/styles.ts";
 import type { Item, Tag } from "../../protocol/index.ts";
-import { buttonNames, h, isOver, stopWhileScrolling } from "../dom.ts";
+import { buttonNames, h, isOver, set, stopWhileScrolling } from "../dom.ts";
 import type { ItemCtx, ItemViewFactory } from "./types.ts";
 import css from "./view-tags.css?raw";
 
@@ -356,7 +356,9 @@ export function tagger(
 
 /** A `text/plain` item with tags: the text, its tags pointed at. */
 const view: ItemViewFactory = (host, first, ctx) => {
-  const pre = h("pre", { class: "pg-item pg-item-text", part: "item-text" });
+  const text = h("span");
+  // The page names the group of the tags, so the item's language is on the text alone.
+  const pre = h("pre", { class: "pg-item pg-item-text", part: "item-text" }, text);
   host.replaceChildren(pre);
   let current = first;
   let shown: Item | undefined;
@@ -365,13 +367,14 @@ const view: ItemViewFactory = (host, first, ctx) => {
   return {
     update(item) {
       current = item;
+      set(text, "lang", item.lang);
       tags.translated();
       const now = taggable(ctx, item);
       if (shown && shown.data === item.data && shown.tags === item.tags && tagged === now) return;
       shown = item;
       tagged = now;
-      pre.replaceChildren(String(item.data));
-      if (now) wrapTags(pre, item.tags ?? []);
+      text.replaceChildren(String(item.data));
+      if (now) wrapTags(text, item.tags ?? []);
       tags.drawn();
     },
     destroy() {

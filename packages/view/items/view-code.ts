@@ -193,6 +193,8 @@ const view: ItemViewFactory = (host, first, ctx) => {
   return {
     update(item) {
       current = item;
+      // Not on `pre`, which the page names where it has tags.
+      set(code, "lang", item.lang);
       tagging?.translated();
       const now = item.data as Code;
       if (now !== data || linked !== !!ctx.linker || item.tags !== tags) {

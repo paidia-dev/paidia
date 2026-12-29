@@ -244,6 +244,7 @@ export function createItemEntry(env: ItemEnv, first: Item): Entry<Item> {
       body.replaceChildren(content);
     }
     set(text.content, "class", `pg-item pg-item-${ansi ? `ansi pg-${ansi.stream}` : "text"}`);
+    set(text.content, "lang", item.lang);
     if (ansi?.stream === "stderr") {
       setText(errorStream, env.translator()("errorStream"));
       if (!errorStream.parentNode) body.prepend(errorStream);
@@ -319,6 +320,7 @@ export function createItemEntry(env: ItemEnv, first: Item): Entry<Item> {
       // The actions: buttons that act on this item while it is live.
       const list = item.actions ?? [];
       actions.update(list, env.live(item));
+      set(actions.node, "lang", item.lang);
       if (list.length === 0) actions.node.remove();
       else if (!actions.node.parentNode) frame.append(actions.node);
     },

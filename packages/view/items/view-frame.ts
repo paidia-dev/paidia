@@ -10,7 +10,7 @@
  */
 import { type Drawing, drawInFrame } from "../../kernel/index.ts";
 import type { Item, Range } from "../../protocol/index.ts";
-import { h, setText } from "../dom.ts";
+import { h, set, setText } from "../dom.ts";
 import { tokenAt, tokensOf } from "../tokens.ts";
 import { type DrawnPage, drawPage } from "./drawn-page.ts";
 import type { ItemCtx, ItemView, ItemViewFactory } from "./types.ts";
@@ -54,6 +54,7 @@ const view: ItemViewFactory = (host, _first, ctx): ItemView => {
       ? h("pre", { class: "pg-item-text", part: "item-text" })
       : h("p", { class: "pg-item-unknown" });
     setText(note, item.text || words);
+    set(note, "lang", item.text ? item.lang : undefined);
     box.append(note);
   }
 

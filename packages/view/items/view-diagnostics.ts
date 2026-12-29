@@ -90,7 +90,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
                       t(SAID[severity - 1] ?? SAID[0], { text: "" }).trim(),
                     ),
                     " ",
-                    h("span", { class: "pg-message" }, d.message),
+                    h("span", { class: "pg-message", lang: item.lang }, d.message),
                   );
             const li = h(
               "li",

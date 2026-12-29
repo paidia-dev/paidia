@@ -9,7 +9,7 @@
 import { addDefaultSheet } from "../../core/styles.ts";
 import { stateGroupClass } from "../../data/state-class.ts";
 import type { State, StateCell } from "../../protocol/index.ts";
-import { h } from "../dom.ts";
+import { h, set } from "../dom.ts";
 import { createLinks } from "./links.ts";
 import type { ItemViewFactory } from "./types.ts";
 import css from "./view-state.css?raw";
@@ -39,6 +39,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
 
   return {
     update(item) {
+      set(root, "lang", item.lang);
       if (item.data === shown && linked === !!ctx.linker) return links.refresh();
       shown = item.data;
       linked = !!ctx.linker;

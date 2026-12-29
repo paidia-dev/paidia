@@ -119,7 +119,7 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 | 2.5.3 Label in Name (A) | met | The name of a button holds the words it shows. | T5, T38 |
 | 2.5.7 Dragging Movements (AA) | met | The sliders for the width of a drawn web page, for the steps of a run and for a sound also take a press on their track, and the arrow keys. | T69, T75, T115 |
 | 2.5.8 Target Size (Minimum) (AA) | met | The playground's own buttons and fields are at least 24 by 24 px, and at least 44 px tall under a finger. [More](#258-target-size-minimum-aa) | T25, T26, T27, T43, T75, T86, T93, T94, T100, T101 |
-| 3.1.2 Language of Parts (AA) | met | The playground's own words name their language where it is not the page's, and a web page that a program made keeps the language it names. What a compiler or a program prints names none ([below](#known-limits)). | T15, T68 |
+| 3.1.2 Language of Parts (AA) | met | The playground's own words name their language where it is not the page's, and a web page that a program made keeps the language it names. The words of an output name theirs where its language package says it; what a program prints as it runs names none ([below](#known-limits)). | T15, T68, T123 |
 | 3.2.1 On Focus (A) | met | Focus on the code loads the editor, which takes the focus over. | T4 |
 | 3.2.2 On Input (A) | met | The focus stays in the code at the first edit. An example that the reader chose can be undone. [More](#322-on-input-a) | T2, T56, T57, T84, T99 |
 | 3.2.4 Consistent Identification (AA) | met | A control has the same name in every playground of the page's language. | T13 |
@@ -307,8 +307,8 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
   line says that an output is an earlier run's, and what a run does that takes over 3 seconds (T16).
 - **A package's pictures and renderers, and a web page that a program makes,** are as accessible as their author made them. Look at the
   outputs of the languages you use.
-- **What a compiler or a program prints** does not say its language: the playground cannot know it. On a
-  page in another language a screen reader may read it with the wrong voice.
+- **What a compiler or a program prints** does not say its language unless the language package does (`lang` of an item): the playground
+  cannot know it. On a page in another language a screen reader may read it with the wrong voice.
 - **The copy of an output that the build writes** (`paidia pages`, `renderStatic`) is what a page shows
   until its scripts have run. It says the same words (T48), in English unless the site gives others
   (`words`, [fences.md](fences.md#static-html-without-a-plugin)). A table wider than the playground
@@ -440,3 +440,4 @@ A change to one of these changes the rows that name it. "Three" is Chromium, Fir
 | T120 | `tests/mentions.spec.ts` | a phrase marks its lines while it is pointed at, and a press goes there and keeps them (D261) | three |
 | T121 | `tests/areas.spec.ts` | an area lies over its part of the picture and nowhere else, and works by pointer, key and cursor (D268) | three |
 | T122 | `tests/focus.spec.ts` | the focus of an item's button goes to what stands in its place after the press, and a key held down is one press (D185) | three |
+| T123 | `tests/items-html.spec.ts` | an item's words name their language, and the page's words beside them do not, in the pane as in the copy (D266) | Chromium |

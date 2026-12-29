@@ -256,6 +256,22 @@ describe("itemsToHtml", () => {
     expect(html).toContain('<span class="pg-sr">&lt;Fehlerausgabe&gt;:</span><pre');
   });
 
+  test("an item's language is on its own words, and not on the page's (D266)", () => {
+    const html = (kind: string, data: unknown) => itemsToHtml([{ kind, data, lang: "ja" }]);
+    expect(html("text/x-ansi", { stream: "stderr", text: "a" })).toBe(
+      '<span class="pg-sr">Error output:</span><pre class="pg-item pg-item-ansi pg-stderr" lang="ja">a</pre>',
+    );
+    expect(html("application/vnd.playground.verdicts+json", [{ name: "a", ok: true }])).toContain(
+      '<span class="pg-sr">passed</span> <span lang="ja">a</span></li>',
+    );
+    const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } };
+    expect(
+      html("application/vnd.playground.diagnostics+json", [{ range, message: "a" }]),
+    ).toContain(
+      '<span class="pg-severity">Error:</span> <span class="pg-message" lang="ja">a</span>',
+    );
+  });
+
   test("code is highlighted by the caller's tokens, its language class cut to a name", () => {
     const html = itemsToHtml(
       [

@@ -113,6 +113,7 @@ const view: ItemViewFactory = async (host, first, ctx) => {
   /** Each graph has its own arrowhead: one id per page would end with the first graph shown. */
   const arrow = `pg-arrow-${++nextArrow}`;
   let shown: unknown;
+  let lang: string | undefined;
   let linked = false;
   let layout: Layout | undefined;
   let svg: SVGSVGElement | undefined;
@@ -198,6 +199,7 @@ const view: ItemViewFactory = async (host, first, ctx) => {
         height: `${laid.height / FONT_SIZE}em`,
         direction: "ltr",
         role: "none",
+        lang,
       },
       s(
         "defs",
@@ -226,6 +228,7 @@ const view: ItemViewFactory = async (host, first, ctx) => {
     box.replaceChildren(svg, em);
     const list = graphList(laid, described);
     list.classList.add("pg-sr");
+    set(list, "lang", lang);
     host.replaceChildren(save, box, list);
     resize();
     observer.disconnect();
@@ -237,8 +240,10 @@ const view: ItemViewFactory = async (host, first, ctx) => {
     layout = undefined;
     links.clear();
     observer.disconnect();
+    const nodes = graphList(data);
+    set(nodes, "lang", lang);
     host.replaceChildren(
-      h("div", { class: "pg-item pg-graph-list", part: "item-graph" }, tooLarge, graphList(data)),
+      h("div", { class: "pg-item pg-graph-list", part: "item-graph" }, tooLarge, nodes),
     );
   }
 
@@ -253,6 +258,7 @@ const view: ItemViewFactory = async (host, first, ctx) => {
       if (layout) set(box, "aria-label", named());
       if (item.data !== shown) {
         shown = item.data;
+        lang = item.lang;
         linked = !!ctx.linker;
         const data = item.data as KindData<"application/vnd.playground.graph+json">;
         laying = layoutGraph(data).then(

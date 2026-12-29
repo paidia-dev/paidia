@@ -8,7 +8,7 @@ import { addDefaultSheet } from "../../core/styles.ts";
 import { classToken } from "../../data/items-html.ts";
 import { TREE_LEVELS } from "../../data/tree-levels.ts";
 import type { Tree } from "../../protocol/index.ts";
-import { h, setText } from "../dom.ts";
+import { h, set, setText } from "../dom.ts";
 import { createLinks, type Links } from "./links.ts";
 import type { ItemViewFactory } from "./types.ts";
 import css from "./view-tree.css?raw";
@@ -56,6 +56,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
   host.replaceChildren(list);
   return {
     update(item) {
+      set(list, "lang", item.lang);
       if (item.data !== shown || linked !== !!ctx.linker) {
         shown = item.data;
         linked = !!ctx.linker;

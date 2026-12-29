@@ -135,6 +135,19 @@ describe("items", () => {
     expect(itemsToText([{ kind, data: table, text: "one" }])).toBe("A\n1\n");
   });
 
+  it("takes the language of an item's words as a tag, a step's item's too (D266)", () => {
+    const text = (lang: unknown) => ({ kind: "text/plain", data: "はい", lang });
+    const step = (lang: unknown) => ({
+      kind: TRACE_KIND,
+      data: { steps: [{ items: [text(lang)] }] },
+    });
+    for (const lang of ["ja", "pt-BR", "zh-Hans-TW"])
+      for (const it of [text(lang), step(lang)]) expect(checkItem(it)).toBe(it);
+    for (const lang of ["", "Japanese!", 'ja" onclick="x', 7, null])
+      for (const it of [text(lang), step(lang)])
+        expect(checkItem(it), String(lang)).toMatch(/lang/);
+  });
+
   it("prints a cell without a value in its table's word, and a text that is the word in quotes (D236)", () => {
     const kind = "application/vnd.playground.table+json";
     const rows = [[null, "", "NULL", '"NULL"', "NULLS", 0]];
@@ -495,7 +508,7 @@ describe("the steps of a run (D198)", () => {
         trace({ steps: [{ items: [{ ...text, [member]: member === "actions" ? [] : "a" }] }] }),
         member,
       ).toBe(
-        `data.steps[0].items[0]: a step's item has no ${member}: it is a kind, its data, its text, its source and its areas`,
+        `data.steps[0].items[0]: a step's item has no ${member}: it is a kind, its data, its text, its language, its source and its areas`,
       );
     expect(trace({ steps: [{ items: [{ kind: TRACE, data: { steps: [{ items: [] }] } }] }] })).toBe(
       "data.steps[0].items[0]: a step holds no trace",

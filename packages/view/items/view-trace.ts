@@ -23,6 +23,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
   addDefaultSheet(barCss);
   addDefaultSheet(css);
   let data: Trace | undefined;
+  let lang: string | undefined;
   let at = 0;
   /** The items of the step shown: what the frames of its items are drawn among. */
   let shown: readonly Item[] = [];
@@ -134,6 +135,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
     )
       place.replaceChildren(...head);
     setText(title, step?.title ?? "");
+    set(title, "lang", lang);
     shown = (step?.items ?? []) as Item[];
     shown.forEach((item, i) => {
       entries[i] ??= ctx.entry(item, () => shown, inner, measure);
@@ -167,6 +169,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
     update(item) {
       if (item.data !== data) {
         data = item.data as Trace;
+        lang = item.lang;
         at = Math.min(at, data.steps.length - 1);
         floor = 0;
         body.style.minHeight = "";

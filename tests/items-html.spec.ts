@@ -414,6 +414,66 @@ test("a long table is in pages and sorts by its heads, by pointer and by key; a 
   await expect(head("word").getByText("word")).toBeVisible();
 });
 
+test("an item's words name their language, and the page's words beside them do not, in the pane as in the copy (D266)", async ({
+  page,
+}) => {
+  const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } };
+  const kind = (name: string) => `application/vnd.playground.${name}+json`;
+  const spoken = [
+    { kind: "text/plain", data: "text" },
+    { kind: "text/x-ansi", data: { stream: "stderr", text: "stderr" } },
+    { kind: kind("code"), data: { language: "text", text: "code" } },
+    { kind: kind("table"), data: { columns: ["head"], rows: [["cell"]] } },
+    { kind: kind("tree"), data: { label: "root", children: [{ label: "leaf" }] } },
+    { kind: kind("state"), data: { groups: [{ title: "group", cells: [{ value: "value" }] }] } },
+    { kind: kind("diagnostics"), data: [{ range, message: "message" }] },
+    { kind: kind("verdicts"), data: [{ name: "test", ok: false, message: "why", got: "got it" }] },
+    { kind: kind("trace"), data: { steps: [{ title: "step", items: [] }] } },
+    { kind: "application/mathml+xml", data: { mathml: "<math><mi>x</mi></math>", alt: "x" } },
+    { kind: "audio/wav", data: { base64: "UklGRgAAAABXQVZF", alt: "sound" } },
+  ].map((item) => ({ ...item, lang: "fr" }));
+  await servePage(
+    page,
+    `${FULL}/spoken.html`,
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Spoken</title><script type="module" src="/element/define.js"></script></head><body><main><paidia-output></paidia-output><section>${itemsToHtml(spoken)}</section></main></body></html>`,
+  );
+  await openPage(page, `${FULL}/spoken.html`);
+  await page.locator("paidia-output").evaluate((e, items) => {
+    (e as HTMLElement & { items: object[] }).items = items;
+  }, spoken);
+  /** The texts under `lang="fr"`, each once, in their order. */
+  const french = (root: string) =>
+    page.locator(root).evaluate((e) => {
+      const all = document.createTreeWalker(e.shadowRoot ?? e, NodeFilter.SHOW_TEXT);
+      const said = new Set<string>();
+      while (all.nextNode()) {
+        const text = all.currentNode.textContent?.trim();
+        if (text && all.currentNode.parentElement?.closest("[lang]")?.getAttribute("lang") === "fr")
+          said.add(text);
+      }
+      return [...said];
+    });
+  const words = [
+    ...["text", "stderr", "code", "head", "cell", "root", "leaf", "group", "value", "message"],
+    ...["test", "why", "got it", "step", "x", "sound"],
+  ];
+  expect(await french("section")).toEqual(words);
+  await expect.poll(() => french("paidia-output")).toEqual(words);
+  // Where the page gives the name, the item's language is not on it, nor an empty one.
+  const named = [
+    { kind: "image/svg+xml", data: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"/>' },
+    { kind: "text/plain", data: "tagged", id: "t", tags: [{ id: "a", from: 0, to: 6 }] },
+    { kind: kind("table"), data: { columns: [""], rows: [["cell"]] } },
+  ].map((item) => ({ ...item, lang: "fr" }));
+  await page.locator("paidia-output").evaluate((e, items) => {
+    (e as HTMLElement & { items: object[] }).items = items;
+  }, named);
+  const output = page.locator("paidia-output");
+  await expect(output.locator("img").first()).toBeAttached();
+  await expect.poll(() => french("paidia-output")).toEqual(["tagged", "cell"]);
+  await expect(output.locator(":is(img, pre, table)[lang]")).toHaveCount(0);
+});
+
 test("a formula is laid out by the browser and named by its words, which stand in for one that holds more (D194)", {
   tag: "@cross-browser",
 }, async ({ page }) => {

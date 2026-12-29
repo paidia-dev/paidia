@@ -31,7 +31,8 @@ const view: ItemViewFactory = (host, _first, ctx) => {
       shown = item.data;
       words = key;
       const value = (word: string, text: string | undefined) =>
-        text === undefined ? [] : [h("dt", {}, word), h("dd", {}, text)];
+        text === undefined ? [] : [h("dt", {}, word), h("dd", { lang }, text)];
+      const { lang } = item;
       const verdicts = item.data as KindData<"application/vnd.playground.verdicts+json">;
       const tally = tallyOf(verdicts);
       if (tally.total < COUNTED) count.remove();
@@ -40,7 +41,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
         list.before(count);
       }
       const why = (text: string | undefined) =>
-        text ? h("pre", { class: "pg-verdict-message" }, h("bdi", {}, text)) : null;
+        text ? h("pre", { class: "pg-verdict-message" }, h("bdi", { lang }, text)) : null;
       list.replaceChildren(
         ...verdicts.map((v) =>
           h(
@@ -56,7 +57,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
             v.skipped !== undefined
               ? h("span", {}, t("skipped"))
               : h("span", { class: "pg-sr" }, v.ok ? t("passed") : t("failed")),
-            ` ${v.name}`,
+            ...(lang ? [" ", h("span", { lang }, v.name)] : [` ${v.name}`]),
             why(v.skipped),
             why(v.message),
             v.expected === undefined && v.got === undefined

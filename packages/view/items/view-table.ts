@@ -101,6 +101,9 @@ const view: ItemViewFactory = async (host, first, ctx) => {
   return {
     update(item) {
       const data = item.data as TableData;
+      // The page names a table whose columns have no names.
+      set(table, "lang", data.columns.some(Boolean) ? item.lang : undefined);
+      set(body, "lang", item.lang);
       if (data !== wanted) {
         wanted = data;
         if (pages !== undefined || !isLong(data)) show(data);

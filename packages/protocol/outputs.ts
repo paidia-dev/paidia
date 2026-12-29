@@ -205,6 +205,7 @@ export interface StepItem {
   kind: string;
   data: unknown;
   text?: string | undefined;
+  lang?: string | undefined;
   source?: Range | undefined;
   areas?: PictureArea[] | undefined;
 }
@@ -215,12 +216,12 @@ export interface Trace {
   more?: true | undefined;
 }
 
-/** What a step's item has besides its kind, data, text, source and areas: nothing that names it, changes it or answers it. */
+/** What a step's item has besides its kind, data, text, language, source and areas: nothing that names it, changes it or answers it. */
 const STEP_ITEM_REFUSES = ["id", "op", "ref", "actions", "tags"] as const;
 
 /**
- * An item of a step (D198): a kind, its data, its text, the part of the document it is about and a picture's areas,
- * held to every check the item has alone (`checkItem`). It takes no `id`, `op`, `ref`, `actions` or `tags`, which
+ * An item of a step (D198): a kind, its data, its text, its language, the part of the document it is about and a picture's
+ * areas, held to every check the item has alone (`checkItem`). It takes no `id`, `op`, `ref`, `actions` or `tags`, which
  * belong to an output's items, and is no trace and no file (a file is saved at the reader's press, and a
  * step's items are not the output's).
  */
@@ -229,13 +230,14 @@ const stepItem: Schema<StepItem> = refine(
     kind: string({ maxLength: MAX_VENDOR_KIND_LENGTH }),
     data: unknown(),
     text: optional(string()),
+    lang: optional(localeTag),
     source: optional(range),
     areas: optional(areas),
   }),
   (it) => {
     const member = STEP_ITEM_REFUSES.find((name) => Object.hasOwn(it, name));
     if (member !== undefined)
-      return `a step's item has no ${member}: it is a kind, its data, its text, its source and its areas`;
+      return `a step's item has no ${member}: it is a kind, its data, its text, its language, its source and its areas`;
     if (it.kind === TRACE_KIND) return "a step holds no trace";
     if (it.kind === "application/vnd.playground.file+json")
       return "a step holds no file: a file is saved from an output's own items";
@@ -615,6 +617,8 @@ export const item = object({
    * a page with no renderer for it, in Copy, in a static page, on a host older than the kind.
    */
   text: optional(string()),
+  /** The language of the words the item brings, its `text` and its buttons' too, where it is not the page's (D266). */
+  lang: optional(localeTag),
   /** Server-side state the item stands for; released by `playground/release`. */
   ref: optional(string({ maxLength: 256 })),
   /** Buttons that send `playground/action` for this item (a prover's "apply this rule"). */

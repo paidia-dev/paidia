@@ -1919,6 +1919,7 @@ interface Item {
   kind: string;            // what it is, below
   data: unknown;           // shape fixed by kind
   text?: string;           // what stands for the item where its kind is not drawn or copied
+  lang?: string;           // the language of its words, where it is not the page's: "ja", "pt-BR"
   id?: string;             // a later item with the same id replaces it; at most 256 characters, as `ref`
   // default append; clear removes the item with this id, and has kind and data too
   op?: "append" | "replace" | "clear";
@@ -1976,6 +1977,15 @@ text, a page as Markdown.
 An item of a kind that the host does not know, a media type of at most 128 characters that a later version adds,
 is refused without `text` and shown as its `text` with it. Where the host draws the kind, or prints it as text
 itself (a table), it does not show `text`. So say in it nothing that the item does not.
+
+#### The language of an item's words
+
+`lang` is a language tag (`ja`, `pt-BR`; BCP 47, at most 35 characters). Send it where you know that the item speaks another language than the page, as
+a story does, or a compiler whose messages are English. The page's language is `locale` in `initialize`.
+
+It counts for all words that the item brings: its text, cells, labels and messages, `alt` and `text`, and the titles of its
+buttons. The host marks these, not its own words beside them, so a screen reader reads each in the right voice. A web page
+(`text/html`) says its language itself.
 
 #### What a program prints
 
@@ -2269,7 +2279,7 @@ a program's registers, a derivation. The reader goes through the steps with a sl
   shown, as it marks an item's `source`, and no longer once the code is edited. Where the editor cannot mark
   (`editor="plain"`, which is a text field, and `"none"`), the range is not shown.
 - **`items`** are at most 16 (`MAX_STEP_ITEMS`) items of any kind but a trace and a file, a package's own kind
-  too. Each has `kind`, `data` and perhaps `text`, `source` and `areas`, and none of `id`, `op`, `ref`, `actions` or
+  too. Each has `kind`, `data` and perhaps `text`, `lang`, `source` and `areas`, and none of `id`, `op`, `ref`, `actions` or
   `tags`. Each is held to the checks that it has alone, a table to its limits, a formula to its list: a step
   with one that breaks them refuses the whole item.
 
@@ -2577,6 +2587,7 @@ none. Each later addition adds its row.
 | the values of a verdict | `expected?` and `got?` of the verdicts kind (§5.3) | declared | shows the name and the message alone | sends none: the page shows its `message` |
 | a skipped test | `skipped?` of the verdicts kind (§5.3) | declared | shows the test as failed, without the reason, and the exercise as not passed | says none |
 | a text for an item | `text?` of an item and of a step's item (§5.3) | none | shows the item as before, and refuses one of a kind it does not know | sends none |
+| the language of an item | `lang?` of an item and of a step's item (§5.3) | none | shows the item without it | sends none |
 | variant requirements | `variants[].requires?` and `lacks?`, `remote.features?` (§3) | declared | ignores them: tries a variant whose requirement is missing, and takes the next if it fails while starting (a variant checks for what it requires in its first lines); shows no `lacks`; reads no `remote.features` | declares none, as before |
 
 ## 8. The wire to a remote

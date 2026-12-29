@@ -72,6 +72,7 @@ const view: ItemViewFactory = (host, first, ctx) => {
       if (!isImage(item)) return;
       latest = item;
       const { base64, alt, width, height } = item.data;
+      for (const says of [img, text]) set(says, "lang", item.lang);
       set(img, "alt", alt);
       setText(text, alt);
       size.say(ctx.translator());

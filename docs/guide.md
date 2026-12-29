@@ -1295,6 +1295,15 @@ serve({
 
 The status is `ok` also where a test failed: it says that the tests ran. The TypeScript template has a larger such output.
 
+### Words in another language
+
+Where the words of an item are not in the page's language, say which it is with `lang`, a language tag (protocol §5.3).
+A screen reader then reads them in the right voice. This holds for an item of any kind, and for the titles of its buttons:
+
+```json
+[{ "kind": "text/plain", "data": "Il était une fois une princesse.", "lang": "fr" }]
+```
+
 ### Images
 
 Send a drawing as SVG: it can take the page's colours, and stays sharp at any size. Send pixels (a photograph, a plot of

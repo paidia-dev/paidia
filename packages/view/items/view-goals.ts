@@ -57,7 +57,7 @@ const view: ItemViewFactory = (host, first, ctx) => {
       shown = item.data;
       drawnWith = key;
       const line = (value: TaggedText): HTMLElement => {
-        const span = h("span", { class: "pg-goal-text" }, value.text);
+        const span = h("span", { class: "pg-goal-text", lang: item.lang }, value.text);
         if (tagged && value.tags?.length) wrapTags(span, value.tags);
         return span;
       };

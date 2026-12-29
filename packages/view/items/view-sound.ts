@@ -267,6 +267,8 @@ const view: ItemViewFactory = (host, _first, ctx) => {
         data = item.data as Sound;
         take(data);
       }
+      set(box, "lang", item.lang);
+      set(bar, "lang", item.lang && ctx.translator().lang);
       // As the run is stopped, not whenever its output is drawn: the reader may play what it gave.
       if (ctx.stopped && !stopped) player?.pause();
       stopped = ctx.stopped;

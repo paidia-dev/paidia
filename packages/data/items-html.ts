@@ -280,11 +280,12 @@ function treeHtml(node: Tree, level: number, cut: () => void): string {
 function verdictValues(
   v: KindData<"application/vnd.playground.verdicts+json">[number],
   words: ItemWords,
+  lang: string,
 ): string {
   const rows = (["expected", "got"] as const).flatMap((key) =>
     v[key] === undefined
       ? []
-      : [`<dt>${escapeText(words[key])}</dt><dd>${escapeText(v[key])}</dd>`],
+      : [`<dt>${escapeText(words[key])}</dt><dd${lang}>${escapeText(v[key])}</dd>`],
   );
   return rows.length === 0 ? "" : `<dl class="pg-verdict-values">${rows.join("")}</dl>`;
 }
@@ -318,9 +319,11 @@ function itemHtml(
   formula: FormulaNode | string | undefined,
 ): string {
   const words = { ...ENGLISH, ...options.words };
+  /** On what holds the item's own words alone, as in the pane: the page's stay in the page's language (D266). */
+  const lang = item.lang === undefined ? "" : ` lang="${escapeAttribute(item.lang)}"`;
   switch (item.kind) {
     case "text/plain":
-      return textItem(String(item.data));
+      return textItem(String(item.data), lang);
     case "text/x-ansi": {
       const { stream, text } = item.data as KindData<"text/x-ansi">;
       const runs = parseAnsi(text)
@@ -331,15 +334,15 @@ function itemHtml(
         )
         .join("");
       if (stream !== "stderr")
-        return `<pre class="pg-item pg-item-ansi pg-stdout">${preText(runs)}</pre>`;
+        return `<pre class="pg-item pg-item-ansi pg-stdout"${lang}>${preText(runs)}</pre>`;
       // The word is outside the program's own text, as in the pane (D185).
-      return `<span class="pg-sr">${escapeText(words.errorStream)}</span><pre class="pg-item pg-item-ansi pg-stderr">${preText(runs)}</pre>`;
+      return `<span class="pg-sr">${escapeText(words.errorStream)}</span><pre class="pg-item pg-item-ansi pg-stderr"${lang}>${preText(runs)}</pre>`;
     }
     case "application/vnd.playground.code+json": {
       const { language, text } = item.data as KindData<"application/vnd.playground.code+json">;
       const tokens = options.tokens?.(language, text);
-      const lang = classToken(language);
-      return `<pre class="pg-item pg-item-code"><code${lang ? ` class="language-${lang}"` : ""}>${codeHtml(text, { tokens })}</code></pre>`;
+      const name = classToken(language);
+      return `<pre class="pg-item pg-item-code"${lang}><code${name ? ` class="language-${name}"` : ""}>${codeHtml(text, { tokens })}</code></pre>`;
     }
     case "application/vnd.playground.table+json": {
       const table = item.data as KindData<"application/vnd.playground.table+json">;
@@ -361,7 +364,7 @@ function itemHtml(
               words.tableRows.replace("{from}", from).replace("{to}", to).replace("{total}", total),
             )}</p>`
           : "";
-      return `${pages}<table class="pg-item pg-item-table"><thead><tr>${columns
+      return `${pages}<table class="pg-item pg-item-table"${lang}><thead><tr>${columns
         .map((c) => `<th scope="col">${escapeText(c)}</th>`)
         .join("")}</tr></thead><tbody>${shown
         .map((r) => `<tr>${r.map((c) => `<td>${cell(c)}</td>`).join("")}</tr>`)
@@ -372,7 +375,7 @@ function itemHtml(
         .map((d) => {
           // The page's view makes a link of a code that a page describes; here it is text (D169).
           const code = String(d.code ?? "");
-          return `<li class="pg-severity-${SEVERITY[d.severity ?? 1]}"><span class="pg-place">${d.range.start.line + 1}:${d.range.start.character + 1}</span> <span class="pg-severity">${escapeText(words[SAID[d.severity ?? 1] ?? "error"])}</span> <span class="pg-message">${escapeText(d.message)}</span>${code && ` <span class="pg-diagnostic-code">${escapeText(code)}</span>`}</li>`;
+          return `<li class="pg-severity-${SEVERITY[d.severity ?? 1]}"><span class="pg-place">${d.range.start.line + 1}:${d.range.start.character + 1}</span> <span class="pg-severity">${escapeText(words[SAID[d.severity ?? 1] ?? "error"])}</span> <span class="pg-message"${lang}>${escapeText(d.message)}</span>${code && ` <span class="pg-diagnostic-code">${escapeText(code)}</span>`}</li>`;
         })
         .join("")}</ul>`;
     case "application/vnd.playground.verdicts+json": {
@@ -400,10 +403,11 @@ function itemHtml(
           const why = [v.skipped, v.message]
             .map(
               (text) =>
-                text && `<pre class="pg-verdict-message"><bdi>${escapeText(text)}</bdi></pre>`,
+                text &&
+                `<pre class="pg-verdict-message"><bdi${lang}>${escapeText(text)}</bdi></pre>`,
             )
             .join("");
-          return `<li class="${look}"><span class="pg-verdict" aria-hidden="true">${mark}</span>${word} ${escapeText(v.name)}${why}${verdictValues(v, words)}</li>`;
+          return `<li class="${look}"><span class="pg-verdict" aria-hidden="true">${mark}</span>${word} ${lang ? `<span${lang}>${escapeText(v.name)}</span>` : escapeText(v.name)}${why}${verdictValues(v, words, lang)}</li>`;
         })
         .join("")}</ul>`;
     }
@@ -415,16 +419,17 @@ function itemHtml(
       const cut = more
         ? `<p class="pg-note-line">${escapeText(words.treeShown.replace("{count}", String(TREE_LEVELS)))}</p>`
         : "";
-      return `<ul class="pg-item pg-item-tree">${nodes}</ul>${cut}`;
+      return `<ul class="pg-item pg-item-tree"${lang}>${nodes}</ul>${cut}`;
     }
     case "application/vnd.playground.graph+json":
     case "application/vnd.playground.goals+json":
-      return textItem(itemsToText([item]));
+      return textItem(itemsToText([item]), lang);
     case "image/png":
     case "image/jpeg":
     case "image/webp": {
       const { base64, alt, width, height } = item.data as KindData<ImageKind>;
-      const text = alt === "" ? "" : `<p class="pg-item pg-item-image">${escapeText(alt)}</p>`;
+      const text =
+        alt === "" ? "" : `<p class="pg-item pg-item-image"${lang}>${escapeText(alt)}</p>`;
       if (!plan?.fits)
         return plan?.size && words.imageTooLarge
           ? `${text}<p class="pg-note-line">${escapeText(words.imageTooLarge)}</p>`
@@ -433,16 +438,16 @@ function itemHtml(
       if (src === undefined) return text;
       // The box the page's view gives it: the item's, else the file's.
       const box = width === undefined || height === undefined ? plan.size : { width, height };
-      return `<img class="pg-item pg-item-image" src="${escapeAttribute(src)}" alt="${escapeAttribute(alt)}" width="${box.width}" height="${box.height}">`;
+      return `<img class="pg-item pg-item-image" src="${escapeAttribute(src)}" alt="${escapeAttribute(alt)}" width="${box.width}" height="${box.height}"${lang}>`;
     }
     case "application/mathml+xml": {
       const { alt } = item.data as KindData<"application/mathml+xml">;
-      return `<div class="pg-item pg-item-formula">${
+      return `<div class="pg-item pg-item-formula"${lang}>${
         typeof formula === "object" ? formulaHtml(formula, oneLine(alt)) : escapeText(alt)
       }</div>`;
     }
     case "application/vnd.playground.state+json":
-      return `<div class="pg-item pg-item-state">${(item.data as State).groups
+      return `<div class="pg-item pg-item-state"${lang}>${(item.data as State).groups
         .map(
           (group) =>
             `<div class="${stateGroupClass(group)}">${
@@ -462,7 +467,7 @@ function itemHtml(
       const title = (step: (typeof steps)[number]) =>
         step.title === undefined
           ? ""
-          : ` <span class="pg-step-title">${escapeText(step.title)}</span>`;
+          : ` <span class="pg-step-title"${lang}>${escapeText(step.title)}</span>`;
       const body = (step: (typeof steps)[number]) =>
         step.items.map((it) => itemHtml(it as Item, options, undefined, undefined)).join("");
       const shown = steps.slice(0, TRACE_STEPS);
@@ -491,7 +496,7 @@ function itemHtml(
       // The row of its bar is kept by the sheet (D80): no page without scripts plays it.
       const sound = item.data as Sound;
       const said = escapeText(transcriptOf(sound));
-      return `<div class="pg-item pg-item-sound"><p class="pg-sound-alt" dir="auto">${escapeText(sound.alt)}</p>${
+      return `<div class="pg-item pg-item-sound"${lang}><p class="pg-sound-alt" dir="auto">${escapeText(sound.alt)}</p>${
         said.trim() && `<p class="pg-sound-text" dir="auto">${said}</p>`
       }</div>`;
     }
@@ -508,20 +513,20 @@ function itemHtml(
       const svg = String(item.data);
       const size = svgSize(svg);
       const said = item.text || svgTitle(svg);
-      if (!size) return said ? textItem(said) : "";
+      if (!size) return said ? textItem(said, lang) : "";
       const width = size.width === undefined ? "" : ` width="${size.width}"`;
       const place = `<svg class="pg-item-svg pg-picture-place" aria-hidden="true"${width} viewBox="0 0 ${size.box.join(" ")}"></svg>`;
-      const words = said ? `<span class="pg-picture-words">${escapeText(said)}</span>` : "";
+      const words = said ? `<span class="pg-picture-words"${lang}>${escapeText(said)}</span>` : "";
       return `<div class="pg-item">${place}${words}</div>`;
     }
     default:
       // HTML, a package's own kind or one of a later version: a frame draws it, or nothing.
-      return item.text ? textItem(item.text) : "";
+      return item.text ? textItem(item.text, lang) : "";
   }
 }
 
-const textItem = (text: string): string =>
-  `<pre class="pg-item pg-item-text">${preText(escapeText(text))}</pre>`;
+const textItem = (text: string, lang: string): string =>
+  `<pre class="pg-item pg-item-text"${lang}>${preText(escapeText(text))}</pre>`;
 
 /**
  * An output's items as HTML, ops applied (`applyItems`), each item checked

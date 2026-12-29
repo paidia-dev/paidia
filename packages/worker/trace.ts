@@ -14,8 +14,8 @@ export interface TraceStep {
   title?: string;
   /** The part of the reader's code the step is about; marked there while the step is shown. */
   range?: Range;
-  /** What to show: items of any kind but a trace or a file, with a kind, data, a source and a picture's areas, and no `id`, `op`, `ref`, `actions` or `tags`. At most 16. */
-  items: Pick<Item, "kind" | "data" | "source" | "areas">[];
+  /** What to show: items of any kind but a trace or a file, with a kind, data, text, its language, a source and a picture's areas, and no `id`, `op`, `ref`, `actions` or `tags`. At most 16. */
+  items: Pick<Item, "kind" | "data" | "text" | "lang" | "source" | "areas">[];
 }
 
 /**

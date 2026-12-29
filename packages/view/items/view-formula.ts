@@ -39,6 +39,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
   });
   return {
     update(item) {
+      set(box, "lang", item.lang);
       const now = planFormulas(ctx.items).get(item);
       if (item.data === shown && now === tree) return;
       shown = item.data;
