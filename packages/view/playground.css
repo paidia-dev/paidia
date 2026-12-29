@@ -233,13 +233,15 @@
   }
 
   /*! required:begin */
-  /* Words for a screen reader alone: never in what a reader selects and copies (docs/plan.md D185). */
+  /* Words for a screen reader alone: never in what a reader selects and copies (docs/plan.md D185). The margin
+     keeps them inside a pane without padding, which would scroll by their pixel. */
   .pg-sr {
     -webkit-user-select: none;
     user-select: none;
     position: absolute;
     width: 1px;
     height: 1px;
+    margin: -1px;
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
