@@ -27,6 +27,7 @@
  *   playground/checking  notification  → host    ranges still being checked (host feature `checking`)
  *   $/cancelRequest      notification  LSP's own, on produce, action, step and inspect
  */
+import { base64File } from "./base64-file.ts";
 import { CANVAS_KIND, canvasData } from "./canvas-item.ts";
 import { featureList, isLocaleTag, localeTag, MAX_FEATURES, RUN_INPUT_LIMITS } from "./features.ts";
 import { freeze, member } from "./freeze.ts";
@@ -43,7 +44,6 @@ import {
   type Issue,
   lazy,
   literal,
-  make,
   number,
   object,
   oneOf,
@@ -160,31 +160,6 @@ export const MAX_TRACE_LENGTH: number = 4 * 1024 * 1024;
 
 /** The largest `width` and `height` of an image item: its box in CSS pixels, not the file's own size. */
 export const MAX_IMAGE_BOX_SIDE: number = 65_535;
-
-/**
- * A file in base64, of at most `maxLength` characters. With `signature`, a pattern, it begins as a
- * file of the kind `name` does.
- */
-const base64File = (maxLength: number, name = "", signature = ""): Schema<string> => {
-  const pattern = new RegExp(`^${signature}[A-Za-z0-9+/]*={0,2}$`);
-  const begins = new RegExp(`^${signature}`);
-  const text = string({ maxLength });
-  // Prints as a string of this pattern (`schema-json.ts`); a mistake is said in words.
-  return make(
-    "string",
-    (value, path, issues) => {
-      if (!text.check(value, path, issues)) return false;
-      const data = value as string;
-      if (pattern.test(data) && data.length % 4 === 0) return true;
-      const message = begins.test(data)
-        ? "not base64: the standard alphabet with its padding, and no line break"
-        : `does not begin as a ${name} file in base64 does`;
-      issues.push({ path, message });
-      return false;
-    },
-    { pattern, maxLength },
-  );
-};
 
 const boxSide = () => optional(number({ integer: true, minimum: 1, maximum: MAX_IMAGE_BOX_SIDE }));
 
