@@ -190,7 +190,17 @@ const view: ItemViewFactory = async (host, first, ctx) => {
           "marker-end": laid.undirected ? undefined : `url(#${headOf(e.strong)})`,
         }),
         ...edgeLines(e).map(({ text, x, y }) =>
-          s("text", { x, y, "unicode-bidi": "plaintext", fill: "currentColor" }, text),
+          s(
+            "text",
+            {
+              x,
+              y,
+              "dominant-baseline": "central",
+              "unicode-bidi": "plaintext",
+              fill: "currentColor",
+            },
+            text,
+          ),
         ),
       ),
     );

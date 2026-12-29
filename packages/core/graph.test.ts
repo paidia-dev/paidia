@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { edgeLines, graphDataSvg, graphSvg, layoutGraph, nodeLines } from "./graph.ts";
+import { edgeLines, edgePath, graphDataSvg, graphSvg, layoutGraph, nodeLines } from "./graph.ts";
 
 type Data = Parameters<typeof layoutGraph>[0];
 
@@ -164,6 +164,41 @@ describe("graph layout", () => {
       [50, "…"],
       [50, "…"],
     ]);
+  });
+
+  it("rounds the corners of an edge, and sets its label beside the line, never on it", async () => {
+    const pairs = "ab ac ad ae bc:c ec:d\\nor e da:back cc:loop ac:a longer one".split(
+      / (?=\w\w(?::| |$))/,
+    );
+    const layout = await laidOut({
+      nodes: [..."abcde"].map((id) => ({ id, label: id })),
+      edges: pairs.map((pair) => {
+        const [ends = "", label = "x"] = pair.split(":");
+        return { from: ends.charAt(0), to: ends.charAt(1), label: label.replace("\\n", "\n") };
+      }),
+    });
+    expect(layout.edges).toHaveLength(9);
+    for (const e of layout.edges) {
+      const [start = "", ...curves] = edgePath(e.points).split(/ ?[LQ]| /);
+      const [first, ...rest] = [start.slice(1), ...curves].map((at) => at.split(",").map(Number));
+      expect(first).toHaveLength(2);
+      // The line in small steps: straight to a corner, then the curve around it.
+      const drawn: number[][] = [];
+      let at = first as number[];
+      const steps = Array.from({ length: 21 }, (_, i) => i / 20);
+      const mix = (p: number[], q: number[], t: number) =>
+        p.map((v, i) => v + ((q[i] ?? 0) - v) * t);
+      while (rest.length > 1) {
+        const [from, corner, to] = rest.splice(0, 3) as [number[], number[], number[]];
+        for (const t of steps) drawn.push(mix(at, from, t));
+        for (const t of steps) drawn.push(mix(mix(from, corner, t), mix(corner, to, t), t));
+        at = to;
+      }
+      for (const t of steps) drawn.push(mix(at, rest[0] as number[], t));
+      for (const { text, x, y } of edgeLines(e))
+        for (const [px = 0, py = 0] of drawn)
+          expect(px > x - 1 && px < x + 7.8 * text.length && Math.abs(py - y) < 5).toBe(false);
+    }
   });
 
   it("lays out node ids that are names on Object.prototype, and drops characters XML forbids", async () => {

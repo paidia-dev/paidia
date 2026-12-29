@@ -62,7 +62,7 @@ const HEIGHT = 28;
 const LINE = 17;
 const MARGIN = 8;
 
-/** One line of a label where it is drawn: `y` is its middle in a node, its baseline at an edge. */
+/** One line of a label where it is drawn: `y` is its middle. */
 export interface LabelLine {
   text: string;
   x: number;
@@ -93,13 +93,32 @@ export function nodeLines(n: LaidOutNode): { anchor: "middle" | "start"; lines: 
   return { anchor, lines: lines.map((text, i) => ({ text, x, y: top + i * LINE })) };
 }
 
-/** The lines of an edge's label, around the middle point of its path; none without a label. */
+/** From an edge to its label. dagre keeps 10 free there. */
+const GAP = 7;
+
+/**
+ * The lines of an edge's label, right of the middle point of its path; none without a label. Where the line
+ * comes from the right or leaves to it, it would cross the words: they stand below it or above it, and where it does
+ * both, farther from its corner.
+ */
 export function edgeLines(e: LaidOutEdge): LabelLine[] {
-  const at = labelPoint(e.points);
-  if (!e.label || !at) return [];
+  const middle = Math.floor(e.points.length / 2);
+  const corner = cornerOf(e.points, middle);
+  if (!e.label || !corner) return [];
   const lines = linesOf(e.label);
-  const top = at.y - ((lines.length - 1) * LINE) / 2;
-  return lines.map((text, i) => ({ text, x: at.x, y: top + i * LINE }));
+  const half = ((lines.length - 1) * LINE) / 2;
+  const { at } = corner;
+  const clear = (to: Point | undefined) => {
+    if (!to || to.x <= at.x + 1) return 0;
+    const needed = half + GAP - (GAP * Math.abs(to.y - at.y)) / (to.x - at.x);
+    // Above and below a label dagre keeps 20 free, half of the way between two levels.
+    return Math.min(Math.max(needed, 0), LINE);
+  };
+  const down = clear(e.points[middle - 1]);
+  const up = clear(e.points[middle + 1]);
+  const x = at.x + (down && up ? 2 : 1) * GAP;
+  const top = at.y - half + down - up;
+  return lines.map((text, i) => ({ text, x, y: top + i * LINE }));
 }
 
 /**
@@ -313,9 +332,25 @@ function selfLoop(n: LaidOutNode): { x: number; y: number }[] {
   ];
 }
 
-/** The edge label's anchor: the middle point of its path (text starts there). */
-function labelPoint(points: readonly { x: number; y: number }[]) {
-  return points[Math.floor(points.length / 2)];
+type Point = { x: number; y: number };
+
+/** How far from a corner of an edge its curve begins, at most: half of the way to the next corner. */
+const ROUND = 24;
+
+/** Where the curve around a point of an edge begins and ends, and the middle (`at`) of what is drawn there. */
+function cornerOf(points: readonly Point[], i: number) {
+  const p = points[i];
+  if (!p) return undefined;
+  const toward = (q: Point | undefined): Point => {
+    const far = q ? Math.hypot(q.x - p.x, q.y - p.y) : 0;
+    if (!q || far === 0) return p;
+    const part = Math.min(ROUND / far, 0.5);
+    return { x: p.x + (q.x - p.x) * part, y: p.y + (q.y - p.y) * part };
+  };
+  const from = toward(points[i - 1]);
+  const to = toward(points[i + 1]);
+  const at = { x: (from.x + 2 * p.x + to.x) / 4, y: (from.y + 2 * p.y + to.y) / 4 };
+  return { from, p, to, at };
 }
 
 /** Moves everything drawn (nodes, edges, labels) into the box `MARGIN` from the origin. */
@@ -335,7 +370,7 @@ function intoBox(nodes: LaidOutNode[], edges: LaidOutEdge[]): Layout {
   for (const e of edges) {
     for (const p of e.points) add(p.x, p.y, p.x, p.y);
     for (const { text, x, y } of edgeLines(e))
-      add(x, y - 10, x + text.length * CHAR, y + 4);
+      add(x, y - LINE / 2, x + text.length * CHAR, y + LINE / 2);
   }
   if (minX > maxX) return { width: 2 * MARGIN, height: 2 * MARGIN, nodes, edges };
   const dx = MARGIN - minX;
@@ -374,9 +409,16 @@ export const ARROWS = [
   { strong: true, size: 4, opacity: 1 },
 ] as const;
 
-/** An edge's path through its points. */
-export function edgePath(points: readonly { x: number; y: number }[]): string {
-  return points.map((p, i) => `${i === 0 ? "M" : "L"}${num(p.x)},${num(p.y)}`).join(" ");
+/** An edge's path along its points, round at each corner. */
+export function edgePath(points: readonly Point[]): string {
+  const said = ({ x, y }: Point) => `${num(x)},${num(y)}`;
+  return points
+    .map((p, i) => {
+      const corner = i > 0 && i < points.length - 1 && cornerOf(points, i);
+      if (corner) return `L${said(corner.from)} Q${said(p)} ${said(corner.to)}`;
+      return `${i === 0 ? "M" : "L"}${said(p)}`;
+    })
+    .join(" ");
 }
 
 /** The words of what stands out in the file. */
@@ -396,7 +438,7 @@ export function graphSvg(layout: Layout): string {
     const label = edgeLines(e)
       .map(
         ({ text, x, y }) =>
-          `<text x="${num(x)}" y="${num(y)}" unicode-bidi="plaintext" fill="currentColor" stroke="none">${escapeXml(text)}</text>`,
+          `<text x="${num(x)}" y="${num(y)}" dominant-baseline="central" unicode-bidi="plaintext" fill="currentColor" stroke="none">${escapeXml(text)}</text>`,
       )
       .join("");
     const line = e.strong ? ' stroke-width="2"' : ' stroke-opacity="0.6"';
