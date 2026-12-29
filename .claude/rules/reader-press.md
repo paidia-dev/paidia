@@ -49,7 +49,8 @@ this file, has the rest of containment and what needs the author's approval.
 ## Remotes
 
 - **The site names the remote.** Its URL comes from `configure({ remotes })` (D93); never from a
-  manifest, an element or a message.
+  manifest, an element or a message. A path there is read against `location.origin`, never `document.baseURI`,
+  which markup sets, and a ticket's path is asked of the page's own origin alone (`mode: "same-origin"`).
 - **No page, element or manifest names a remote** (`docs/decisions/D78.md`). `remote` is `"off"` or
   a key of `configure({ remotes })`; a URL there is the error `remote-unknown`. The consent
   values are `sandbox.consent: "notice"` (the default, D109 row 22), `"ask"` and `"site"`.

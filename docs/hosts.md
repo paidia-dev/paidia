@@ -746,7 +746,8 @@ Add the remote's address to `connect-src`, with its scheme:
 connect-src 'self' wss://run.example.org
 ```
 
-- `'self'` alone is enough for a remote behind your site's own origin.
+- `'self'` alone is enough for a remote behind your site's own origin, and for the path that gives the page its tickets
+  (`ticket: "/ticket"`). A page that loads everything from a CDN may have no `'self'`: give it `--connect "'self'"` too.
 - Write `wss://`. Browsers do not let a WebSocket through for `https://run.example.org` or `run.example.org`.
 - Tell the build too: `paidia site --connect wss://run.example.org` (`paidia.connect` in the flake module). `headers.json` then
   lists the address, and `paidia verify` holds each page to it.

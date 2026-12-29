@@ -142,10 +142,8 @@ let remoteNamed: Promise<void> | undefined;
 /** Names the remote the test server says, as `test`: its URL, and its tickets from the server. */
 async function nameRemote(): Promise<void> {
   const told = (await (await fetch("/__remote")).json()) as { url: string; ticket: boolean };
-  const ticket = async () => (await fetch("/__ticket")).text();
-  configure({
-    remotes: { test: { url: told.url, prefer: "remote", ...(told.ticket ? { ticket } : {}) } },
-  });
+  const ticket = told.ticket ? { ticket: "/__ticket" } : {};
+  configure({ remotes: { test: { url: told.url, prefer: "remote", ...ticket } } });
 }
 
 /** What `editorPart`'s feature draws at the start of the code: the rung it was made for. */

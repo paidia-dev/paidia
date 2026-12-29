@@ -2401,19 +2401,12 @@ itself is beside it, in `passthru.native`, and `lib.mkRemoteEngines` gives a rem
    </paidia-playground>
    ```
 
-   Save its script beside it, under the name in `src`. It tells the page where the remote `run` is, and how to get a ticket for it:
+   Save its script beside it, under the name in `src`. It tells the page where the remote `run` is, and where to get a ticket for it:
 
    ```js
    import { configure } from "/paidia/element/define.js";
 
-   configure({
-     remotes: {
-       run: {
-         url: `ws://${location.host}/remote/`,
-         ticket: async () => (await fetch("/remote/ticket")).text(),
-       },
-     },
-   });
+   configure({ remotes: { run: { url: "/remote/", ticket: "/remote/ticket" } } });
    ```
 
 4. Start a remote that also serves the site, and open the address that it prints after `site`.

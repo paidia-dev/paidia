@@ -282,16 +282,19 @@ const sandboxOf = (switches: SwitchValues, consent: Consent): KernelSandbox =>
  */
 export interface RemoteConfig {
   /**
-   * `wss://run.example.org/`; `ws://` only to a loopback host (`localhost`, `127.0.0.1`,
-   * `[::1]`). No credentials, query or fragment. The page's policy needs `connect-src` for it
-   * (`paidia headers --connect`).
+   * `wss://run.example.org/`, or a path of the page's own origin that begins with `/`
+   * (`/remote/`). As `new WebSocket()` does, it takes `https:` as `wss:` and `http:` as `ws:`; `ws:` only to a
+   * loopback host (`localhost`, `127.0.0.1`, `[::1]`). No credentials, query or fragment. The page's
+   * policy needs `connect-src` for it (`paidia headers --connect`).
    */
   url: string;
   /**
-   * A ticket for each connection, from the site's own endpoint (`docs/protocol.md` §8.3).
-   * Without it a hello carries none.
+   * A ticket for each connection, from the site's own endpoint (`docs/protocol.md` §8.3): a path of
+   * the page's own origin (`/ticket`) that answers a GET with the ticket alone, as text, or a function that
+   * gets it. A path's answer may redirect within that origin, never to another. Without `ticket` a hello
+   * carries none.
    */
-  ticket?: () => Promise<string>;
+  ticket?: string | (() => Promise<string>);
   /** Lower limits than the engine's own, never higher (wire `.2`, D93); the remote's floors apply. */
   limits?: PageLimits;
   /**
@@ -316,7 +319,8 @@ export interface RemoteSettings {
   readonly url: string;
   /** What the notice names: the URL's host (and port). */
   readonly host: string;
-  readonly ticket: (() => Promise<string>) | undefined;
+  /** The URL that answers with one, on the page's own origin, or the site's function. */
+  readonly ticket: string | (() => Promise<string>) | undefined;
   readonly limits: Readonly<PageLimits> | undefined;
   readonly prefer: "local" | "remote";
   /** The roles it serves (D125); undefined: all. */
@@ -496,13 +500,28 @@ const limit = (name: string, least: number) =>
     (v) => `is ${v}: a whole number, ${least} or more`,
   );
 
+/**
+ * What a setting's path is read against: the page's origin as its address says it, and never
+ * `document.baseURI`, which a `<base>` in the page's markup moves. The path begins with `/`, so that the page's
+ * own path, which a link to the page may choose, has no part in the result. A server that renders the page
+ * has no address, and opens no remote: a name that no host has stands for it.
+ */
+const pageOrigin = (): string => globalThis.location?.origin ?? "https://page.invalid";
+
+/** The address of a remote as a WebSocket takes it. Throws for what is no URL. */
+function addressOf(given: string): URL {
+  const url = given.startsWith("/") ? new URL(given, pageOrigin()) : new URL(given);
+  url.protocol = url.protocol.replace(/^http/, "ws");
+  return url;
+}
+
 /** What is wrong with the address of a remote, if anything. */
 function addressProblem(address: string | undefined): string | undefined {
   let url: URL;
   try {
-    url = new URL(String(address));
+    url = addressOf(String(address));
   } catch {
-    return `url ${JSON.stringify(address)} is not a URL`;
+    return `url ${JSON.stringify(address)} is not a URL, nor a path of this site that begins with "/"`;
   }
   if (url.protocol !== "wss:" && !(url.protocol === "ws:" && LOOPBACK.test(url.hostname)))
     return `url must be wss://, or ws:// to a loopback host: ${url.protocol}//${url.host}`;
@@ -511,14 +530,28 @@ function addressProblem(address: string | undefined): string | undefined {
   return undefined;
 }
 
+/** Whether `path` is one of the page's own origin: `//host/` begins with `/` too, and is of another. */
+function isOwnPath(path: string): boolean {
+  if (!path.startsWith("/") || !URL.canParse(path, pageOrigin())) return false;
+  return new URL(path, pageOrigin()).origin === pageOrigin();
+}
+
+const ticketSchema = refine(unknown(), (value) =>
+  typeof value === "function" || (typeof value === "string" && isOwnPath(value))
+    ? undefined
+    : "expected a path or a function",
+) as Schema<string | (() => Promise<string>)>;
+
 const remoteSchema = freeze(
   refine(
     closed({
       url: setting("url", string(), (v) => `${v} is not a URL`),
       ticket: setting(
         "ticket",
-        func<() => Promise<string>>("a function"),
-        () => "is a function that returns the ticket",
+        ticketSchema,
+        // Not the value: it may be a ticket.
+        () =>
+          'is a path of this site that answers with the ticket, like "/ticket", or a function that returns the ticket',
       ),
       limits: optional(
         closed(
@@ -558,12 +591,13 @@ const remotesSchema = freeze(
 
 /** A checked remote as the kernel holds it. */
 function remoteOf(name: string, given: Infer<typeof remoteSchema>): RemoteSettings {
-  const url = new URL(String(given.url));
+  const { ticket } = given;
+  const url = addressOf(String(given.url));
   return Object.freeze({
     name,
     url: url.href,
     host: url.host,
-    ticket: given.ticket,
+    ticket: typeof ticket === "string" ? new URL(ticket, pageOrigin()).href : ticket,
     limits: given.limits,
     prefer: given.prefer ?? (given.roles === undefined ? "local" : "remote"),
     roles: given.roles,

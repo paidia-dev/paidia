@@ -31,19 +31,7 @@ It prints `site http://127.0.0.1:8081/remote/enter?key=…`. Open that address: 
 site. In the site's script, name the remote:
 
 ```js
-const base = `${location.host}/remote/`;
-configure({
-  remotes: {
-    run: {
-      url: location.protocol === "https:" ? `wss://${base}` : `ws://${base}`,
-      ticket: async () => {
-        const answer = await fetch("/remote/ticket");
-        if (!answer.ok) throw new Error(`/remote/ticket: HTTP ${answer.status}`);
-        return answer.text();
-      },
-    },
-  },
-});
+configure({ remotes: { run: { url: "/remote/", ticket: "/remote/ticket" } } });
 ```
 
 A playground with `remote="run"` now runs there. Ctrl-C stops the remote once the sessions have finished, or after `stopSeconds`. A second
@@ -366,16 +354,15 @@ and the log has a `warning` that says so.
 
 The site needs four things:
 
-1. **The remote's name and address,** in the site's own script, with a function that gives a fresh [ticket](#tickets) for each worker:
+1. **The remote's name and address,** in the site's own script, with the path at which your backend answers with a fresh
+   [ticket](#tickets):
 
    ```js
-   async function ticket() {
-     const answer = await fetch("/ticket");
-     if (!answer.ok) throw new Error(`/ticket: HTTP ${answer.status}`);
-     return answer.text();
-   }
-   configure({ remotes: { run: { url: "wss://example.org/remote/", ticket } } });
+   configure({ remotes: { run: { url: "/remote/", ticket: "/ticket" } } });
    ```
+
+   A remote on another origin is named whole (`wss://run.example.org/remote/`), and a backend there is asked by a function of yours
+   ([sandbox.md](sandbox.md#running-on-a-remote)).
 
 2. **`remote="run"`** on each playground that is to run there.
 3. **The address in the page's policy** (`connect-src`), if the remote is on another origin than the site

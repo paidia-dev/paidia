@@ -677,16 +677,27 @@ A site can run engines on a server of its own, a *remote* ([remote.md](remote.md
 reader has to know. You name the remote in the same call, and it is frozen with the sandbox:
 
 ```ts
+configure({ remotes: { run: { url: "wss://run.example.org/remote/", ticket: "/ticket" } } });
+```
+
+- **`url`** is the remote's address (`wss://…`), or a path on your site's own origin (`"/remote/"`).
+- **`ticket`** is the path on your site's own origin where your backend answers with a [ticket](remote.md#tickets), and with nothing else, as plain
+  text. The page asks for one before each connection, with the reader's cookies for your site. Leave it out where the remote wants none.
+
+Both paths begin with `/`, and a `<base>` in the page does not change them. The page asks no other origin for a ticket: a path that redirects to one
+fails. If your backend is on another origin, or needs more than a GET, give a function instead of the path:
+
+```ts
 async function ticket() {
-  const answer = await fetch("/ticket");
-  if (!answer.ok) throw new Error(`/ticket: HTTP ${answer.status}`);
+  const answer = await fetch("https://api.example.org/ticket", { credentials: "include" });
+  if (!answer.ok) throw new Error(`HTTP ${answer.status}`);
   return answer.text();
 }
 configure({ remotes: { run: { url: "wss://run.example.org/remote/", ticket } } });
 ```
 
-`ticket` gives one for each connection, before the connection opens. Where it throws, or takes longer than 30 s, the console names your
-endpoint and what it threw, not the remote.
+Where your endpoint refuses, answers with something else or takes longer than 30 s, the console names it and what was wrong, and the
+remote is not asked.
 
 A playground chooses with `remote="run"`, or `remote="off"`. With none it uses the site's remote named `default`, which the single form
 `configure({ remote: { url } })` makes. The attribute is a name: a URL, or a name you did not list, is the error `remote-unknown` and
@@ -770,7 +781,7 @@ the remote, while Run's worker stays in the page:
 ```ts
 configure({
   remotes: {
-    run: { url: "wss://run.example.org/remote/", ticket, roles: ["lsp"] }, // `ticket` as above
+    run: { url: "wss://run.example.org/remote/", ticket: "/ticket", roles: ["lsp"] },
   },
 });
 ```

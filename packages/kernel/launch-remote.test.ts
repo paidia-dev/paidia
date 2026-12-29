@@ -388,9 +388,46 @@ describe("a worker on the remote", () => {
     await vi.advanceTimersByTimeAsync(TICKET_MS);
     expect(await none.failed).toBe("the site's ticket endpoint did not answer within 30 s");
     const page = start();
-    answer("<!doctype html>".repeat(200));
-    expect(await page.failed).toBe("the site's ticket endpoint gave something that is no ticket");
+    answer("<!doctype html>");
+    expect(await page.failed).toMatch(
+      /^the site's ticket endpoint gave something that is no ticket/,
+    );
     expect(FakeSocket.all).toHaveLength(2);
+  });
+
+  it("asks a path of the site for a fresh ticket, and names it with what was wrong", async () => {
+    const answers = [
+      new Response("v1.claims.mac\n"),
+      new Response("no such reader", { status: 403 }),
+      // A login page in the ticket's place, and a server that writes a text as JSON.
+      new Response("<!doctype html>"),
+      Response.json("v1.claims.mac"),
+    ];
+    const asked = vi.fn(async (..._: Parameters<typeof fetch>) => answers.shift() as Response);
+    vi.stubGlobal("fetch", asked);
+    const launcher = remoteLauncher(remote({ ticket: "https://site.example/ticket" }), {
+      package: { id: "toy", build },
+      socket: Socket,
+    });
+    const start = () => launcher.start("server", "", false, {}).ready.catch((e: Error) => e);
+    void start();
+    await vi.waitFor(() => expect(FakeSocket.all).toHaveLength(1));
+    const [socket] = FakeSocket.all as [FakeSocket];
+    socket.open();
+    expect(JSON.parse(socket.sent[0] as string)).toMatchObject({ ticket: "v1.claims.mac" });
+    for (const message of [
+      "the site's ticket endpoint failed: /ticket: HTTP 403",
+      ...Array(2).fill(expect.stringMatching(/gave something that is no ticket/)),
+    ])
+      expect(await start()).toMatchObject({ code: "remote-refused", message });
+    expect(FakeSocket.all).toHaveLength(1);
+    expect(asked.mock.calls.map(([url, init]) => [String(url), init])).toEqual(
+      Array(4).fill([
+        "https://site.example/ticket",
+        // The browser holds the request to this origin (`tests/remote.spec.ts`).
+        { mode: "same-origin", cache: "no-store" },
+      ]),
+    );
   });
 
   it("ends a worker whose message is over what the remote takes (4002), before sending it", async () => {

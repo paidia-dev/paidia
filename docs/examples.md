@@ -1586,12 +1586,8 @@ configure({
   remotes: {
     lean: {
       url: "wss://run.example.org/remote/",
-      // Your site gives each reader a ticket, so that nobody else uses the server.
-      ticket: async () => {
-        const answer = await fetch("/ticket");
-        if (!answer.ok) throw new Error(`/ticket: HTTP ${answer.status}`);
-        return answer.text();
-      },
+      // Here your site gives each reader a ticket, so that nobody else uses the server.
+      ticket: "/ticket",
     },
   },
 });

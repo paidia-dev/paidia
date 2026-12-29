@@ -164,5 +164,5 @@ Run them inside the dev shell (direnv loads it; otherwise `nix develop -c <cmd>`
 ## Status
 
 What `check` builds and tests is built. Decided and not built: `frameSite`, the frames on another site
-(D105, D109); for a remote: resume, warm pools, tickets in the page, gVisor, an OCI image (D71); the jail's
+(D105, D109); for a remote: resume, warm pools, gVisor, an OCI image (D71); the jail's
 check of a native language server (D99). Publishing is the author's (D102).

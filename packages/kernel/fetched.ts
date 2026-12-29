@@ -7,6 +7,8 @@
  *   request that the page's own policy refused says what to add to it (`policy.ts`).
  * - `integrity`: the file came and is another than the one listed. Under a pin a file with no listed
  *   hash, and a page with nothing to check with, are refused too.
+ *
+ * The ticket for a site's remote is asked for by it too (`launch-remote.ts`, D93); nothing lists a hash of that.
  */
 import { codeOf } from "../data/not-loaded.ts";
 import { PlaygroundError, type PlaygroundErrorCode } from "../protocol/error.ts";

@@ -617,14 +617,19 @@ describe("configure({ remotes }) (D93)", () => {
   });
 
   it.each([
-    [{ run: { url: "https://run.example.org/" } }, /wss:\/\/, or ws:\/\/ to a loopback host/],
+    [{ run: { url: "http://run.example.org/" } }, /wss:\/\/, or ws:\/\/ to a loopback host/],
     [{ run: { url: "ws://run.example.org/" } }, /wss:\/\//],
     [{ run: { url: "wss://u:p@run.example.org/" } }, /credentials, a query or a fragment/],
     [{ run: { url: "wss://run.example.org/?t=1" } }, /a ticket goes in the hello, never in a URL/],
     [{ run: { url: "wss://run.example.org/#x" } }, /credentials, a query or a fragment/],
-    [{ run: { url: "not a url" } }, /is not a URL/],
+    [{ run: { url: "/remote/?t=1" } }, /credentials, a query or a fragment/],
+    // Without its `wss://` it would be a path of this site: only what begins with `/` is one.
+    [{ run: { url: "run.example.org/remote/" } }, /is not a URL/],
     [{ run: {} }, /is not a URL/],
-    [{ run: { url: "wss://run.example.org/", ticket: "x" } }, /ticket is a function/],
+    [{ run: { url: "/remote/", ticket: "v1.claims.mac" } }, /ticket is a path of this site/],
+    [{ run: { url: "/remote/", ticket: "https://evil.example/t" } }, /ticket is a path of this/],
+    [{ run: { url: "/remote/", ticket: "//evil.example/t" } }, /ticket is a path of this site/],
+    [{ run: { url: "/remote/", ticket: "/\\evil.example/t" } }, /ticket is a path of this site/],
     [{ run: { url: "wss://run.example.org/", prefer: "both" } }, /prefer "both"/],
     [{ run: { url: "wss://run.example.org/", extra: 1 } }, /unknown key "extra"/],
     [{ run: { url: "wss://run.example.org/", roles: "lsp" } }, /roles "lsp" must be a list/],
@@ -679,6 +684,29 @@ describe("configure({ remotes }) (D93)", () => {
     expect(chooseRemote("v6").kind).toBe("use");
   });
 
+  it("reads a path as one of the page's own origin, and takes the scheme that a WebSocket needs", () => {
+    const paths = { run: { url: "/remote/", ticket: "/ticket" } };
+    const chosen = (origin: string) => {
+      vi.stubGlobal("location", { origin, href: `${origin}/a/page?url=//evil.example/#x` });
+      configure({ remotes: paths });
+      return chooseRemote("run");
+    };
+    expect(chosen("https://site.example")).toMatchObject({
+      remote: {
+        url: "wss://site.example/remote/",
+        host: "site.example",
+        ticket: "https://site.example/ticket",
+      },
+    });
+    expect(chosen("http://127.0.0.1:8081")).toMatchObject({
+      remote: { url: "ws://127.0.0.1:8081/remote/", ticket: "http://127.0.0.1:8081/ticket" },
+    });
+    // The rule for a remote's address holds for a path too: no code goes over a network in the clear.
+    expect(() => chosen("http://site.example")).toThrow(/ws:\/\/ to a loopback host/);
+    // A file has no origin whose paths these could be.
+    expect(() => chosen("null")).toThrow(TypeError);
+  });
+
   it("roles name what a remote serves, and then it is preferred (D125)", () => {
     const roles: ("outputs" | "lsp")[] = ["lsp"];
     configure({ remotes: { run: { url: "wss://run.example.org/", roles } } });
@@ -731,7 +759,8 @@ describe("configure({ remotes }) (D93)", () => {
   });
 
   it("the single form is the remote named default, and a playground with no name uses it", () => {
-    configure({ remote: { url: "wss://one.example.org/" } });
+    // There is no `location` here, as where a server renders the page: a path is no error.
+    configure({ remote: { url: "wss://one.example.org/", ticket: "/ticket" } });
     expect(chooseRemote(undefined)).toMatchObject({
       kind: "use",
       remote: { name: "default", host: "one.example.org" },
@@ -832,10 +861,14 @@ describe("frozen when the first engine starts (D105)", () => {
   });
 
   it("freezes the remotes too: the same ones pass, another set is sandbox-frozen", () => {
-    configure({ remote: { url: "wss://one.example.org/" } });
-    expect(() => configure({ remote: { url: "wss://two.example.org/" } })).toThrow(
-      expect.objectContaining({ code: "sandbox-frozen" }),
-    );
+    configure({ remote: { url: "wss://one.example.org/", ticket: "/ticket" } });
+    for (const remote of [
+      { url: "wss://two.example.org/", ticket: "/ticket" },
+      { url: "wss://one.example.org/", ticket: "/other" },
+    ])
+      expect(() => configure({ remote })).toThrow(
+        expect.objectContaining({ code: "sandbox-frozen" }),
+      );
     expect(() => configure({ remotes: { extra: { url: "wss://one.example.org/" } } })).toThrow(
       expect.objectContaining({ code: "sandbox-frozen" }),
     );

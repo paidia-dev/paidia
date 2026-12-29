@@ -32,6 +32,7 @@ import {
 } from "../protocol/remote.ts";
 import { type Channel, Listeners } from "./channel.ts";
 import type { RemoteSettings } from "./config.ts";
+import { fetchBytes } from "./fetched.ts";
 import { type PolicyWatch, watchPolicy } from "./policy.ts";
 import type { Launched, Launcher } from "./sandbox.ts";
 
@@ -47,8 +48,21 @@ export const TICKET_MS = 30_000;
  */
 export const QUEUE_MS = 600_000;
 
-/** The longest ticket the wire takes (`helloSchema`). */
-const MAX_TICKET = 2048;
+/**
+ * What a ticket is made of: a token as an `Authorization` header takes it, no longer than the wire does
+ * (`helloSchema`). A page of HTML, a sentence and a ticket in the quotes of JSON are none.
+ */
+const TICKET = /^[\w.~+/=-]{1,2048}$/;
+
+/**
+ * A ticket from an address of the page's own origin (`RemoteConfig.ticket`), with the page's cookies for it.
+ * `same-origin` makes the browser fail an answer that leads to another origin, before it asks there.
+ */
+async function ticketAt(address: string): Promise<string> {
+  const url = new URL(address);
+  const get = () => fetch(url, { mode: "same-origin", cache: "no-store" });
+  return new TextDecoder().decode(await fetchBytes(url, { name: url.pathname, get }));
+}
 
 /**
  * A remote that would not take the worker, or ended it: the error carries what the close
@@ -360,14 +374,22 @@ export function remoteLauncher(remote: RemoteSettings, options: RemoteLauncherOp
         },
       };
       running.add(handle);
-      if (remote.ticket) {
+      const { ticket } = remote;
+      if (ticket) {
         // Before the socket: a remote waits 5 s for the hello that holds it.
         within(TICKET_MS, () => ticketFailed(`did not answer within ${TICKET_MS / 1000} s`));
-        void (async () => remote.ticket?.())().then(
-          (ticket: unknown) =>
-            typeof ticket === "string" && ticket.length > 0 && ticket.length <= MAX_TICKET
-              ? connect(ticket)
-              : end(ticketFailed("gave something that is no ticket")),
+        void (async () => (typeof ticket === "string" ? ticketAt(ticket) : ticket()))().then(
+          (given: unknown) => {
+            // Many a server ends a text with a line break.
+            const text = typeof given === "string" ? given.trim() : "";
+            if (TICKET.test(text)) connect(text);
+            else
+              end(
+                ticketFailed(
+                  "gave something that is no ticket: it answers with the ticket alone, as plain text",
+                ),
+              );
+          },
           (cause: unknown) =>
             end(
               ticketFailed(`failed: ${cause instanceof Error ? cause.message : String(cause)}`, {

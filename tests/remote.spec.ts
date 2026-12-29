@@ -9,11 +9,14 @@
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { cp, mkdtemp, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { writeEngine } from "../packages/build/engines.ts";
 import { type EngineServer, startEngineServer } from "../packages/remote/testing.ts";
+import { serveDirectory, toNodeHandler } from "../packages/serve/index.ts";
 import { refusalTable, sharePayload } from "./escape-table.ts";
 import { NONE, openPage } from "./sites.ts";
 
@@ -1012,11 +1015,16 @@ test("one command serves a built site with its engines, and gives its pages a ti
     [
       "<!doctype html>",
       '<html lang="en"><head><meta charset="utf-8"><title>a site</title>',
+      // Enough for a remote behind the site's own origin, and for its tickets (docs/hosts.md).
+      `<meta http-equiv="Content-Security-Policy" content="connect-src 'self'">`,
       '<script type="module">',
       'import { configure } from "/play/element/define.js";',
-      'const url = "ws://" + location.host + "/remote/";',
-      'const ticket = () => fetch("/remote/ticket").then((r) => r.text());',
-      'configure({ remotes: { run: { url, ticket, prefer: "remote" } } });',
+      // The two paths are of the page's own origin, whatever a base in its markup says.
+      'const base = document.createElement("base");',
+      'base.href = "http://localhost:1/";',
+      "document.head.prepend(base);",
+      'const run = { url: "/remote/", ticket: "/remote/ticket", prefer: "remote" };',
+      "configure({ remotes: { run } });",
       "</script></head><body><main>",
       '<paidia-playground language="echo" base="/play/" remote="run">echo "a"</paidia-playground>',
       "</main></body></html>",
@@ -1054,5 +1062,53 @@ test("one command serves a built site with its engines, and gives its pages a ti
   } finally {
     remote.kill();
     await rm(site, { recursive: true, force: true });
+  }
+});
+
+test("a ticket's path asks the page's own origin alone: a redirect to another ends there", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const directory = process.env["E2E_DIR"] ?? join(root, ".cache", "e2e");
+  const files = toNodeHandler(serveDirectory(directory));
+  const elsewhere: (string | undefined)[] = [];
+  const site = createServer((request, response) => {
+    const { port } = site.address() as AddressInfo;
+    if (request.url === "/")
+      response
+        .writeHead(200, { "content-type": "text/html" })
+        .end(
+          [
+            '<!doctype html><html lang="en"><head><title>a site</title><script type="module">',
+            'import { configure } from "/element/define.js";',
+            `const run = { url: "${server.url}", ticket: "/ticket", prefer: "remote" };`,
+            "configure({ remotes: { run } });",
+            "</script></head><body>",
+            '<paidia-playground language="echo" base="/" remote="run">echo "a"</paidia-playground>',
+          ].join("\n"),
+        );
+    // Another origin, which would give anybody a ticket.
+    else if (request.url === "/ticket")
+      response.writeHead(302, { location: `http://localhost:${port}/elsewhere` }).end();
+    else if (request.url === "/elsewhere") {
+      elsewhere.push(request.headers.host);
+      response.writeHead(200, { "access-control-allow-origin": "*" }).end("v1.claims.mac");
+    } else files(request, response);
+  });
+  await new Promise<void>((done) => site.listen(0, "127.0.0.1", done));
+  try {
+    const sockets: string[] = [];
+    const said: string[] = [];
+    page.on("websocket", (ws) => sockets.push(ws.url()));
+    page.on("console", (m) => said.push(m.text()));
+    await openPage(page, `http://127.0.0.1:${(site.address() as AddressInfo).port}/`);
+    await expect(page.locator(".pg-run")).toContainText(`Run on ${new URL(server.url).host}`);
+    await page.locator(".pg-run").click();
+    // The browser's own variant takes over.
+    await expect(page.locator(".pg-output")).toHaveAttribute("data-status", "ok");
+    expect(said.join("\n")).toContain("the site's ticket endpoint failed: /ticket: ");
+    expect({ elsewhere, sockets }).toEqual({ elsewhere: [], sockets: [] });
+  } finally {
+    site.closeAllConnections();
+    site.close();
   }
 });
