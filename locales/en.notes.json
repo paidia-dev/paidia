@@ -222,10 +222,16 @@
     "flags": "max-length:70"
   },
   "linkNotOpened": {
-    "note": "Below the code, on a page opened by a link that holds a program: the link is damaged, or too long, so the page shows its own code.",
+    "note": "Below the code, where the page's address is a link that holds a program: the link is damaged, or too long, so the code is what it was without it.",
     "max": 90,
     "placeholders": [],
     "flags": "max-length:90"
+  },
+  "linkWaits": {
+    "note": "Below the code, when the reader follows a link that holds another program for it while the page is open, and has written or chosen code here: that code stays, and a reload of the page puts the link's program in its place.",
+    "max": 155,
+    "placeholders": [],
+    "flags": "max-length:155"
   },
   "exampleIncomplete": {
     "note": "Below the code, when the program is one of the language's examples that has more than its code, such as files, and that rest did not load or cannot be used on this page.",

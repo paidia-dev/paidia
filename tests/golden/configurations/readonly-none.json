@@ -43,6 +43,7 @@
     "edit": [
       "/chunks/core.diff-*.js",
       "/chunks/core.queries.markup-*.js",
+      "/chunks/data.severity-*.js",
       "/chunks/editor-*.js",
       "/chunks/editor-lsp-*.js",
       "/chunks/highlight-*.js",
@@ -97,6 +98,7 @@
       "/blobs/*.js",
       "/chunks/core.diff-*.js",
       "/chunks/core.queries.markup-*.js",
+      "/chunks/data.severity-*.js",
       "/chunks/editor-*.js",
       "/chunks/editor-lsp-*.js",
       "/chunks/highlight-*.js",
@@ -153,6 +155,7 @@
     "edit": [
       "/chunks/core.diff-*.js",
       "/chunks/core.queries.markup-*.js",
+      "/chunks/data.severity-*.js",
       "/chunks/editor-*.js",
       "/chunks/editor-lsp-*.js",
       "/chunks/keys-*.js",
@@ -208,6 +211,7 @@
     "edit": [
       "/chunks/core.diff-*.js",
       "/chunks/core.queries.markup-*.js",
+      "/chunks/data.severity-*.js",
       "/chunks/editor-*.js",
       "/chunks/editor-lsp-*.js",
       "/chunks/keys-*.js",

@@ -12,35 +12,35 @@
           "name": "language",
           "description": {
             "kind": "markdown",
-            "value": "The language package: a name from the package index, or an alias. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one."
+            "value": "The language package: a name from the package index, or an alias. A change makes a new playground with the code as it is and with what the reader gave its fields. The outputs and the editor's history go with the old one."
           }
         },
         {
           "name": "base",
           "description": {
             "kind": "markdown",
-            "value": "Where the packages are served from. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one."
+            "value": "Where the packages are served from. A change makes a new playground with the code as it is and with what the reader gave its fields. The outputs and the editor's history go with the old one."
           }
         },
         {
           "name": "scope",
           "description": {
             "kind": "markdown",
-            "value": "A name that keeps this playground's engine apart: only playgrounds of one scope share an engine. Playgrounds share one engine (one loaded runtime and language server) only when their language, base, scope, remote and choice of variants (`variant`) are equal. With none of these set, all of a language's playgrounds on the page share it. A scope shares no definitions: every run is a fresh program that sees neither another run nor another playground's code. Give playgrounds whose authors do not trust each other different scopes. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one."
+            "value": "A name that keeps this playground's engine apart: only playgrounds of one scope share an engine. Playgrounds share one engine (one loaded runtime and language server) only when their language, base, scope, remote and choice of variants (`variant`) are equal. With none of these set, all of a language's playgrounds on the page share it. A scope shares no definitions: every run is a fresh program that sees neither another run nor another playground's code. Give playgrounds whose authors do not trust each other different scopes. A change makes a new playground with the code as it is and with what the reader gave its fields. The outputs and the editor's history go with the old one."
           }
         },
         {
           "name": "remote",
           "description": {
             "kind": "markdown",
-            "value": "Where the code runs beside the browser: a remote of the site's, or none with `off`. The name is one that the site set in `configure({ remotes })`. It is only a name: a URL, or a name the site does not have, is the error `remote-unknown`. The code goes to the remote only after the reader agrees, in a notice that names its host, unless the site set `sandbox.consent` to `\"site\"`. A playground marked `autorun` sends its own original text without asking. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one."
+            "value": "Where the code runs beside the browser: a remote of the site's, or none with `off`. The name is one that the site set in `configure({ remotes })`. It is only a name: a URL, or a name the site does not have, is the error `remote-unknown`. The code goes to the remote only after the reader agrees, in a notice that names its host, unless the site set `sandbox.consent` to `\"site\"`. A playground marked `autorun` sends its own original text without asking. A change makes a new playground with the code as it is and with what the reader gave its fields. The outputs and the editor's history go with the old one."
           }
         },
         {
           "name": "variant",
           "description": {
             "kind": "markdown",
-            "value": "Which builds of the language, its variants, may run here. `auto` is all of them, in the package's order. `single` is those that need no threads, and `threads` those that do, with no other in their place. Indices are places in the package's manifest, in its order, separated by spaces. It only leaves variants out. Threads still need a build with them on, a host that sends their headers and the site's own code, and a variant whose requirement does not hold is passed over with its reason (`snapshot.variant`). With none left the playground says that the language cannot run here, unless the site's remote takes it. Playgrounds share an engine when what they name leaves the same variants; one that names none shares it with the others that name none. Anything else is dropped with one console warning. Not read from content. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one."
+            "value": "Which builds of the language, its variants, may run here. `auto` is all of them, in the package's order. `single` is those that need no threads, and `threads` those that do, with no other in their place. Indices are places in the package's manifest, in its order, separated by spaces. It only leaves variants out. Threads still need a build with them on, a host that sends their headers and the site's own code, and a variant whose requirement does not hold is passed over with its reason (`snapshot.variant`). With none left the playground says that the language cannot run here, unless the site's remote takes it. Playgrounds share an engine when what they name leaves the same variants; one that names none shares it with the others that name none. Anything else is dropped with one console warning. Not read from content. A change makes a new playground with the code as it is and with what the reader gave its fields. The outputs and the editor's history go with the old one."
           }
         },
         {
@@ -293,7 +293,7 @@
           "name": "inputs",
           "description": {
             "kind": "markdown",
-            "value": "Shows the fields an output asks the reader for up front, below the code: standard input, arguments, and with `options` a group of choices for each option and a field for each parameter. Present and empty, it shows every field the selected output declares; with a list, only those. A change keeps what the reader typed. Without it no field is drawn, a run sends only the page's `argv` and `stdin`, and nothing stored or shared is applied. A fence's `inputs` and a block's `data-pg-inputs` set it too. The fields appear when the manifest arrives, and their place is not kept before; `<paidia-output>` has none."
+            "value": "Shows the fields an output asks the reader for up front, below the code: standard input, arguments, and with `options` a group of choices for each option and a field for each parameter. Present and empty, it shows every field the selected output declares; with a list, only those. A change keeps what the reader typed. Without it no field is drawn, a run sends only the page's `argv` and `stdin`, and nothing stored or shared is applied. A fence's `inputs` and a block's `data-pg-inputs` set it too. The fields appear when the manifest arrives; the token `--pg-input-min-height` keeps their place until then. `<paidia-output>` has none."
           },
           "values": [
             {
@@ -318,7 +318,7 @@
           "name": "autorun",
           "description": {
             "kind": "markdown",
-            "value": "Runs the playground by itself, once, when it comes near the viewport and the document is visible. It runs only the page's own text: what this markup says, not a script's later `value`, a stored edit, a share link or a changed page text. It runs in the browser or on the site's remote, which gets this text alone, without the reader's question. One playground runs at a time, in document order, and never with Save-Data set. Anything else shows Run. The site's `configure({ sandbox: { autorun: \"off\" } })` refuses every mark; `configure({ defaults: { autorun: true } })` marks every playground. Set later, it marks the new playground only if no playground of this element had the mark; removed before the run, it withdraws the mark. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one."
+            "value": "Runs the playground by itself, once, when it comes near the viewport and the document is visible. It runs only the page's own text: what this markup says, not a script's later `value`, a stored edit, a share link or a changed page text. It runs in the browser or on the site's remote, which gets this text alone, without the reader's question. One playground runs at a time, in document order, and never with Save-Data set. Anything else shows Run. The site's `configure({ sandbox: { autorun: \"off\" } })` refuses every mark; `configure({ defaults: { autorun: true } })` marks every playground. Set later, it marks the new playground only if no playground of this element had the mark; removed before the run, it withdraws the mark. A change makes a new playground with the code as it is and with what the reader gave its fields. The outputs and the editor's history go with the old one."
           }
         },
         {
@@ -409,7 +409,7 @@
           "name": "diff",
           "description": {
             "kind": "markdown",
-            "value": "The code has `+` and `-` lines (a space starts a kept one). The text that runs is the \"after\": the `+` lines are marked `ins`, and each `-` line is shown above its place, struck through and read-only, never in the code. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one."
+            "value": "The code has `+` and `-` lines (a space starts a kept one). The text that runs is the \"after\": the `+` lines are marked `ins`, and each `-` line is shown above its place, struck through and read-only, never in the code. A change makes a new playground with the code as it is and with what the reader gave its fields. The outputs and the editor's history go with the old one."
           }
         },
         {

@@ -13,6 +13,7 @@
       "/chunks/core.controls.status-*.js",
       "/chunks/data.foreign-items-*.js",
       "/chunks/data.not-loaded-*.js",
+      "/chunks/data.severity-*.js",
       "/chunks/editor-*.js",
       "/chunks/element.common-*.js",
       "/chunks/follow-*.js",

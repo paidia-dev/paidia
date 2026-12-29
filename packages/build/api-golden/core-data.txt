@@ -144,6 +144,7 @@ catalogue lineNote	key
 catalogue linkCopied	key
 catalogue linkNotOpened	key
 catalogue linkTooLong	key
+catalogue linkWaits	key
 catalogue loadingLanguage	key
 catalogue loadingLanguageUnnamed	key
 catalogue markDeleted	key
@@ -363,6 +364,7 @@ element paidia-control css-property --pg-indicator-size
 element paidia-control css-property --pg-indicator-track	
 element paidia-control css-property --pg-indicator-width	
 element paidia-control css-property --pg-info	
+element paidia-control css-property --pg-input-min-height	
 element paidia-control css-property --pg-ins	
 element paidia-control css-property --pg-line-height	
 element paidia-control css-property --pg-linked	
@@ -410,6 +412,28 @@ element paidia-control css-property --pg-tooltip-fg
 element paidia-control css-property --pg-tooltip-font	
 element paidia-control css-property --pg-tooltip-radius	
 element paidia-control css-property --pg-warning	
+element paidia-control css-property --pg-wave-axis	
+element paidia-control css-property --pg-wave-bar-gap	
+element paidia-control css-property --pg-wave-bar-width	
+element paidia-control css-property --pg-wave-fill	
+element paidia-control css-property --pg-wave-fill-heard	
+element paidia-control css-property --pg-wave-height	
+element paidia-control css-property --pg-wave-playhead	
+element paidia-control css-property --pg-wave-playhead-width	
+element paidia-control css-property --pg-wave-shape	
+element paidia-control css-property --pg-wave-stroke	
+element paidia-control css-property --pg-wave-stroke-heard	
+element paidia-control css-property --pg-wave-stroke-width	
+element paidia-control css-property --pg-wave-track-1	
+element paidia-control css-property --pg-wave-track-2	
+element paidia-control css-property --pg-wave-track-3	
+element paidia-control css-property --pg-wave-track-4	
+element paidia-control css-property --pg-wave-track-5	
+element paidia-control css-property --pg-wave-track-height	
+element paidia-control css-property --pg-wave-track-opacity	
+element paidia-control css-property --pg-wave-track-stroke-width	
+element paidia-control css-property --pg-wave-tracks	
+element paidia-control css-property --pg-wave-zero	
 element paidia-control css-property --pg-yellow	
 element paidia-control event playground-bind	{ playground: PlaygroundModel | undefined }
 element paidia-control member htmlFor	field string
@@ -536,6 +560,7 @@ element paidia-output css-property --pg-indicator-size
 element paidia-output css-property --pg-indicator-track	
 element paidia-output css-property --pg-indicator-width	
 element paidia-output css-property --pg-info	
+element paidia-output css-property --pg-input-min-height	
 element paidia-output css-property --pg-ins	
 element paidia-output css-property --pg-line-height	
 element paidia-output css-property --pg-linked	
@@ -583,6 +608,28 @@ element paidia-output css-property --pg-tooltip-fg
 element paidia-output css-property --pg-tooltip-font	
 element paidia-output css-property --pg-tooltip-radius	
 element paidia-output css-property --pg-warning	
+element paidia-output css-property --pg-wave-axis	
+element paidia-output css-property --pg-wave-bar-gap	
+element paidia-output css-property --pg-wave-bar-width	
+element paidia-output css-property --pg-wave-fill	
+element paidia-output css-property --pg-wave-fill-heard	
+element paidia-output css-property --pg-wave-height	
+element paidia-output css-property --pg-wave-playhead	
+element paidia-output css-property --pg-wave-playhead-width	
+element paidia-output css-property --pg-wave-shape	
+element paidia-output css-property --pg-wave-stroke	
+element paidia-output css-property --pg-wave-stroke-heard	
+element paidia-output css-property --pg-wave-stroke-width	
+element paidia-output css-property --pg-wave-track-1	
+element paidia-output css-property --pg-wave-track-2	
+element paidia-output css-property --pg-wave-track-3	
+element paidia-output css-property --pg-wave-track-4	
+element paidia-output css-property --pg-wave-track-5	
+element paidia-output css-property --pg-wave-track-height	
+element paidia-output css-property --pg-wave-track-opacity	
+element paidia-output css-property --pg-wave-track-stroke-width	
+element paidia-output css-property --pg-wave-tracks	
+element paidia-output css-property --pg-wave-zero	
 element paidia-output css-property --pg-yellow	
 element paidia-output event playground-bind	{ playground: PlaygroundModel | undefined }
 element paidia-output event playground-render	{ width: number; height: number }
@@ -651,11 +698,14 @@ element paidia-output part section
 element paidia-output part section-title	
 element paidia-output part sections	
 element paidia-output part sound-alt	
+element paidia-output part sound-axis	
 element paidia-output part sound-bar	
 element paidia-output part sound-cue	
 element paidia-output part sound-slider	
 element paidia-output part sound-text	
 element paidia-output part sound-time	
+element paidia-output part sound-track	
+element paidia-output part sound-wave	
 element paidia-output part state-cell	
 element paidia-output part status	
 element paidia-output part stop	
@@ -785,6 +835,7 @@ element paidia-playground css-property --pg-indicator-size
 element paidia-playground css-property --pg-indicator-track	
 element paidia-playground css-property --pg-indicator-width	
 element paidia-playground css-property --pg-info	
+element paidia-playground css-property --pg-input-min-height	
 element paidia-playground css-property --pg-ins	
 element paidia-playground css-property --pg-line-height	
 element paidia-playground css-property --pg-linked	
@@ -832,6 +883,28 @@ element paidia-playground css-property --pg-tooltip-fg
 element paidia-playground css-property --pg-tooltip-font	
 element paidia-playground css-property --pg-tooltip-radius	
 element paidia-playground css-property --pg-warning	
+element paidia-playground css-property --pg-wave-axis	
+element paidia-playground css-property --pg-wave-bar-gap	
+element paidia-playground css-property --pg-wave-bar-width	
+element paidia-playground css-property --pg-wave-fill	
+element paidia-playground css-property --pg-wave-fill-heard	
+element paidia-playground css-property --pg-wave-height	
+element paidia-playground css-property --pg-wave-playhead	
+element paidia-playground css-property --pg-wave-playhead-width	
+element paidia-playground css-property --pg-wave-shape	
+element paidia-playground css-property --pg-wave-stroke	
+element paidia-playground css-property --pg-wave-stroke-heard	
+element paidia-playground css-property --pg-wave-stroke-width	
+element paidia-playground css-property --pg-wave-track-1	
+element paidia-playground css-property --pg-wave-track-2	
+element paidia-playground css-property --pg-wave-track-3	
+element paidia-playground css-property --pg-wave-track-4	
+element paidia-playground css-property --pg-wave-track-5	
+element paidia-playground css-property --pg-wave-track-height	
+element paidia-playground css-property --pg-wave-track-opacity	
+element paidia-playground css-property --pg-wave-track-stroke-width	
+element paidia-playground css-property --pg-wave-tracks	
+element paidia-playground css-property --pg-wave-zero	
 element paidia-playground css-property --pg-yellow	
 element paidia-playground event change	
 element paidia-playground event input	
@@ -1026,11 +1099,14 @@ element paidia-playground part solution
 element paidia-playground part solution-diff	
 element paidia-playground part solution-label	
 element paidia-playground part sound-alt	
+element paidia-playground part sound-axis	
 element paidia-playground part sound-bar	
 element paidia-playground part sound-cue	
 element paidia-playground part sound-slider	
 element paidia-playground part sound-text	
 element paidia-playground part sound-time	
+element paidia-playground part sound-track	
+element paidia-playground part sound-wave	
 element paidia-playground part state-cell	
 element paidia-playground part status	
 element paidia-playground part stdin	
@@ -1198,6 +1274,7 @@ element paidia-tabs css-property --pg-indicator-size
 element paidia-tabs css-property --pg-indicator-track	
 element paidia-tabs css-property --pg-indicator-width	
 element paidia-tabs css-property --pg-info	
+element paidia-tabs css-property --pg-input-min-height	
 element paidia-tabs css-property --pg-ins	
 element paidia-tabs css-property --pg-line-height	
 element paidia-tabs css-property --pg-linked	
@@ -1245,6 +1322,28 @@ element paidia-tabs css-property --pg-tooltip-fg
 element paidia-tabs css-property --pg-tooltip-font	
 element paidia-tabs css-property --pg-tooltip-radius	
 element paidia-tabs css-property --pg-warning	
+element paidia-tabs css-property --pg-wave-axis	
+element paidia-tabs css-property --pg-wave-bar-gap	
+element paidia-tabs css-property --pg-wave-bar-width	
+element paidia-tabs css-property --pg-wave-fill	
+element paidia-tabs css-property --pg-wave-fill-heard	
+element paidia-tabs css-property --pg-wave-height	
+element paidia-tabs css-property --pg-wave-playhead	
+element paidia-tabs css-property --pg-wave-playhead-width	
+element paidia-tabs css-property --pg-wave-shape	
+element paidia-tabs css-property --pg-wave-stroke	
+element paidia-tabs css-property --pg-wave-stroke-heard	
+element paidia-tabs css-property --pg-wave-stroke-width	
+element paidia-tabs css-property --pg-wave-track-1	
+element paidia-tabs css-property --pg-wave-track-2	
+element paidia-tabs css-property --pg-wave-track-3	
+element paidia-tabs css-property --pg-wave-track-4	
+element paidia-tabs css-property --pg-wave-track-5	
+element paidia-tabs css-property --pg-wave-track-height	
+element paidia-tabs css-property --pg-wave-track-opacity	
+element paidia-tabs css-property --pg-wave-track-stroke-width	
+element paidia-tabs css-property --pg-wave-tracks	
+element paidia-tabs css-property --pg-wave-zero	
 element paidia-tabs css-property --pg-yellow	
 element paidia-tabs member label	field string
 element paidia-tabs member show	method

@@ -38,6 +38,7 @@ prefix.js
 preload.js
 printable.js
 save-data.js
+severity.js
 site-answers.js
 snapshot.js
 state-class.js

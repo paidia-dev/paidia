@@ -673,6 +673,11 @@
                     "stdout",
                     "stderr"
                   ]
+                },
+                "view": {
+                  "enum": [
+                    "wave"
+                  ]
                 }
               },
               "required": [

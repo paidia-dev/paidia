@@ -775,7 +775,8 @@ A value that is another token follows it. `--pgd-…` in a value is that token's
 | `--pg-font-size-code` | `0.875em` |  | Size of code and output text. |
 | `--pg-line-height` | `1.5` |  | Line height of code and output text. |
 | `--pg-output-max-height` | `calc(24 * var(--pg-line-height, var(--pgd-line-height, 1.5)) * var(--pg-font-size-code, var(--pgd-font-size-code, 0.875em)))` |  | Greatest height of an output on screen, without the space around it: 24 lines of its text. A longer one scrolls in itself; `none` lets it grow. |
-| `--pg-output-min-height` | `--pg-space-6` |  | Least height of an output, without the space around it, from the first paint: a result up to this height moves nothing below it. |
+| `--pg-output-min-height` | `--pg-space-6` |  | Least height of an output, or of several in one place together, without the space around it, from the first paint: a result up to this height moves nothing below it. |
+| `--pg-input-min-height` | `0px` |  | Least height of the input fields together (`inputs`), with the space around them, from the first paint: at the height they have once drawn, they move nothing below them when they come. |
 | `--pg-editor-bg` | `--pg-code-bg` |  | The editor's background. |
 | `--pg-editor-border` | `none` |  | The editor's border (a `border` shorthand). |
 | `--pg-editor-radius` | `0` |  | The editor's corner radius. |
@@ -1091,7 +1092,8 @@ Latin-script catalogue of each row in three browsers.
 | `linkCopied` | `Link copied` | What the Share button says for about two seconds after it put a link to the code on the clipboard, and a screen reader hears. |
 | `linkTooLong` | `Link too long` | What the Share button says instead when the link to the code would be too long to send: nothing was copied. |
 | `changesNotSaved` | `Your changes are not being saved.` | Below the code, for as long as it is so: what the reader types is not kept for their next visit, as the browser or the site's store does not take it. |
-| `linkNotOpened` | `The program in this link could not be opened.` | Below the code, on a page opened by a link that holds a program: the link is damaged, or too long, so the page shows its own code. |
+| `linkNotOpened` | `The program in this link could not be opened.` | Below the code, where the page's address is a link that holds a program: the link is damaged, or too long, so the code is what it was without it. |
+| `linkWaits` | `This link has another program. The code here stays until you reload the page.` | Below the code, when the reader follows a link that holds another program for it while the page is open, and has written or chosen code here: that code stays, and a reload of the page puts the link's program in its place. |
 | `exampleIncomplete` | `Part of this example is missing here, such as its files or its input. It may not run as it should.` | Below the code, when the program is one of the language's examples that has more than its code, such as files, and that rest did not load or cannot be used on this page. |
 | `twoVersions` | `There are two versions of this code, for example from another tab. Choose the one to keep.` | The question below the code when this code was changed in another tab too: the text in the editor is one version, the other is kept. Two buttons follow it, `keepThis` and `showOther`. |
 | `keepThis` | `Keep this one` | Button after `twoVersions`: the version in the editor stays, and the other one is gone. |

@@ -91,6 +91,7 @@ name . ItemsDetail.run	run: RunInfo;
 name . ItemsHtmlOptions	interface ItemsHtmlOptions { }
 name . ItemsHtmlOptions.imageUrl	imageUrl?: (image: ItemImage) => string | undefined;
 name . ItemsHtmlOptions.tokens	tokens?: Tokenizer;
+name . ItemsHtmlOptions.view	view?: PartView | undefined;
 name . ItemsHtmlOptions.words	words?: Partial<ItemWords>;
 name . LineMark	interface LineMark { }
 name . LineMark.from	from: number;
@@ -192,6 +193,7 @@ name . Messages.lineNote	lineNote: string;
 name . Messages.linkCopied	linkCopied: string;
 name . Messages.linkNotOpened	linkNotOpened: string;
 name . Messages.linkTooLong	linkTooLong: string;
+name . Messages.linkWaits	linkWaits: string;
 name . Messages.loadingLanguage	loadingLanguage: string;
 name . Messages.loadingLanguageUnnamed	loadingLanguageUnnamed: string;
 name . Messages.markDeleted	markDeleted: string;

@@ -9,6 +9,7 @@
       "/paidia/cdn/mapped/core.controls.status-*.js",
       "/paidia/cdn/mapped/data.foreign-items-*.js",
       "/paidia/cdn/mapped/data.not-loaded-*.js",
+      "/paidia/cdn/mapped/data.severity-*.js",
       "/paidia/cdn/mapped/data.site-answers-*.js",
       "/paidia/cdn/mapped/define.js",
       "/paidia/cdn/mapped/editor-*.js",

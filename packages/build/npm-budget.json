@@ -1,7 +1,7 @@
 {
   "core": {
-    "packed": 3930112,
-    "unpacked": 12895232
+    "packed": 3968000,
+    "unpacked": 13064192
   },
   "react": {
     "packed": 44032,
@@ -25,23 +25,23 @@
   },
   "angular": {
     "packed": 59392,
-    "unpacked": 218112
+    "unpacked": 219136
   },
   "astro": {
-    "packed": 20480,
-    "unpacked": 55296
+    "packed": 21504,
+    "unpacked": 57344
   },
   "protocol": {
-    "packed": 159744,
-    "unpacked": 754688
+    "packed": 160768,
+    "unpacked": 759808
   },
   "worker": {
-    "packed": 41984,
-    "unpacked": 132096
+    "packed": 43008,
+    "unpacked": 134144
   },
   "data": {
-    "packed": 120832,
-    "unpacked": 385024
+    "packed": 123904,
+    "unpacked": 394240
   },
   "remote": {
     "packed": 154624,

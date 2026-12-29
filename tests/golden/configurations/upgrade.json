@@ -20,6 +20,7 @@
       "/chunks/core.code-text-*.js",
       "/chunks/core.controls.status-*.js",
       "/chunks/data.foreign-items-*.js",
+      "/chunks/data.severity-*.js",
       "/chunks/editor-*.js",
       "/chunks/element.common-*.js",
       "/chunks/follow-*.js",

@@ -196,10 +196,15 @@ msgstr "Link too long"
 msgid "changesNotSaved"
 msgstr "Your changes are not being saved."
 
-#. Below the code, on a page opened by a link that holds a program: the link is damaged, or too long, so the page shows its own code.
+#. Below the code, where the page's address is a link that holds a program: the link is damaged, or too long, so the code is what it was without it.
 #, max-length:90
 msgid "linkNotOpened"
 msgstr "The program in this link could not be opened."
+
+#. Below the code, when the reader follows a link that holds another program for it while the page is open, and has written or chosen code here: that code stays, and a reload of the page puts the link's program in its place.
+#, max-length:155
+msgid "linkWaits"
+msgstr "This link has another program. The code here stays until you reload the page."
 
 #. Below the code, when the program is one of the language's examples that has more than its code, such as files, and that rest did not load or cannot be used on this page.
 #, max-length:200

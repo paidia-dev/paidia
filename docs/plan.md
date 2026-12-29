@@ -282,3 +282,5 @@ Texts cite `docs/plan.md` with a decision's number, a section's or a source's. E
 - [D266](decisions/D266.md). An item says the language of its words (2026-12-29)
 - [D267](decisions/D267.md). A problem leads to the other places it names (2026-12-29)
 - [D268](decisions/D268.md). Areas of a picture lead to the code (2026-12-29)
+- [D269](decisions/D269.md). The wave of a sound, as a part with a view (2026-12-29)
+- [D270](decisions/D270.md). A share link opens in place (2026-12-29)

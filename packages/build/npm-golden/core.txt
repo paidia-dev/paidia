@@ -47,6 +47,7 @@ cdn/chunks/data.items-html-HASH.js
 cdn/chunks/data.link-HASH.js
 cdn/chunks/data.not-loaded-HASH.js
 cdn/chunks/data.one-line-HASH.js
+cdn/chunks/data.severity-HASH.js
 cdn/chunks/data.site-answers-HASH.js
 cdn/chunks/degradations-HASH.js
 cdn/chunks/diagnose-HASH.js
@@ -171,9 +172,11 @@ cdn/chunks/view-state-HASH.js
 cdn/chunks/view-svg-HASH.js
 cdn/chunks/view-tags-HASH.js
 cdn/chunks/view-trace-HASH.js
+cdn/chunks/view-wave-HASH.js
 cdn/chunks/view.controls-HASH.js
 cdn/chunks/view.indicator-HASH.js
 cdn/chunks/view.items.full-size-HASH.js
+cdn/chunks/view.items.sound-bar-HASH.js
 cdn/chunks/view.site-views-HASH.js
 cdn/chunks/view.tokens-HASH.js
 cdn/chunks/w3c-keyname-HASH.js
@@ -239,6 +242,7 @@ cdn/mapped/data.items-html-HASH.js
 cdn/mapped/data.link-HASH.js
 cdn/mapped/data.not-loaded-HASH.js
 cdn/mapped/data.one-line-HASH.js
+cdn/mapped/data.severity-HASH.js
 cdn/mapped/data.site-answers-HASH.js
 cdn/mapped/define.js
 cdn/mapped/degradations-HASH.js
@@ -369,9 +373,11 @@ cdn/mapped/view-state-HASH.js
 cdn/mapped/view-svg-HASH.js
 cdn/mapped/view-tags-HASH.js
 cdn/mapped/view-trace-HASH.js
+cdn/mapped/view-wave-HASH.js
 cdn/mapped/view.controls-HASH.js
 cdn/mapped/view.indicator-HASH.js
 cdn/mapped/view.items.full-size-HASH.js
+cdn/mapped/view.items.sound-bar-HASH.js
 cdn/mapped/view.site-views-HASH.js
 cdn/mapped/view.tokens-HASH.js
 cdn/mapped/w3c-keyname-HASH.js
@@ -567,6 +573,7 @@ dist/core/features/share.js
 dist/core/features/steps.js
 dist/core/features/stored.js
 dist/core/features/table.js
+dist/core/fields.js
 dist/core/foreign-texts.js
 dist/core/given.js
 dist/core/grammar-engine.js
@@ -628,6 +635,7 @@ dist/core/tell.js
 dist/core/token-roles.js
 dist/core/tokens-all.js
 dist/core/tokens-marks.js
+dist/core/tokens-wave.js
 dist/core/tokens.js
 dist/core/zip.js
 dist/data/areas.js
@@ -664,6 +672,7 @@ dist/data/prefix.js
 dist/data/preload.js
 dist/data/printable.js
 dist/data/save-data.js
+dist/data/severity.js
 dist/data/site-answers.js
 dist/data/snapshot.js
 dist/data/state-class.js
@@ -858,6 +867,7 @@ dist/view/items/areas.css.js
 dist/view/items/areas.js
 dist/view/items/drawn-page.css.js
 dist/view/items/drawn-page.js
+dist/view/items/even-clock.js
 dist/view/items/full-size.css.js
 dist/view/items/full-size.js
 dist/view/items/host.js
@@ -870,7 +880,10 @@ dist/view/items/rare.js
 dist/view/items/said.js
 dist/view/items/site.js
 dist/view/items/slider-bar.css.js
+dist/view/items/sound-bar.css.js
+dist/view/items/sound-bar.js
 dist/view/items/sound-player.js
+dist/view/items/sound.js
 dist/view/items/table.js
 dist/view/items/view-canvas.js
 dist/view/items/view-code.css.js
@@ -904,6 +917,9 @@ dist/view/items/view-tree.css.js
 dist/view/items/view-tree.js
 dist/view/items/view-verdicts.css.js
 dist/view/items/view-verdicts.js
+dist/view/items/view-wave.css.js
+dist/view/items/view-wave.js
+dist/view/items/wave-shape.js
 dist/view/keys.js
 dist/view/linker.js
 dist/view/marks-sheet.js

@@ -21,35 +21,35 @@
               "type": {
                 "text": "string"
               },
-              "description": "The language package: a name from the package index, or an alias. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one."
+              "description": "The language package: a name from the package index, or an alias. A change makes a new playground with the code as it is and with what the reader gave its fields. The outputs and the editor's history go with the old one."
             },
             {
               "name": "base",
               "type": {
                 "text": "string"
               },
-              "description": "Where the packages are served from. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one."
+              "description": "Where the packages are served from. A change makes a new playground with the code as it is and with what the reader gave its fields. The outputs and the editor's history go with the old one."
             },
             {
               "name": "scope",
               "type": {
                 "text": "string"
               },
-              "description": "A name that keeps this playground's engine apart: only playgrounds of one scope share an engine. Playgrounds share one engine (one loaded runtime and language server) only when their language, base, scope, remote and choice of variants (`variant`) are equal. With none of these set, all of a language's playgrounds on the page share it. A scope shares no definitions: every run is a fresh program that sees neither another run nor another playground's code. Give playgrounds whose authors do not trust each other different scopes. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one."
+              "description": "A name that keeps this playground's engine apart: only playgrounds of one scope share an engine. Playgrounds share one engine (one loaded runtime and language server) only when their language, base, scope, remote and choice of variants (`variant`) are equal. With none of these set, all of a language's playgrounds on the page share it. A scope shares no definitions: every run is a fresh program that sees neither another run nor another playground's code. Give playgrounds whose authors do not trust each other different scopes. A change makes a new playground with the code as it is and with what the reader gave its fields. The outputs and the editor's history go with the old one."
             },
             {
               "name": "remote",
               "type": {
                 "text": "string"
               },
-              "description": "Where the code runs beside the browser: a remote of the site's, or none with `off`. The name is one that the site set in `configure({ remotes })`. It is only a name: a URL, or a name the site does not have, is the error `remote-unknown`. The code goes to the remote only after the reader agrees, in a notice that names its host, unless the site set `sandbox.consent` to `\"site\"`. A playground marked `autorun` sends its own original text without asking. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one."
+              "description": "Where the code runs beside the browser: a remote of the site's, or none with `off`. The name is one that the site set in `configure({ remotes })`. It is only a name: a URL, or a name the site does not have, is the error `remote-unknown`. The code goes to the remote only after the reader agrees, in a notice that names its host, unless the site set `sandbox.consent` to `\"site\"`. A playground marked `autorun` sends its own original text without asking. A change makes a new playground with the code as it is and with what the reader gave its fields. The outputs and the editor's history go with the old one."
             },
             {
               "name": "variant",
               "type": {
                 "text": "string"
               },
-              "description": "Which builds of the language, its variants, may run here. `auto` is all of them, in the package's order. `single` is those that need no threads, and `threads` those that do, with no other in their place. Indices are places in the package's manifest, in its order, separated by spaces. It only leaves variants out. Threads still need a build with them on, a host that sends their headers and the site's own code, and a variant whose requirement does not hold is passed over with its reason (`snapshot.variant`). With none left the playground says that the language cannot run here, unless the site's remote takes it. Playgrounds share an engine when what they name leaves the same variants; one that names none shares it with the others that name none. Anything else is dropped with one console warning. Not read from content. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one."
+              "description": "Which builds of the language, its variants, may run here. `auto` is all of them, in the package's order. `single` is those that need no threads, and `threads` those that do, with no other in their place. Indices are places in the package's manifest, in its order, separated by spaces. It only leaves variants out. Threads still need a build with them on, a host that sends their headers and the site's own code, and a variant whose requirement does not hold is passed over with its reason (`snapshot.variant`). With none left the playground says that the language cannot run here, unless the site's remote takes it. Playgrounds share an engine when what they name leaves the same variants; one that names none shares it with the others that name none. Anything else is dropped with one console warning. Not read from content. A change makes a new playground with the code as it is and with what the reader gave its fields. The outputs and the editor's history go with the old one."
             },
             {
               "name": "preload",
@@ -161,7 +161,7 @@
               "type": {
                 "text": "boolean | string"
               },
-              "description": "Shows the fields an output asks the reader for up front, below the code: standard input, arguments, and with `options` a group of choices for each option and a field for each parameter. Present and empty, it shows every field the selected output declares; with a list, only those. A change keeps what the reader typed. Without it no field is drawn, a run sends only the page's `argv` and `stdin`, and nothing stored or shared is applied. A fence's `inputs` and a block's `data-pg-inputs` set it too. The fields appear when the manifest arrives, and their place is not kept before; `<paidia-output>` has none."
+              "description": "Shows the fields an output asks the reader for up front, below the code: standard input, arguments, and with `options` a group of choices for each option and a field for each parameter. Present and empty, it shows every field the selected output declares; with a list, only those. A change keeps what the reader typed. Without it no field is drawn, a run sends only the page's `argv` and `stdin`, and nothing stored or shared is applied. A fence's `inputs` and a block's `data-pg-inputs` set it too. The fields appear when the manifest arrives; the token `--pg-input-min-height` keeps their place until then. `<paidia-output>` has none."
             },
             {
               "name": "argv",
@@ -175,7 +175,7 @@
               "type": {
                 "text": "boolean"
               },
-              "description": "Runs the playground by itself, once, when it comes near the viewport and the document is visible. It runs only the page's own text: what this markup says, not a script's later `value`, a stored edit, a share link or a changed page text. It runs in the browser or on the site's remote, which gets this text alone, without the reader's question. One playground runs at a time, in document order, and never with Save-Data set. Anything else shows Run. The site's `configure({ sandbox: { autorun: \"off\" } })` refuses every mark; `configure({ defaults: { autorun: true } })` marks every playground. Set later, it marks the new playground only if no playground of this element had the mark; removed before the run, it withdraws the mark. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one."
+              "description": "Runs the playground by itself, once, when it comes near the viewport and the document is visible. It runs only the page's own text: what this markup says, not a script's later `value`, a stored edit, a share link or a changed page text. It runs in the browser or on the site's remote, which gets this text alone, without the reader's question. One playground runs at a time, in document order, and never with Save-Data set. Anything else shows Run. The site's `configure({ sandbox: { autorun: \"off\" } })` refuses every mark; `configure({ defaults: { autorun: true } })` marks every playground. Set later, it marks the new playground only if no playground of this element had the mark; removed before the run, it withdraws the mark. A change makes a new playground with the code as it is and with what the reader gave its fields. The outputs and the editor's history go with the old one."
             },
             {
               "name": "run-timeout",
@@ -252,7 +252,7 @@
               "type": {
                 "text": "boolean"
               },
-              "description": "The code has `+` and `-` lines (a space starts a kept one). The text that runs is the \"after\": the `+` lines are marked `ins`, and each `-` line is shown above its place, struck through and read-only, never in the code. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one."
+              "description": "The code has `+` and `-` lines (a space starts a kept one). The text that runs is the \"after\": the `+` lines are marked `ins`, and each `-` line is shown above its place, struck through and read-only, never in the code. A change makes a new playground with the code as it is and with what the reader gave its fields. The outputs and the editor's history go with the old one."
             },
             {
               "name": "shown",
@@ -1504,6 +1504,18 @@
               "description": "The slider that moves through a sound in time."
             },
             {
+              "name": "sound-wave",
+              "description": "The wave of a sound, where a part of an output shows it: an SVG, with the slider over it. The tokens `--pg-wave-…` say how it looks."
+            },
+            {
+              "name": "sound-axis",
+              "description": "The times below the wave, an SVG; hidden unless `--pg-wave-axis` is `block`."
+            },
+            {
+              "name": "sound-track",
+              "description": "The name of a track of a sound, beside or above its wave (`--pg-wave-tracks`)."
+            },
+            {
               "name": "sound-time",
               "description": "Where the sound is, and how long it lasts."
             },
@@ -2110,8 +2122,13 @@
             },
             {
               "name": "--pg-output-min-height",
-              "description": "Least height of an output, without the space around it, from the first paint: a result up to this height moves nothing below it.",
+              "description": "Least height of an output, or of several in one place together, without the space around it, from the first paint: a result up to this height moves nothing below it.",
               "default": "32px"
+            },
+            {
+              "name": "--pg-input-min-height",
+              "description": "Least height of the input fields together (`inputs`), with the space around them, from the first paint: at the height they have once drawn, they move nothing below them when they come.",
+              "default": "0px"
             },
             {
               "name": "--pg-editor-bg",
@@ -2317,6 +2334,116 @@
               "name": "--pg-ansi-15",
               "description": "ANSI colour 15.",
               "default": "light-dark(#424242, #eeeeee)"
+            },
+            {
+              "name": "--pg-wave-height",
+              "description": "Height of a sound's wave.",
+              "default": "4.5rem"
+            },
+            {
+              "name": "--pg-wave-shape",
+              "description": "The wave's shape: `smooth` (a curve), `bars` or `steps`.",
+              "default": "smooth"
+            },
+            {
+              "name": "--pg-wave-bar-width",
+              "description": "Width of a bar, in `px`, with `bars`.",
+              "default": "3px"
+            },
+            {
+              "name": "--pg-wave-bar-gap",
+              "description": "Space between two bars, in `px`.",
+              "default": "2px"
+            },
+            {
+              "name": "--pg-wave-fill",
+              "description": "Fill of what is still to be heard; `none` leaves the outline.",
+              "default": "color-mix(in oklab, currentColor 50%, transparent)"
+            },
+            {
+              "name": "--pg-wave-fill-heard",
+              "description": "Fill of what has been heard.",
+              "default": "light-dark(#2e61a0, #8ebaf4)"
+            },
+            {
+              "name": "--pg-wave-stroke",
+              "description": "Outline of what is still to be heard.",
+              "default": "color-mix(in oklab, currentColor 70%, transparent)"
+            },
+            {
+              "name": "--pg-wave-stroke-heard",
+              "description": "Outline of what has been heard.",
+              "default": "light-dark(#2e61a0, #8ebaf4)"
+            },
+            {
+              "name": "--pg-wave-stroke-width",
+              "description": "Width of the outline; `0` draws none.",
+              "default": "0"
+            },
+            {
+              "name": "--pg-wave-playhead",
+              "description": "The line where the sound is.",
+              "default": "currentColor"
+            },
+            {
+              "name": "--pg-wave-playhead-width",
+              "description": "Width of that line.",
+              "default": "2px"
+            },
+            {
+              "name": "--pg-wave-zero",
+              "description": "The line of silence, through the middle: a colour, or `none`.",
+              "default": "none"
+            },
+            {
+              "name": "--pg-wave-axis",
+              "description": "`block` shows times below the wave, `none` hides them.",
+              "default": "none"
+            },
+            {
+              "name": "--pg-wave-tracks",
+              "description": "The tracks of a sound that tells them: `rows`, `layers` in one wave, or `none` (the wave of all together).",
+              "default": "rows"
+            },
+            {
+              "name": "--pg-wave-track-height",
+              "description": "Height of a track's row.",
+              "default": "2.25rem"
+            },
+            {
+              "name": "--pg-wave-track-stroke-width",
+              "description": "Width of a track's outline, in `px`.",
+              "default": "1px"
+            },
+            {
+              "name": "--pg-wave-track-opacity",
+              "description": "Opacity of a track's fill where it is still to be heard; `0` leaves the outline.",
+              "default": "0.25"
+            },
+            {
+              "name": "--pg-wave-track-1",
+              "description": "Colour of the first track, from `blue`.",
+              "default": "light-dark(oklch(from var(--pg-blue, var(--pgd-blue, light-dark(#2e61a0, #8ebaf4))) 0.34 calc(c * 1.3) h), oklch(from var(--pg-blue, var(--pgd-blue, light-dark(#2e61a0, #8ebaf4))) 0.61 calc(c * 1.3) h))"
+            },
+            {
+              "name": "--pg-wave-track-2",
+              "description": "Colour of the second track, from `yellow`.",
+              "default": "light-dark(oklch(from var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 0.6 calc(c * 1.3) h), oklch(from var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 0.85 calc(c * 1.3) h))"
+            },
+            {
+              "name": "--pg-wave-track-3",
+              "description": "Colour of the third track, from `orange`.",
+              "default": "light-dark(oklch(from var(--pg-orange, var(--pgd-orange, light-dark(#914b0e, #e7a77c))) 0.38 calc(c * 1.3) h), oklch(from var(--pg-orange, var(--pgd-orange, light-dark(#914b0e, #e7a77c))) 0.67 calc(c * 1.3) h))"
+            },
+            {
+              "name": "--pg-wave-track-4",
+              "description": "Colour of the fourth track, from `purple`.",
+              "default": "light-dark(oklch(from var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9))) 0.64 calc(c * 1.3) h), oklch(from var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9))) 0.79 calc(c * 1.3) h))"
+            },
+            {
+              "name": "--pg-wave-track-5",
+              "description": "Colour of the fifth track, from `cyan`.",
+              "default": "light-dark(oklch(from var(--pg-cyan, var(--pgd-cyan, light-dark(#036e77, #65c9d4))) 0.48 calc(c * 1.3) h), oklch(from var(--pg-cyan, var(--pgd-cyan, light-dark(#036e77, #65c9d4))) 0.91 calc(c * 1.3) h))"
             }
           ]
         },
@@ -2974,8 +3101,13 @@
             },
             {
               "name": "--pg-output-min-height",
-              "description": "Least height of an output, without the space around it, from the first paint: a result up to this height moves nothing below it.",
+              "description": "Least height of an output, or of several in one place together, without the space around it, from the first paint: a result up to this height moves nothing below it.",
               "default": "32px"
+            },
+            {
+              "name": "--pg-input-min-height",
+              "description": "Least height of the input fields together (`inputs`), with the space around them, from the first paint: at the height they have once drawn, they move nothing below them when they come.",
+              "default": "0px"
             },
             {
               "name": "--pg-editor-bg",
@@ -3181,6 +3313,116 @@
               "name": "--pg-ansi-15",
               "description": "ANSI colour 15.",
               "default": "light-dark(#424242, #eeeeee)"
+            },
+            {
+              "name": "--pg-wave-height",
+              "description": "Height of a sound's wave.",
+              "default": "4.5rem"
+            },
+            {
+              "name": "--pg-wave-shape",
+              "description": "The wave's shape: `smooth` (a curve), `bars` or `steps`.",
+              "default": "smooth"
+            },
+            {
+              "name": "--pg-wave-bar-width",
+              "description": "Width of a bar, in `px`, with `bars`.",
+              "default": "3px"
+            },
+            {
+              "name": "--pg-wave-bar-gap",
+              "description": "Space between two bars, in `px`.",
+              "default": "2px"
+            },
+            {
+              "name": "--pg-wave-fill",
+              "description": "Fill of what is still to be heard; `none` leaves the outline.",
+              "default": "color-mix(in oklab, currentColor 50%, transparent)"
+            },
+            {
+              "name": "--pg-wave-fill-heard",
+              "description": "Fill of what has been heard.",
+              "default": "light-dark(#2e61a0, #8ebaf4)"
+            },
+            {
+              "name": "--pg-wave-stroke",
+              "description": "Outline of what is still to be heard.",
+              "default": "color-mix(in oklab, currentColor 70%, transparent)"
+            },
+            {
+              "name": "--pg-wave-stroke-heard",
+              "description": "Outline of what has been heard.",
+              "default": "light-dark(#2e61a0, #8ebaf4)"
+            },
+            {
+              "name": "--pg-wave-stroke-width",
+              "description": "Width of the outline; `0` draws none.",
+              "default": "0"
+            },
+            {
+              "name": "--pg-wave-playhead",
+              "description": "The line where the sound is.",
+              "default": "currentColor"
+            },
+            {
+              "name": "--pg-wave-playhead-width",
+              "description": "Width of that line.",
+              "default": "2px"
+            },
+            {
+              "name": "--pg-wave-zero",
+              "description": "The line of silence, through the middle: a colour, or `none`.",
+              "default": "none"
+            },
+            {
+              "name": "--pg-wave-axis",
+              "description": "`block` shows times below the wave, `none` hides them.",
+              "default": "none"
+            },
+            {
+              "name": "--pg-wave-tracks",
+              "description": "The tracks of a sound that tells them: `rows`, `layers` in one wave, or `none` (the wave of all together).",
+              "default": "rows"
+            },
+            {
+              "name": "--pg-wave-track-height",
+              "description": "Height of a track's row.",
+              "default": "2.25rem"
+            },
+            {
+              "name": "--pg-wave-track-stroke-width",
+              "description": "Width of a track's outline, in `px`.",
+              "default": "1px"
+            },
+            {
+              "name": "--pg-wave-track-opacity",
+              "description": "Opacity of a track's fill where it is still to be heard; `0` leaves the outline.",
+              "default": "0.25"
+            },
+            {
+              "name": "--pg-wave-track-1",
+              "description": "Colour of the first track, from `blue`.",
+              "default": "light-dark(oklch(from var(--pg-blue, var(--pgd-blue, light-dark(#2e61a0, #8ebaf4))) 0.34 calc(c * 1.3) h), oklch(from var(--pg-blue, var(--pgd-blue, light-dark(#2e61a0, #8ebaf4))) 0.61 calc(c * 1.3) h))"
+            },
+            {
+              "name": "--pg-wave-track-2",
+              "description": "Colour of the second track, from `yellow`.",
+              "default": "light-dark(oklch(from var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 0.6 calc(c * 1.3) h), oklch(from var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 0.85 calc(c * 1.3) h))"
+            },
+            {
+              "name": "--pg-wave-track-3",
+              "description": "Colour of the third track, from `orange`.",
+              "default": "light-dark(oklch(from var(--pg-orange, var(--pgd-orange, light-dark(#914b0e, #e7a77c))) 0.38 calc(c * 1.3) h), oklch(from var(--pg-orange, var(--pgd-orange, light-dark(#914b0e, #e7a77c))) 0.67 calc(c * 1.3) h))"
+            },
+            {
+              "name": "--pg-wave-track-4",
+              "description": "Colour of the fourth track, from `purple`.",
+              "default": "light-dark(oklch(from var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9))) 0.64 calc(c * 1.3) h), oklch(from var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9))) 0.79 calc(c * 1.3) h))"
+            },
+            {
+              "name": "--pg-wave-track-5",
+              "description": "Colour of the fifth track, from `cyan`.",
+              "default": "light-dark(oklch(from var(--pg-cyan, var(--pgd-cyan, light-dark(#036e77, #65c9d4))) 0.48 calc(c * 1.3) h), oklch(from var(--pg-cyan, var(--pgd-cyan, light-dark(#036e77, #65c9d4))) 0.91 calc(c * 1.3) h))"
             }
           ]
         },
@@ -3663,6 +3905,18 @@
               "description": "The slider that moves through a sound in time."
             },
             {
+              "name": "sound-wave",
+              "description": "The wave of a sound, where a part of an output shows it: an SVG, with the slider over it. The tokens `--pg-wave-…` say how it looks."
+            },
+            {
+              "name": "sound-axis",
+              "description": "The times below the wave, an SVG; hidden unless `--pg-wave-axis` is `block`."
+            },
+            {
+              "name": "sound-track",
+              "description": "The name of a track of a sound, beside or above its wave (`--pg-wave-tracks`)."
+            },
+            {
               "name": "sound-time",
               "description": "Where the sound is, and how long it lasts."
             },
@@ -4097,8 +4351,13 @@
             },
             {
               "name": "--pg-output-min-height",
-              "description": "Least height of an output, without the space around it, from the first paint: a result up to this height moves nothing below it.",
+              "description": "Least height of an output, or of several in one place together, without the space around it, from the first paint: a result up to this height moves nothing below it.",
               "default": "32px"
+            },
+            {
+              "name": "--pg-input-min-height",
+              "description": "Least height of the input fields together (`inputs`), with the space around them, from the first paint: at the height they have once drawn, they move nothing below them when they come.",
+              "default": "0px"
             },
             {
               "name": "--pg-editor-bg",
@@ -4304,6 +4563,116 @@
               "name": "--pg-ansi-15",
               "description": "ANSI colour 15.",
               "default": "light-dark(#424242, #eeeeee)"
+            },
+            {
+              "name": "--pg-wave-height",
+              "description": "Height of a sound's wave.",
+              "default": "4.5rem"
+            },
+            {
+              "name": "--pg-wave-shape",
+              "description": "The wave's shape: `smooth` (a curve), `bars` or `steps`.",
+              "default": "smooth"
+            },
+            {
+              "name": "--pg-wave-bar-width",
+              "description": "Width of a bar, in `px`, with `bars`.",
+              "default": "3px"
+            },
+            {
+              "name": "--pg-wave-bar-gap",
+              "description": "Space between two bars, in `px`.",
+              "default": "2px"
+            },
+            {
+              "name": "--pg-wave-fill",
+              "description": "Fill of what is still to be heard; `none` leaves the outline.",
+              "default": "color-mix(in oklab, currentColor 50%, transparent)"
+            },
+            {
+              "name": "--pg-wave-fill-heard",
+              "description": "Fill of what has been heard.",
+              "default": "light-dark(#2e61a0, #8ebaf4)"
+            },
+            {
+              "name": "--pg-wave-stroke",
+              "description": "Outline of what is still to be heard.",
+              "default": "color-mix(in oklab, currentColor 70%, transparent)"
+            },
+            {
+              "name": "--pg-wave-stroke-heard",
+              "description": "Outline of what has been heard.",
+              "default": "light-dark(#2e61a0, #8ebaf4)"
+            },
+            {
+              "name": "--pg-wave-stroke-width",
+              "description": "Width of the outline; `0` draws none.",
+              "default": "0"
+            },
+            {
+              "name": "--pg-wave-playhead",
+              "description": "The line where the sound is.",
+              "default": "currentColor"
+            },
+            {
+              "name": "--pg-wave-playhead-width",
+              "description": "Width of that line.",
+              "default": "2px"
+            },
+            {
+              "name": "--pg-wave-zero",
+              "description": "The line of silence, through the middle: a colour, or `none`.",
+              "default": "none"
+            },
+            {
+              "name": "--pg-wave-axis",
+              "description": "`block` shows times below the wave, `none` hides them.",
+              "default": "none"
+            },
+            {
+              "name": "--pg-wave-tracks",
+              "description": "The tracks of a sound that tells them: `rows`, `layers` in one wave, or `none` (the wave of all together).",
+              "default": "rows"
+            },
+            {
+              "name": "--pg-wave-track-height",
+              "description": "Height of a track's row.",
+              "default": "2.25rem"
+            },
+            {
+              "name": "--pg-wave-track-stroke-width",
+              "description": "Width of a track's outline, in `px`.",
+              "default": "1px"
+            },
+            {
+              "name": "--pg-wave-track-opacity",
+              "description": "Opacity of a track's fill where it is still to be heard; `0` leaves the outline.",
+              "default": "0.25"
+            },
+            {
+              "name": "--pg-wave-track-1",
+              "description": "Colour of the first track, from `blue`.",
+              "default": "light-dark(oklch(from var(--pg-blue, var(--pgd-blue, light-dark(#2e61a0, #8ebaf4))) 0.34 calc(c * 1.3) h), oklch(from var(--pg-blue, var(--pgd-blue, light-dark(#2e61a0, #8ebaf4))) 0.61 calc(c * 1.3) h))"
+            },
+            {
+              "name": "--pg-wave-track-2",
+              "description": "Colour of the second track, from `yellow`.",
+              "default": "light-dark(oklch(from var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 0.6 calc(c * 1.3) h), oklch(from var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 0.85 calc(c * 1.3) h))"
+            },
+            {
+              "name": "--pg-wave-track-3",
+              "description": "Colour of the third track, from `orange`.",
+              "default": "light-dark(oklch(from var(--pg-orange, var(--pgd-orange, light-dark(#914b0e, #e7a77c))) 0.38 calc(c * 1.3) h), oklch(from var(--pg-orange, var(--pgd-orange, light-dark(#914b0e, #e7a77c))) 0.67 calc(c * 1.3) h))"
+            },
+            {
+              "name": "--pg-wave-track-4",
+              "description": "Colour of the fourth track, from `purple`.",
+              "default": "light-dark(oklch(from var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9))) 0.64 calc(c * 1.3) h), oklch(from var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9))) 0.79 calc(c * 1.3) h))"
+            },
+            {
+              "name": "--pg-wave-track-5",
+              "description": "Colour of the fifth track, from `cyan`.",
+              "default": "light-dark(oklch(from var(--pg-cyan, var(--pgd-cyan, light-dark(#036e77, #65c9d4))) 0.48 calc(c * 1.3) h), oklch(from var(--pg-cyan, var(--pgd-cyan, light-dark(#036e77, #65c9d4))) 0.91 calc(c * 1.3) h))"
             }
           ]
         },
@@ -4753,8 +5122,13 @@
             },
             {
               "name": "--pg-output-min-height",
-              "description": "Least height of an output, without the space around it, from the first paint: a result up to this height moves nothing below it.",
+              "description": "Least height of an output, or of several in one place together, without the space around it, from the first paint: a result up to this height moves nothing below it.",
               "default": "32px"
+            },
+            {
+              "name": "--pg-input-min-height",
+              "description": "Least height of the input fields together (`inputs`), with the space around them, from the first paint: at the height they have once drawn, they move nothing below them when they come.",
+              "default": "0px"
             },
             {
               "name": "--pg-editor-bg",
@@ -4960,6 +5334,116 @@
               "name": "--pg-ansi-15",
               "description": "ANSI colour 15.",
               "default": "light-dark(#424242, #eeeeee)"
+            },
+            {
+              "name": "--pg-wave-height",
+              "description": "Height of a sound's wave.",
+              "default": "4.5rem"
+            },
+            {
+              "name": "--pg-wave-shape",
+              "description": "The wave's shape: `smooth` (a curve), `bars` or `steps`.",
+              "default": "smooth"
+            },
+            {
+              "name": "--pg-wave-bar-width",
+              "description": "Width of a bar, in `px`, with `bars`.",
+              "default": "3px"
+            },
+            {
+              "name": "--pg-wave-bar-gap",
+              "description": "Space between two bars, in `px`.",
+              "default": "2px"
+            },
+            {
+              "name": "--pg-wave-fill",
+              "description": "Fill of what is still to be heard; `none` leaves the outline.",
+              "default": "color-mix(in oklab, currentColor 50%, transparent)"
+            },
+            {
+              "name": "--pg-wave-fill-heard",
+              "description": "Fill of what has been heard.",
+              "default": "light-dark(#2e61a0, #8ebaf4)"
+            },
+            {
+              "name": "--pg-wave-stroke",
+              "description": "Outline of what is still to be heard.",
+              "default": "color-mix(in oklab, currentColor 70%, transparent)"
+            },
+            {
+              "name": "--pg-wave-stroke-heard",
+              "description": "Outline of what has been heard.",
+              "default": "light-dark(#2e61a0, #8ebaf4)"
+            },
+            {
+              "name": "--pg-wave-stroke-width",
+              "description": "Width of the outline; `0` draws none.",
+              "default": "0"
+            },
+            {
+              "name": "--pg-wave-playhead",
+              "description": "The line where the sound is.",
+              "default": "currentColor"
+            },
+            {
+              "name": "--pg-wave-playhead-width",
+              "description": "Width of that line.",
+              "default": "2px"
+            },
+            {
+              "name": "--pg-wave-zero",
+              "description": "The line of silence, through the middle: a colour, or `none`.",
+              "default": "none"
+            },
+            {
+              "name": "--pg-wave-axis",
+              "description": "`block` shows times below the wave, `none` hides them.",
+              "default": "none"
+            },
+            {
+              "name": "--pg-wave-tracks",
+              "description": "The tracks of a sound that tells them: `rows`, `layers` in one wave, or `none` (the wave of all together).",
+              "default": "rows"
+            },
+            {
+              "name": "--pg-wave-track-height",
+              "description": "Height of a track's row.",
+              "default": "2.25rem"
+            },
+            {
+              "name": "--pg-wave-track-stroke-width",
+              "description": "Width of a track's outline, in `px`.",
+              "default": "1px"
+            },
+            {
+              "name": "--pg-wave-track-opacity",
+              "description": "Opacity of a track's fill where it is still to be heard; `0` leaves the outline.",
+              "default": "0.25"
+            },
+            {
+              "name": "--pg-wave-track-1",
+              "description": "Colour of the first track, from `blue`.",
+              "default": "light-dark(oklch(from var(--pg-blue, var(--pgd-blue, light-dark(#2e61a0, #8ebaf4))) 0.34 calc(c * 1.3) h), oklch(from var(--pg-blue, var(--pgd-blue, light-dark(#2e61a0, #8ebaf4))) 0.61 calc(c * 1.3) h))"
+            },
+            {
+              "name": "--pg-wave-track-2",
+              "description": "Colour of the second track, from `yellow`.",
+              "default": "light-dark(oklch(from var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 0.6 calc(c * 1.3) h), oklch(from var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 0.85 calc(c * 1.3) h))"
+            },
+            {
+              "name": "--pg-wave-track-3",
+              "description": "Colour of the third track, from `orange`.",
+              "default": "light-dark(oklch(from var(--pg-orange, var(--pgd-orange, light-dark(#914b0e, #e7a77c))) 0.38 calc(c * 1.3) h), oklch(from var(--pg-orange, var(--pgd-orange, light-dark(#914b0e, #e7a77c))) 0.67 calc(c * 1.3) h))"
+            },
+            {
+              "name": "--pg-wave-track-4",
+              "description": "Colour of the fourth track, from `purple`.",
+              "default": "light-dark(oklch(from var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9))) 0.64 calc(c * 1.3) h), oklch(from var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9))) 0.79 calc(c * 1.3) h))"
+            },
+            {
+              "name": "--pg-wave-track-5",
+              "description": "Colour of the fifth track, from `cyan`.",
+              "default": "light-dark(oklch(from var(--pg-cyan, var(--pgd-cyan, light-dark(#036e77, #65c9d4))) 0.48 calc(c * 1.3) h), oklch(from var(--pg-cyan, var(--pgd-cyan, light-dark(#036e77, #65c9d4))) 0.91 calc(c * 1.3) h))"
             }
           ]
         }

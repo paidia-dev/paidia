@@ -126,7 +126,7 @@ It makes a model (`playground`) that `<paidia-output>` and `<paidia-control>` ca
 | [`shown`](#shown) | `prelude`, `after` | none | The hidden parts that stand unfolded and read-only beside the code, separated by spaces. |
 | [`notes`](#notes) | flag | off | The code carries notes ([fences.md](fences.md) "Notes"). |
 
-Every attribute can change while the page is open. A change of `language`, `base`, `scope`, `remote`, `variant`, `autorun` or `diff` makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one.
+Every attribute can change while the page is open. A change of `language`, `base`, `scope`, `remote`, `variant`, `autorun` or `diff` makes a new playground with the code as it is and with what the reader gave its fields. The outputs and the editor's history go with the old one.
 
 #### `scope`
 
@@ -240,7 +240,7 @@ Shows the fields an output asks the reader for up front, below the code: standar
 
 Present and empty, it shows every field the selected output declares; with a list, only those. A change keeps what the reader typed. Without it no field is drawn, a run sends only the page's `argv` and `stdin`, and nothing stored or shared is applied.
 
-A fence's `inputs` and a block's `data-pg-inputs` set it too. The fields appear when the manifest arrives, and their place is not kept before; `<paidia-output>` has none.
+A fence's `inputs` and a block's `data-pg-inputs` set it too. The fields appear when the manifest arrives; the token `--pg-input-min-height` keeps their place until then. `<paidia-output>` has none.
 
 #### `argv`
 
@@ -737,6 +737,9 @@ In a style sheet: `paidia-playground::part(root)`.
 | `sound-alt` | What is heard in a sound, in words. |
 | `sound-bar` | The bar of a sound: Play or Pause (`action`), the slider (`sound-slider`) and the time (`sound-time`). |
 | `sound-slider` | The slider that moves through a sound in time. |
+| `sound-wave` | The wave of a sound, where a part of an output shows it: an SVG, with the slider over it. The tokens `--pg-wave-…` say how it looks. |
+| `sound-axis` | The times below the wave, an SVG; hidden unless `--pg-wave-axis` is `block`. |
+| `sound-track` | The name of a track of a sound, beside or above its wave (`--pg-wave-tracks`). |
 | `sound-time` | Where the sound is, and how long it lasts. |
 | `sound-text` | What is said in a sound. |
 | `sound-cue` | One part of what is said; it has `aria-current` while it is heard. |
@@ -1131,6 +1134,9 @@ In a style sheet: `paidia-output::part(root)`.
 | `sound-alt` | What is heard in a sound, in words. |
 | `sound-bar` | The bar of a sound: Play or Pause (`action`), the slider (`sound-slider`) and the time (`sound-time`). |
 | `sound-slider` | The slider that moves through a sound in time. |
+| `sound-wave` | The wave of a sound, where a part of an output shows it: an SVG, with the slider over it. The tokens `--pg-wave-…` say how it looks. |
+| `sound-axis` | The times below the wave, an SVG; hidden unless `--pg-wave-axis` is `block`. |
+| `sound-track` | The name of a track of a sound, beside or above its wave (`--pg-wave-tracks`). |
 | `sound-time` | Where the sound is, and how long it lasts. |
 | `sound-text` | What is said in a sound. |
 | `sound-cue` | One part of what is said; it has `aria-current` while it is heard. |

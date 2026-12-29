@@ -1146,6 +1146,33 @@
             ]
           },
           "maxItems": 10000
+        },
+        "tracks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "wave": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "maxItems": 1000
+              }
+            },
+            "required": [
+              "title",
+              "wave"
+            ]
+          },
+          "maxItems": 16
         }
       },
       "required": [
