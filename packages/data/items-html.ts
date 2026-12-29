@@ -489,10 +489,14 @@ function itemHtml(
         )
         .join("")}</div>`;
     case "application/vnd.playground.trace+json": {
-      // As the pane draws it: the bar's row, the first step, where the steps end. The row is a
+      // As the pane draws it: the bar's row, the step it opens at, where the steps end. The row is a
       // `<details>` that holds the steps (the first of them, up to `TRACE_STEPS`), so that they read
       // with no script and add no height to the page until the reader opens them (D80, D198).
-      const { steps, more } = item.data as KindData<"application/vnd.playground.trace+json">;
+      const {
+        steps,
+        more,
+        start = 0,
+      } = item.data as KindData<"application/vnd.playground.trace+json">;
       const place = (i: number) =>
         escapeText(
           words.traceStep.replace("{n}", String(i + 1)).replace("{total}", String(steps.length)),
@@ -518,10 +522,10 @@ function itemHtml(
                 .replace("{total}", String(steps.length)),
             )}</p>`
           : "";
-      const first = steps[0] as (typeof steps)[number];
+      const first = steps[start] as (typeof steps)[number];
       return (
         `<div class="pg-item pg-item-trace"><details class="pg-trace-all"><summary>${escapeText(words.traceLabel)}</summary><ol>${list}</ol>${cut}</details>` +
-        `<p class="pg-trace-place"><span class="pg-step-place">${place(0)}</span>${title(first)}</p>${body(first)}` +
+        `<p class="pg-trace-place"><span class="pg-step-place">${place(start)}</span>${title(first)}</p>${body(first)}` +
         `${more === undefined ? "" : `<p class="pg-note-line">${escapeText(words.traceMore)}</p>`}</div>`
       );
     }

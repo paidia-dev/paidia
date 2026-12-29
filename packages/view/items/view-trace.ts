@@ -6,6 +6,7 @@
  * The step's place is in words beside the slider, and said to a screen reader when the reader settles
  * on a step, not at every value a drag passes: the slider's own value text follows the `change` event
  * (a key, or the release of a drag), the buttons say it in a status. The keys are the slider's own.
+ * It opens at the item's `start`, and an item that comes in its place moves on to its own, until the reader has moved.
  * The step's range is marked in the code until the code is edited. What the steps hold is as tall as
  * the tallest step shown so far, so that nothing below moves from step to step (D106).
  */
@@ -25,6 +26,8 @@ const view: ItemViewFactory = (host, _first, ctx) => {
   let data: Trace | undefined;
   let lang: string | undefined;
   let at = 0;
+  /** The reader has chosen a step: what comes in this item's place no longer does. */
+  let chosen = false;
   /** The items of the step shown: what the frames of its items are drawn among. */
   let shown: readonly Item[] = [];
   /** The tallest the step's items have been since the trace came, at the width `floorWidth`. */
@@ -105,6 +108,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
   function go(index: number): void {
     const to = Math.max(0, Math.min(steps().length - 1, index));
     if (to === at) return;
+    chosen = true;
     at = to;
     draw();
   }
@@ -170,7 +174,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
       if (item.data !== data) {
         data = item.data as Trace;
         lang = item.lang;
-        at = Math.min(at, data.steps.length - 1);
+        at = chosen ? Math.min(at, data.steps.length - 1) : (data.start ?? 0);
         floor = 0;
         body.style.minHeight = "";
         draw();

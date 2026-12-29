@@ -238,6 +238,13 @@ describe("itemsToHtml", () => {
     expect(html.match(/<li>/g)).toHaveLength(100);
     expect(html).toContain('<p class="pg-note-line">&lt;100/101&gt;</p></details>');
     expect(html).not.toContain("s100");
+    // The one it opens at is below the list, also where the list does not reach it.
+    const last = itemsToHtml(
+      [{ kind: "application/vnd.playground.trace+json", data: { steps, start: 100 } }],
+      { words: { traceStep: "<{n}/{total}>" } },
+    );
+    expect(last).toContain("&lt;101/101&gt;</span></p>");
+    expect(last).toContain(">s100</");
   });
 
   test("a formula is written from its tree, and one that is refused is its words (D194)", () => {

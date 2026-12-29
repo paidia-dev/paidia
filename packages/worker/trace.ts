@@ -18,6 +18,14 @@ export interface TraceStep {
   items: Pick<Item, "kind" | "data" | "text" | "lang" | "source" | "areas">[];
 }
 
+/** What `traceItem` takes beside the steps. */
+export interface TraceOptions {
+  /** The run has steps that `steps` does not hold at all (a loop without an end, a tracer that stopped). */
+  more?: boolean;
+  /** The step that the page shows first, counted from 0 (default 0): of a search the last, its best solution. */
+  start?: number;
+}
+
 /**
  * The item of a trace: the steps, as many as the host takes (`MAX_TRACE_STEPS`, and `MAX_TRACE_LENGTH`
  * characters of JSON between them). When it leaves steps out, or when `more` says that the run has
@@ -25,7 +33,11 @@ export interface TraceStep {
  * so, and the page says it under the last step. Throws a `RangeError` for no steps, and for a first
  * step that is longer than the host takes: a trace has at least one.
  */
-export function traceItem(steps: readonly TraceStep[], more = false): Item {
+export function traceItem(
+  steps: readonly TraceStep[],
+  options: boolean | TraceOptions = false,
+): Item {
+  const { more = false, start = 0 } = typeof options === "object" ? options : { more: options };
   let kept = 0;
   // The JSON of a list is its parts, a comma between them and a bracket at each end.
   let length = 2;
@@ -43,6 +55,10 @@ export function traceItem(steps: readonly TraceStep[], more = false): Item {
   const rest = more || kept < steps.length;
   return {
     kind: TRACE_KIND,
-    data: { steps: steps.slice(0, kept), ...(rest ? { more: true } : {}) },
+    data: {
+      steps: steps.slice(0, kept),
+      ...(rest ? { more: true } : {}),
+      ...(start > 0 ? { start: Math.min(start, kept - 1) } : {}),
+    },
   };
 }

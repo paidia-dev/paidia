@@ -215,6 +215,8 @@ export interface StepItem {
 export interface Trace {
   steps: { title?: string | undefined; range?: Range | undefined; items: StepItem[] }[];
   more?: true | undefined;
+  /** The step shown first, counted from 0; none: the first. */
+  start?: number | undefined;
 }
 
 /** What a step's item has besides its kind, data, text, language, source and areas: nothing that names it, changes it or answers it. */
@@ -289,13 +291,16 @@ const trace: Schema<Trace> = refine(
       { maxItems: MAX_TRACE_STEPS },
     ),
     more: optional(literal(true)),
+    start: optional(number({ integer: true, minimum: 0 })),
   }),
-  ({ steps }) =>
-    steps.length > 0
-      ? longerThan(steps, MAX_TRACE_LENGTH)
-        ? `the steps are longer than ${MAX_TRACE_LENGTH} characters as JSON: send fewer, with \`more\``
-        : undefined
-      : "a trace has at least one step",
+  ({ steps, start = 0 }) => {
+    if (steps.length === 0) return "a trace has at least one step";
+    if (start >= steps.length)
+      return `start is ${start}, and the steps go from 0 to ${steps.length - 1}`;
+    return longerThan(steps, MAX_TRACE_LENGTH)
+      ? `the steps are longer than ${MAX_TRACE_LENGTH} characters as JSON: send fewer, with \`more\``
+      : undefined;
+  },
 );
 
 /** Every kind a host may know, and its data's shape. */

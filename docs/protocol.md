@@ -1970,7 +1970,7 @@ The host validates every item, and treats every string as text, never as markup.
 | `application/mathml+xml` | `{ mathml, alt }` | [a formula](#formulas) |
 | `audio/wav` | `{ base64, alt, cues? }` | [a sound](#sounds) that the reader plays, with what is said in it |
 | `application/vnd.playground.file+json` | `{ name, base64 }` | [a file](#files-for-the-reader) that the reader can save |
-| `application/vnd.playground.trace+json` | `{ steps: { title?, range?, items }[], more? }` | [the steps of a run](#the-steps-of-a-run), under a slider |
+| `application/vnd.playground.trace+json` | `{ steps: { title?, range?, items }[], more?, start? }` | [the steps of a run](#the-steps-of-a-run), under a slider |
 | `application/vnd.playground.canvas+json` | `{ width, height, alt }` | the canvas of a run (§5.2.2), which the host makes itself. Where no program draws on it, as in a stored result, its words. A worker sends one only where nothing can draw, as under Node.js: its words |
 | `text/html` | `string` | [a web page](#a-web-page), in a sandboxed frame |
 | `application/vnd.<package>.<name>+json` (at most 128 characters, `MAX_VENDOR_KIND_LENGTH`) | anything | only through a renderer that you declare (§5.4) |
@@ -2337,6 +2337,10 @@ than these." under the slider, and the copies as text say so. There is no count,
 limit does not know how many are left, and a loop has no end. `traceItem(steps, more?)` of `@paidia/worker`
 keeps the first steps that fit, and sets `more` itself when it leaves steps out or when it is told so.
 
+**`start`** is the step that the page shows first, counted from 0. Without it that is the first. A search whose steps
+are its solutions sets the last, the best that it found. A trace that comes in the place of another moves the page on
+to its own `start`, until the reader has chosen a step.
+
 An output that lists the kind in `kinds` lists `text/plain` too, for a host that does not know the kind.
 
 #### A web page
@@ -2470,7 +2474,8 @@ Code, if you like. [The guide](guide.md#4-a-grammar) says how to write one.
   JavaScript's. The kit runs your grammar through it on your examples and fails on any rule that it cannot
   translate.
 - **Semantic tokens** (`textDocument/semanticTokens/full`) refine the colours after activation, if your server
-  offers them.
+  offers them. For a name (a type, a function, a variable) the server's colour takes the place of the grammar's. Of
+  keywords, strings, numbers, comments and operators the grammar's stays, and the server colours only what has none.
 
 ### The compiled form
 
@@ -2631,6 +2636,8 @@ none. Each later addition adds its row.
 | areas of a picture | `areas?` on an SVG, PNG, JPEG or WebP item, a step's too (§5.3) | declared | shows the picture without them | sends none |
 | the state of a program | the kind `application/vnd.playground.state+json` (§5.3) | the kind by `kinds` (§4.1) | as for the images of pixels | sends none |
 | the steps of a run | the kind `application/vnd.playground.trace+json` (§5.3) | the kind by `kinds` (§4.1) | as for the images of pixels | sends none |
+| the step that is shown first | `start?` of the trace kind (§5.3) | declared | shows the first step | sends none |
+| edges without arrows, and what stands out | `directed?` of the graph kind, `strong?` of its nodes and edges (§5.3) | declared | draws every edge as an arrow, and all alike | sends none |
 | a canvas | the request `playground/canvas` and the notification `playground/canvasState`, worker to host, the notification `playground/canvasEvents`, host to worker, all during a produce (§5.2.2); `self.playground.canvas(request)` and `self.playground.picture(request, bitmap)` (§3.1); the kind `application/vnd.playground.canvas+json` (§5.3) | host feature `canvas`; the kind by `kinds` (§4.1) | names none: the package draws a still picture. Lists no such kind, so is sent none | asks for none |
 | places of a table's rows | `ranges?` of the table kind (§5.3) | declared | shows the table without links | sends none |
 | a library's text | LSP's `workspace/textDocumentContent`, host to worker, for a definition's URI (§4.1.1) | LSP's server capability `workspace.textDocumentContent.schemes` | asks for none: a definition in a library does nothing | names no scheme, is not asked |

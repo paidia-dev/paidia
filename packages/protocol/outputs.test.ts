@@ -496,6 +496,9 @@ describe("the steps of a run (D198)", () => {
       }),
     ).toBe("object");
     expect(trace({ steps: [] })).toBe("data: a trace has at least one step");
+    expect(trace({ steps: [{ items: [] }], start: 1 })).toMatch(
+      /start is 1, and the steps go from 0 to 0/,
+    );
     for (const bad of [{ title: "" }, { range: { start: 1 } }, { items: undefined }, { items: 3 }])
       expect(typeof trace({ steps: [{ items: [], ...bad }] }), JSON.stringify(bad)).toBe("string");
     for (const more of [false, 0, 5])

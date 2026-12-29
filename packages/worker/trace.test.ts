@@ -21,6 +21,18 @@ describe("traceItem (D198)", () => {
     expect((traceItem([{ items: [] }], true).data as { more?: true }).more).toBe(true);
   });
 
+  it("opens at the step it is told, of those it keeps", () => {
+    const steps = Array.from({ length: MAX_TRACE_STEPS + 5 }, () => ({ items: [] }));
+    const start = (n: number, given = steps) =>
+      (traceItem(given, { start: n }).data as { start?: number }).start;
+    expect([start(0), start(2), start(MAX_TRACE_STEPS + 4)]).toEqual([
+      undefined,
+      2,
+      MAX_TRACE_STEPS - 1,
+    ]);
+    expect(typeof checkItem(traceItem(steps, { more: true, start: 2 }))).toBe("object");
+  });
+
   it("stops before the steps are longer than a host takes", () => {
     const big = { items: [text("x".repeat(MAX_TRACE_LENGTH / 4))] };
     const item = traceItem([big, big, big, big, big, big]);

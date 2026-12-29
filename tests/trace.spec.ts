@@ -166,6 +166,38 @@ test("a page's own trace: tables, the title as text, steps not sent, and a heigh
   );
 });
 
+test("it opens at `start`, and moves on with what comes in its place until the reader has chosen a step", async ({
+  page: p,
+}) => {
+  const url = `${FULL}/trace-start.html`;
+  await servePage(p, url, page("<paidia-output></paidia-output>"));
+  await openPage(p, url);
+  const place = p.locator(".pg-trace-place");
+  /** So many steps, and the one it opens at. */
+  const give = (count: number, start?: number) =>
+    p.evaluate(
+      ([count, start]) => {
+        const out = document.querySelector("paidia-output") as HTMLElement & { items: object[] };
+        const steps = Array.from({ length: count }, (_, i) => ({
+          items: [{ kind: "text/plain", data: `solution ${i + 1}` }],
+        }));
+        out.items = [
+          { id: "all", kind: "application/vnd.playground.trace+json", data: { steps, start } },
+        ];
+      },
+      [count, start] as const,
+    );
+  await give(2, 1);
+  await expect(place).toHaveText("Step 2 of 2");
+  await expect(p.getByText("solution 2")).toBeVisible();
+  await give(4, 3);
+  await expect(place).toHaveText("Step 4 of 4");
+  await p.getByRole("button", { name: "Back" }).click();
+  await give(5, 4);
+  await expect(place).toHaveText("Step 3 of 5");
+  await expect(p.getByText("solution 3")).toBeVisible();
+});
+
 test("a state in a trace: what changed is told by weight and by what it was, and nothing below it moves", {
   tag: "@cross-browser",
 }, async ({ page: p }) => {

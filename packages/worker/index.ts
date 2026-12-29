@@ -94,7 +94,7 @@ export type { Canvas, CanvasOptions, CompletionItem, Diagnostic, Position, Serve
 export type { World };
 export { type SoundOptions, soundItem, wavFile } from "./sound.ts";
 export { stateChanges } from "./state.ts";
-export { type TraceStep, traceItem } from "./trace.ts";
+export { type TraceOptions, type TraceStep, traceItem } from "./trace.ts";
 
 declare global {
   /**

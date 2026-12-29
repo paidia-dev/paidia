@@ -1575,7 +1575,7 @@ tune({ document: { text } }) {
 
 A program that has run can send what it did, and the reader goes through it with a slider: a loop with its variables, a
 term reduced a rule at a time, the registers of a program in assembly, a derivation. It is one item of the kind
-`application/vnd.playground.trace+json` (protocol §5.3). Its data is `{ steps, more? }`, and each step is
+`application/vnd.playground.trace+json` (protocol §5.3). Its data is `{ steps, more?, start? }`, and each step is
 `{ title?, range?, items }`: a title of a few words, the part of the code that the step is about, and what to show.
 
 To copy: the output `trace` of `templates/typescript/src/server.ts`. It collects the steps of a reduction and ends with
@@ -1589,6 +1589,8 @@ To copy: the output `trace` of `templates/typescript/src/server.ts`. It collects
 - **At most 1,000 steps,** 16 items each, 4 MiB of JSON between them. Choose which to keep: the start of a run, or every
   n-th. Set `more: true` where the run has others, and the page says that more steps were not sent.
   `traceItem(steps, more?)` of `@paidia/worker` keeps what fits, and sets `more` itself when it leaves steps out.
+- **The page opens at the first step.** Where the last is what the reader came for, such as the best solution of a
+  search, set `start`: `traceItem(steps, { start: steps.length - 1 })`.
 - **Where the steps come from:** a tracing hook (`sys.settrace`, an interpreter's step function, an emulator's loop).
   One state per step, and the range of the line from the program's line table, make the usual trace.
 - **Beside it,** send the final output as text too, name `text/plain` in the output's `kinds`, and check
