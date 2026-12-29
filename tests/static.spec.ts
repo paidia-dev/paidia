@@ -822,26 +822,26 @@ const readItems = (page: Page, phase: Phase) =>
       : host.shadowRoot?.querySelector(".pg-output");
     if (!pane) throw new Error("no output");
     const words =
-      "plainly boldly redly dimly slanted complained mistaken doubtful holding breaking because wanted gotten rooted branched leafed headed celled coded filed.csv hummed spoken sung lastly";
+      "plainly boldly redly dimly slanted complained mistaken doubtful Tests holding breaking because wanted gotten enduring rooted branched leafed headed celled coded mapped onward shortly avalued2 avalued3 lengthy bvalued2 bvalued3 titled stepped these filed.csv hummed spoken sung lastly";
     const walker = document.createTreeWalker(pane, NodeFilter.SHOW_TEXT);
-    const found: Record<string, object> = {};
+    const found: Record<string, { fontSize: string; [place: string]: unknown }> = {};
     const from = host.getBoundingClientRect();
     for (let node = walker.nextNode(); node; node = walker.nextNode())
       for (const word of words.split(" ")) {
         const at = node.nodeValue?.indexOf(word) ?? -1;
         const parent = node.parentElement;
-        if (at < 0 || !parent || word in found) continue;
+        if (at < 0 || !parent || word in found || parent.closest("details:not([open])")) continue;
         const range = document.createRange();
         range.setStart(node, at);
         range.setEnd(node, at + word.length);
         const box = range.getBoundingClientRect();
-        const { color, fontWeight, fontStyle } = getComputedStyle(parent);
+        const { color, fontSize, fontWeight, fontStyle } = getComputedStyle(parent);
         const row = parent.closest("li, tr");
         found[word] = {
           left: Math.round(box.left - from.left),
           top: Math.round(box.top - from.top),
           high: Math.round(box.height),
-          ...{ color, fontWeight, fontStyle },
+          ...{ color, fontSize, fontWeight, fontStyle },
           list: row && getComputedStyle(row).listStyleType,
         };
       }
@@ -854,6 +854,9 @@ test("an item looks the same in the copy a build wrote and in the pane, and stan
   const seen = await phases(browser, 700, "static-items.html", readItems);
   expect(seen.before.count).toBe(seen.before.of);
   expect(seen.after).toEqual(seen.before);
+  // Words of code and of the interface are 0.875 of the page's, wherever an item has them.
+  const sizes = Object.values(seen.after.found).map(({ fontSize }) => fontSize);
+  expect(new Set(sizes)).toEqual(new Set(["14px"]));
 });
 
 /** The height of each playground of `static-height.html` at a viewport width, in each phase. */

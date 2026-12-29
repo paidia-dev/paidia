@@ -11,8 +11,8 @@
   .pg-map {
     cursor: pointer;
   }
-  /* What can be pressed in a line is 24 px from what can in the next (WCAG 2.5.8). */
-  .pg-item-code:has(.pg-map) > code {
+  /* What can be pressed in a line is 24 px from what can in the next (WCAG 2.5.8), in the static copy too. */
+  .pg-mapped > code {
     line-height: max(1lh, 24px);
   }
   /*

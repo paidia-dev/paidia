@@ -60,6 +60,8 @@ const view: ItemViewFactory = (host, _first, ctx) => {
   const bar = h("div", { class: "pg-trace-bar", part: "trace-bar" }, back, slider, next);
   const number = h("span", { class: "pg-step-place" });
   const title = h("span", { class: "pg-step-title" });
+  // The static copy's too, and copied with the words.
+  const space = document.createTextNode(" ");
   const place = h("p", { class: "pg-trace-place", part: "trace-place", "aria-hidden": "true" });
   const status = h("span", { class: "pg-sr", role: "status" });
   const body = h("div", { class: "pg-trace-body", part: "trace-body" });
@@ -132,7 +134,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
     set(back, "aria-disabled", at === 0 && "true");
     set(next, "aria-disabled", at >= steps().length - 1 && "true");
     setText(number, t("traceStep", { n: at + 1, total: steps().length }));
-    const head = step?.title === undefined ? [number] : [number, title];
+    const head = step?.title === undefined ? [number] : [number, space, title];
     if (
       place.childNodes.length !== head.length ||
       head.some((node, i) => place.childNodes[i] !== node)

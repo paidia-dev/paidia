@@ -361,10 +361,11 @@ function itemHtml(
       return `<span class="pg-sr">${escapeText(words.errorStream)}</span><pre class="pg-item pg-item-ansi pg-stderr"${lang}>${preText(runs)}</pre>`;
     }
     case "application/vnd.playground.code+json": {
-      const { language, text } = item.data as KindData<"application/vnd.playground.code+json">;
+      const { language, text, mappings } =
+        item.data as KindData<"application/vnd.playground.code+json">;
       const tokens = options.tokens?.(language, text);
       const name = classToken(language);
-      return `<pre class="pg-item pg-item-code"${lang}><code${name ? ` class="language-${name}"` : ""}>${codeHtml(text, { tokens })}</code></pre>`;
+      return `<pre class="pg-item pg-item-code${mappings?.length ? " pg-mapped" : ""}"${lang}><code${name ? ` class="language-${name}"` : ""}>${codeHtml(text, { tokens })}</code></pre>`;
     }
     case "application/vnd.playground.table+json": {
       const table = item.data as KindData<"application/vnd.playground.table+json">;

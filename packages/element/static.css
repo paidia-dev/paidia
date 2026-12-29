@@ -1033,6 +1033,9 @@
     .pg-item-code > code {
       font: inherit;
     }
+    .pg-mapped > code {
+      line-height: max(1lh, 24px);
+    }
     .pg-item-diagnostics {
       list-style: none;
       padding: 0;
@@ -1128,6 +1131,12 @@
       padding: 0;
       list-style: none;
     }
+    .pg-state-long .pg-state-cells {
+      grid-template-columns: repeat(auto-fit, minmax(min(32ch, 100%), 1fr));
+    }
+    .pg-state-short .pg-state-cells {
+      grid-template-columns: repeat(auto-fit, minmax(min(clamp(18ch, 50%, 24ch), 100%), 1fr));
+    }
     .pg-state-cell {
       display: flex;
       flex-wrap: wrap;
@@ -1150,6 +1159,12 @@
       flex: none;
       max-width: 100%;
       min-width: 4ch;
+    }
+    .pg-state-short .pg-state-name {
+      min-width: 3ch;
+    }
+    .pg-state-short .pg-state-cell {
+      padding-inline-start: 0.5ch;
     }
     .pg-state-was {
       flex: 1 1 0;

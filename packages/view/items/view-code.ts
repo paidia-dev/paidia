@@ -199,6 +199,7 @@ const view: ItemViewFactory = (host, first, ctx) => {
       const now = item.data as Code;
       if (now !== data || linked !== !!ctx.linker || item.tags !== tags) {
         data = now;
+        pre.classList.toggle("pg-mapped", mappings().length > 0);
         linked = !!ctx.linker;
         tags = item.tags;
         here = [];

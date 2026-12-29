@@ -1370,6 +1370,7 @@ await writeFile(
                   expected: "wanted",
                   got: "gotten",
                 },
+                { name: "enduring", ok: true },
               ],
             },
             {
@@ -1386,6 +1387,36 @@ await writeFile(
             {
               kind: "application/vnd.playground.code+json",
               data: { language: "echo", text: "coded" },
+            },
+            {
+              kind: "application/vnd.playground.code+json",
+              data: {
+                language: "echo",
+                text: "mapped\nonward",
+                mappings: [0, 1].map((line) => {
+                  const whole = { start: { line, character: 0 }, end: { line, character: 6 } };
+                  return { from: whole, to: whole };
+                }),
+              },
+            },
+            {
+              kind: "application/vnd.playground.state+json",
+              data: {
+                groups: ["r", "an address with a label r"].map((name, i) => ({
+                  title: ["shortly", "lengthy"][i],
+                  cells: [1, 2, 3].map((n) => ({
+                    name: `${name}${n}`,
+                    value: `${"ab"[i]}valued${n}`,
+                  })),
+                })),
+              },
+            },
+            {
+              kind: "application/vnd.playground.trace+json",
+              data: {
+                steps: [{ title: "titled", items: [{ kind: "text/plain", data: "stepped" }] }],
+                more: true,
+              },
             },
             {
               kind: "application/vnd.playground.file+json",

@@ -136,7 +136,7 @@ test("a page's own trace: tables, the title as text, steps not sent, and a heigh
   const out = p.locator("paidia-output");
   const slider = out.getByRole("slider");
   await expect(slider).toHaveAttribute("max", "2");
-  await expect(out.locator(".pg-trace-place")).toHaveText("Step 1 of 3<b>few</b>");
+  await expect(out.locator(".pg-trace-place")).toHaveText("Step 1 of 3 <b>few</b>");
   await expect(out.locator(".pg-trace-body tbody tr")).toHaveCount(2);
   await expect(out.getByText("The run has more steps than these.")).toBeVisible();
   expect(await out.locator("b").count()).toBe(0);
