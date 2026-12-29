@@ -597,7 +597,11 @@ argument's. It leaves out what a fence may not say.
 | a file | its name, and the room of its button. The playground that takes the copy over has the button |
 | an image of pixels (PNG, JPEG, WebP) | its `alt`, or an `<img>` if the option `imageUrl(image)` gives a URL. Write the image (its `kind`, and `base64`, the file) as a file of the site, and return where. `paidia pages` does so, in `paidia-images/` at the site's root. One too large for a playground to draw is its `alt`, with `words.imageTooLarge` under it if you give that sentence |
 | the steps of a run | what the pane draws first: a row that opens the list of the first 100 steps (a `<details>`), the first step with its place and title, and `words.traceMore` where the run has more. `words.traceShown` says how many of how many. An image or a formula in a step is its words |
-| `text/html`, SVG, a package's own kinds | nothing: a frame draws them on the page |
+| the state of a program | itself |
+| the goals of a proof | text |
+| a sound | what is heard and what is said in it, with the room of the player. With the option `view: "wave"`, for a part of an output that shows the wave: what is heard and the names of its tracks, in the room of that |
+| a canvas | its `alt` |
+| `text/html`, SVG, a package's own kinds | the item's `text`, if it has one: a frame draws them on the page. An SVG keeps its room, and its title stands for a text |
 
 ## The names of `@paidia/core/data`
 
