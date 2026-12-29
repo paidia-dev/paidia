@@ -18,7 +18,7 @@ import {
   unbound,
 } from "./lambda.ts";
 
-/** Steps `run` takes before it gives up, and steps `steps` shows. */
+/** Steps before a reduction gives up, the default of `run`'s parameter in `source.json`, and steps `steps` shows. */
 const LIMIT = 1000;
 const SHOWN_STEPS = 50;
 
@@ -48,10 +48,10 @@ function at(t: Term, from: number, to: number): Term | undefined {
   return t;
 }
 
-/** The normal form of a program's term, or undefined if none comes within `LIMIT` steps. */
-function normalForm(program: Program): Term | undefined {
+/** The normal form of a program's term, or undefined if none comes within `limit` steps. */
+function normalForm(program: Program, limit = LIMIT): Term | undefined {
   let t = expand(program);
-  for (let i = 0; t && i < LIMIT; i++) {
+  for (let i = 0; t && i < limit; i++) {
     const next = step(t);
     if (!next) return t;
     t = next;
@@ -177,16 +177,18 @@ serve({
   },
 
   produce: {
-    run({ document }) {
+    run({ document, args }) {
+      // The page has checked it against `source.json`; one that knows no parameters sends none.
+      const { steps = LIMIT } = (args ?? {}) as { steps?: number };
       const program = parsed(document.text);
       if (program instanceof ParseError) return failure(document.text, program);
       if (!program.main)
         return { status: "ok", items: [{ kind: "text/plain", data: "No term to evaluate.\n" }] };
-      const t = normalForm(program);
+      const t = normalForm(program, steps);
       if (t) return { status: "ok", items: [code(show(t))] };
       return {
         status: "error",
-        items: [{ kind: "text/plain", data: `No normal form within ${LIMIT} steps.\n` }],
+        items: [{ kind: "text/plain", data: `No normal form within ${steps} steps.\n` }],
       };
     },
 

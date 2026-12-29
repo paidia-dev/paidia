@@ -4,7 +4,7 @@
  * asks of a package's author. A host does not ask: it draws what it reads (`readManifest`).
  */
 import type { Manifest } from "./manifest.ts";
-import { isPageWord, type OutputDecl } from "./outputs.ts";
+import { hasFields, isPageWord, type OutputDecl } from "./outputs.ts";
 
 const ANSI = "text/x-ansi";
 
@@ -43,9 +43,6 @@ function partsProblem(o: OutputDecl): string | undefined {
     ? undefined
     : `no part of output ${o.id} takes ${left}: a page that shows its parts would not show it`;
 }
-
-/** Whether an output has input fields (D84): what it takes up front, or the reader's choices. */
-const hasFields = (o: OutputDecl): boolean => Boolean(o.takes?.length || o.options?.length);
 
 /**
  * Why a package's outputs, parts and groups do not hold together: an id that is a page's

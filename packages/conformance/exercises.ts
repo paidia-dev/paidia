@@ -43,7 +43,7 @@ import {
   manifestSchema,
   METHOD,
   type OutputDecl,
-  optionValues,
+  settingsOf,
   type ProduceResult,
   sha256Hex,
   validate,
@@ -211,7 +211,7 @@ class Session {
           trigger: output.triggers[0] ?? "run",
           ...(output.needs ? { range } : {}),
           ...(tests === undefined ? {} : { tests }),
-          ...(output.options ? { options: optionValues(output) } : {}),
+          ...settingsOf(output),
         },
         { timeoutMs: this.#patience },
       );

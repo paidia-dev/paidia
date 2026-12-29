@@ -12,6 +12,8 @@ import {
   hostNegotiation,
   initializeParams,
   optionValues,
+  paramValues,
+  settingsOf,
   outputDecl,
   produceParams,
   serverCapability,
@@ -153,6 +155,80 @@ describe("output declarations", () => {
     );
     expect(bad({ options: [option, option] })).toMatch(/two options/);
     expect(bad({ options: [{ ...option, id: "Mode" }] })).not.toBe("ok");
+  });
+});
+
+describe("a parameter that an output declares (D255)", () => {
+  const depth = {
+    id: "depth",
+    title: "Depth",
+    type: "integer",
+    default: 5,
+    minimum: 1,
+    maximum: 9,
+  };
+  const decl = (...params: object[]): Loose => ({ ...run, params });
+  const params = decl(
+    depth,
+    { id: "scale", title: "Scale", type: "number", default: 0.5 },
+    { id: "trace", title: "Trace", type: "boolean", default: false },
+    { id: "goalTerm", title: "Goal", type: "string", default: "x", maxLength: 3 },
+  );
+
+  it("is a number within its bounds, a switch or a text, with a default that is one of its values", () => {
+    expect(why(outputDecl, params)).toBe("ok");
+    for (const [more, reason] of [
+      [{ default: undefined }, /default/],
+      [{ default: 0 }, /default is less than 1/],
+      [{ default: 10 }, /default is more than 9/],
+      [{ default: 1.5 }, /default is no whole number/],
+      [{ default: "5" }, /default is no integer/],
+      [{ maxLength: 3 }, /maxLength belongs to a string/],
+      [{ type: "string", default: "" }, /minimum and maximum belong to a number/],
+      [{ type: "list" }, /type/],
+      [{ id: "Depth" }, /id/],
+    ] as const)
+      expect(why(outputDecl, decl({ ...depth, ...more })), JSON.stringify(more)).toMatch(reason);
+    expect(why(outputDecl, decl(depth, depth))).toMatch(/two params share an id/);
+    expect(
+      why(
+        outputDecl,
+        decl({
+          ...depth,
+          id: "goal",
+          type: "string",
+          default: "a".repeat(1025),
+          minimum: undefined,
+          maximum: undefined,
+        }),
+      ),
+    ).toMatch(/longer than 1024/);
+  });
+
+  it("is checked where a run says it, and what no parameter names is the page's own", () => {
+    const args = { depth: 9, scale: -2.5, trace: true, goalTerm: "λ", more: [1] };
+    expect(checkRunInputs(params, { args })).toBeUndefined();
+    expect(checkRunInputs(params, { args: { depth: 10 } })).toBe(
+      "parameter depth of run is more than 9",
+    );
+    expect(checkRunInputs(params, { args: { trace: 1 } })).toBe(
+      "parameter trace of run is no boolean",
+    );
+    expect(checkRunInputs(params, { args: { goalTerm: "four" } })).toMatch(/longer than 3/);
+    expect(checkRunInputs(params, { args: 7 })).toBe("args of run is not an object");
+    expect(checkRunInputs(run as Loose, { args: 7 })).toBeUndefined();
+  });
+
+  it("has its default where a run says none, or none that fits", () => {
+    const defaults = { depth: 5, scale: 0.5, trace: false, goalTerm: "x" };
+    expect(settingsOf(params)).toEqual({ options: { mode: "slow" }, args: defaults });
+    // In the declaration's order, whoever set which, and then what else the page gave.
+    expect(JSON.stringify(paramValues(params, { more: 1, trace: true, scale: Number.NaN }))).toBe(
+      JSON.stringify({ ...defaults, trace: true, more: 1 }),
+    );
+    // An output that declares none has what the page gave, and nothing where it gave nothing.
+    expect(paramValues(run as Loose, 7)).toBe(7);
+    expect(settingsOf({ ...run, options: undefined } as Loose)).toEqual({});
   });
 });
 

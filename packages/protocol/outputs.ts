@@ -38,6 +38,7 @@ import {
   formatIssues,
   type Infer,
   is,
+  isPlainObject,
   type Issue,
   lazy,
   literal,
@@ -450,6 +451,59 @@ export const outputOption = refine(
 );
 export type OutputOption = Infer<typeof outputOption>;
 
+/** What a parameter's value may be, by JSON Schema's names. */
+const PARAM_TYPES = ["integer", "number", "boolean", "string"] as const;
+/** The value of a parameter. */
+export type ParamValue = number | boolean | string;
+/** The longest text of a parameter that declares no `maxLength`, and the most that one may declare. */
+export const PARAM_TEXT = Object.freeze({ default: 1_024, most: 4_096 });
+
+/** Why `value` is none of the parameter's; undefined for one that is. */
+export function paramProblem(
+  param: Omit<OutputParam, "default">,
+  value: unknown,
+): string | undefined {
+  const { type, minimum, maximum, maxLength = PARAM_TEXT.default } = param;
+  const number = type === "integer" || type === "number";
+  if (typeof value !== (number ? "number" : type)) return `is no ${type}`;
+  if (typeof value === "string")
+    return value.length > maxLength ? `is longer than ${maxLength} characters` : undefined;
+  if (typeof value !== "number") return undefined;
+  if (!(type === "integer" ? Number.isSafeInteger(value) : Number.isFinite(value)))
+    return `is no ${type === "integer" ? "whole" : "finite"} number`;
+  if (minimum !== undefined && value < minimum) return `is less than ${minimum}`;
+  if (maximum !== undefined && value > maximum) return `is more than ${maximum}`;
+  return undefined;
+}
+
+/**
+ * A parameter of an output that is no choice from a list (D255): a bound, a seed, a switch, a term. A page sets it
+ * by its id in `args`, and the reader in a field where the page shows one; a run gets it in `produce.args`, the
+ * default where nobody set it. The members are JSON Schema's. A host leaves out one of a type that it does not know.
+ */
+export const outputParam = refine(
+  object({
+    id: string({ pattern: /^[a-z][A-Za-z0-9_-]{0,31}$/ }),
+    title: string({ minLength: 1, maxLength: 64 }),
+    type: oneOf(PARAM_TYPES),
+    /** What a run without the parameter does: a host that does not know `params` sends none. */
+    default: union([number(), boolean(), string({ maxLength: PARAM_TEXT.most })]),
+    minimum: optional(number()),
+    maximum: optional(number()),
+    maxLength: optional(number({ integer: true, minimum: 1, maximum: PARAM_TEXT.most })),
+  }),
+  (p) => {
+    const number = p.type === "integer" || p.type === "number";
+    if (!number && (p.minimum !== undefined || p.maximum !== undefined))
+      return `minimum and maximum belong to a number, not to a ${p.type}`;
+    if (p.type !== "string" && p.maxLength !== undefined)
+      return `maxLength belongs to a string, not to a ${p.type}`;
+    const problem = paramProblem(p, p.default);
+    return problem === undefined ? undefined : `default ${problem}`;
+  },
+);
+export type OutputParam = Infer<typeof outputParam>;
+
 /** At most this many parts an output is cut into. */
 export const MAX_PARTS = 16;
 
@@ -506,6 +560,8 @@ export const outputDecl = refine(
     takes: optional(array(oneOf(TAKES), { maxItems: 2 })),
     /** The reader's choices for this output (D84), sent as `produce.options`, each with its value. */
     options: optional(array(outputOption, { maxItems: 8 })),
+    /** What else a run of this output can be told (D255), sent in `produce.args`, each with its value. */
+    params: optional(array(outputParam, { maxItems: 8 })),
     /**
      * `cursor` (D84, with `needs`): the host produces it again while it is live
      * and the cursor rests.
@@ -537,9 +593,9 @@ export const outputDecl = refine(
       return "follow belongs to an output that needs a position or selection: add needs";
     if (o.takes && new Set(o.takes).size !== o.takes.length)
       return "takes names a kind of input twice";
-    if (o.options) {
-      const ids = o.options.map((x) => x.id);
-      if (new Set(ids).size !== ids.length) return "two options share an id";
+    for (const key of ["options", "params"] as const) {
+      const ids = (o[key] ?? []).map((x) => x.id);
+      if (new Set(ids).size !== ids.length) return `two ${key} share an id`;
     }
     return undefined;
   },
@@ -739,7 +795,10 @@ export const produceParams = refine(
     range: optional(range),
     /** The tests a page wrote for its exercise (D193), if it has any. */
     tests: optional(string()),
-    /** The page's parameters for this run (a seed, a count), passed through as given (D52). */
+    /**
+     * The parameters of this run (D52, D255): an object with each that the output declares in `params`, and beside
+     * them what the page gave. For an output that declares none, the page's own, any JSON.
+     */
     args: optional(unknown()),
     /**
      * The reader's input text (D84), at most 1 MiB; only for an output that `takes`
@@ -776,19 +835,29 @@ export const produceParams = refine(
 );
 export type ProduceParams = Infer<typeof produceParams>;
 
+/** Whether an output has something to ask the reader up front (D84, D255): input, a choice or a parameter. */
+export const hasFields = (o: OutputDecl): boolean =>
+  Boolean(o.takes?.length || o.options?.length || o.params?.length);
+
 /** Whether an output keeps a session (D145), by its own key: one on `Object.prototype` is none. */
 export const keepsSession = (decl: OutputDecl | undefined): boolean =>
   member(decl, "session") === true;
 
 /**
- * What the output declares against what a run sends (D84, D145): `stdin` and `argv`
+ * What the output declares against what a run sends (D84, D145, D255): `stdin` and `argv`
  * only to an output that takes them, `options` only its own ids and values, `session`
- * only to an output that keeps one. The host checks before it sends, and a remote what any client
+ * only to an output that keeps one, and of `args` each declared parameter with a value of its own. The host checks before it sends, and a remote what any client
  * sent: whatever the values are, this returns and does not throw.
  */
 export function checkRunInputs(
   decl: OutputDecl,
-  params: { stdin?: unknown; argv?: unknown; options?: unknown; session?: unknown },
+  params: {
+    stdin?: unknown;
+    argv?: unknown;
+    options?: unknown;
+    args?: unknown;
+    session?: unknown;
+  },
 ): string | undefined {
   if (params.session !== undefined && !keepsSession(decl))
     return `output ${decl.id} keeps no session`;
@@ -796,6 +865,14 @@ export function checkRunInputs(
     return `output ${decl.id} does not take stdin`;
   if (params.argv !== undefined && !decl.takes?.includes("argv"))
     return `output ${decl.id} does not take argv`;
+  if (params.args !== undefined && decl.params?.length) {
+    if (!isPlainObject(params.args)) return `args of ${decl.id} is not an object`;
+    for (const param of decl.params) {
+      if (!Object.hasOwn(params.args, param.id)) continue;
+      const problem = paramProblem(param, params.args[param.id]);
+      if (problem !== undefined) return `parameter ${param.id} of ${decl.id} ${problem}`;
+    }
+  }
   if (params.options === undefined) return undefined;
   if (typeof params.options !== "object" || params.options === null)
     return "options is not an object";
@@ -827,6 +904,35 @@ export function optionValues(
       (o.values[0] as { id: string }).id;
   return out;
 }
+
+/**
+ * The `args` of a run of the output (D255): each of its parameters, the one given if it is a value of the
+ * parameter's and else the default, in the order they are declared in, and then what else was given. Those of an output that declares none are as given.
+ */
+export function paramValues(decl: OutputDecl, given?: unknown): unknown {
+  if (!decl.params?.length || (given !== undefined && !isPlainObject(given))) return given;
+  const args: Record<string, unknown> = { ...given };
+  const own = Object.fromEntries(
+    decl.params.map((param) => {
+      const value = Object.hasOwn(args, param.id) ? args[param.id] : undefined;
+      return [param.id, paramProblem(param, value) === undefined ? value : param.default];
+    }),
+  );
+  // In the declaration's order, whoever set which: a worker may keep its answers by the text of `args`.
+  return { ...own, ...args, ...own };
+}
+
+/** What a host sends an output of its settings when nobody set one: each option and parameter with its default. */
+export const settingsOf = (
+  decl: OutputDecl,
+  given: { options?: Record<string, string> | undefined; args?: unknown } = {},
+): { options?: Record<string, string>; args?: unknown } => {
+  const args = paramValues(decl, given.args);
+  return {
+    ...(decl.options ? { options: optionValues(decl, given.options) } : {}),
+    ...(args === undefined ? {} : { args }),
+  };
+};
 
 export const produceResult = object({
   status: oneOf(["ok", "error"] as const),

@@ -816,9 +816,12 @@ function connect(
    */
   const showsPlace = (row: Method, params: unknown): boolean => {
     if (row !== METHOD.produce) return false;
-    const { output, stdin, argv, options } = params as Infer<typeof METHOD.produce.params>;
+    const { output, stdin, argv, options, args } = params as Infer<typeof METHOD.produce.params>;
+    const decl = l.manifest.outputs.find((o) => o.id === output);
     return (
-      l.manifest.outputs.find((o) => o.id === output)?.follow === "cursor" &&
+      decl?.follow === "cursor" &&
+      // Of a declared parameter nothing here says whether the page or the reader set it (D255).
+      (args === undefined || !decl.params?.length) &&
       stdin === undefined &&
       argv === undefined &&
       options === undefined

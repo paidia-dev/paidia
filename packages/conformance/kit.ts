@@ -83,7 +83,9 @@ import {
   notification,
   type OutputDecl,
   CANVAS_KIND,
-  optionValues,
+  type OutputParam,
+  type ParamValue,
+  settingsOf,
   type Position,
   type RemoteSpec,
   type ProduceParams,
@@ -383,17 +385,25 @@ function itemMistake(item: Item): string | undefined {
 
 /**
  * What an example brings its run (D177), for an output that takes it, as the host sends a reader's,
- * with the default of each option.
+ * with the default of each option and parameter.
  */
 const inputsOf = (
   output: OutputDecl,
   stdin: string | undefined,
   argv: string[] | undefined,
-): Pick<ProduceParams, "stdin" | "argv" | "options"> => ({
+): Pick<ProduceParams, "stdin" | "argv" | "options" | "args"> => ({
   ...(stdin !== undefined && output.takes?.includes("stdin") ? { stdin } : {}),
   ...(argv && output.takes?.includes("argv") ? { argv } : {}),
-  ...(output.options ? { options: optionValues(output) } : {}),
+  ...settingsOf(output),
 });
+
+/** The values of a parameter that a run is tried with (D255): the ends of its range, or the other side of a switch. */
+const endsOf = (param: OutputParam): ParamValue[] =>
+  param.type === "boolean"
+    ? [!param.default]
+    : [param.minimum, param.maximum].filter(
+        (end): end is number => end !== undefined && end !== param.default,
+      );
 
 type Example = Manifest["examples"][number];
 
@@ -1191,9 +1201,11 @@ async function checkVariant(
         /** Its own text in place of the document's (D145). */
         own?: { text: string; firstLine: number };
         /** The run's inputs (D84), as the host sends them. */
-        inputs?: Pick<ProduceParams, "stdin" | "argv" | "options" | "session">;
+        inputs?: Pick<ProduceParams, "stdin" | "argv" | "options" | "args" | "session">;
         /** Where the caret is, for an output that needs a position: the start by default. */
         caret?: "start" | "end";
+        /** With none of the output's parameters, as a host sends it that does not know them (D255). */
+        bare?: boolean;
       } = {},
     ) => {
       const pending = track(
@@ -1206,7 +1218,7 @@ async function checkVariant(
             ...(output.needs ? { range: rangeOf(output, text, given.caret) } : {}),
             ...(given.tests === undefined ? {} : { tests: given.tests }),
             ...given.inputs,
-            ...(output.options ? { options: optionValues(output, given.inputs?.options) } : {}),
+            ...settingsOf(given.bare ? { ...output, params: [] } : output, given.inputs),
           },
           { timeoutMs: patience },
         ),
@@ -1510,6 +1522,36 @@ async function checkVariant(
             await answer(`${output.id} option ${option.id}=${value.id}`, output, trigger, {
               inputs: { options: { [option.id]: value.id } },
             });
+        // params (D255): both ends of a number's range and the other side of a switch, the rest at their defaults.
+        for (const param of output.params ?? [])
+          for (const value of endsOf(param))
+            await answer(`${output.id} parameter ${param.id}=${value}`, output, trigger, {
+              inputs: { args: { [param.id]: value } },
+            });
+        // An older host sends none: the defaults say what the output does then.
+        if (output.params?.length) {
+          const check = at(`${output.id} without its parameters does as with their defaults`);
+          const told = async (bare: boolean) => {
+            const run = await produce(output, uri, trigger, doc.text, { ...base, bare });
+            return `${run.result.status}: ${itemsToText(run.items)}`;
+          };
+          const status = (said: string) => said.slice(0, said.indexOf(":"));
+          try {
+            const [without, defaults] = [await told(true), await told(false)];
+            // An output with a time in it differs from run to run by itself, and of that only the status counts. Two
+            // runs may well take equally long, so it gets several more to show that it changes.
+            let fits = without === defaults;
+            for (let n = 0; !fits && n < 5 && status(without) === status(defaults); n++)
+              fits = (await told(false)) !== defaults || (await told(true)) !== without;
+            note(
+              check,
+              fits,
+              `without: ${JSON.stringify(without)}, with the defaults: ${JSON.stringify(defaults)}`,
+            );
+          } catch (error) {
+            note(check, false, String(error));
+          }
+        }
         // session (D98): runs in one environment, in another, then that environment forgotten
         // and both released, as a host does when the reader resets and the playgrounds go. A
         // name is the page's: one that names a property of every object is a name like another.

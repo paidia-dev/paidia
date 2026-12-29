@@ -404,6 +404,7 @@ the schema `schemas/l10n.v1.json`:
   outputs?: { [outputId]: {
     title?: string;
     options?: { [optionId]: { title?: string; values?: { [valueId]: string } } };
+    params?: { [paramId]: string };
     parts?: { [partId]: string };
   } };
   groups?: { [groupId]: string };
@@ -840,7 +841,7 @@ it.
   for `outputs` from the worker that serves them.
 - A name is a letter, then letters and digits, at most 32 (`viewRange`). A list holds each name once and at most 64
   (`MAX_FEATURES`). A name that a side does not know is ignored, and a list that is not valid counts as none.
-- What a package or an output declares in the manifest (`takes`, `options`, `follow`, `session`, `project`,
+- What a package or an output declares in the manifest (`takes`, `options`, `params`, `follow`, `session`, `project`,
   `l10n`) needs no feature: the declaration is the offer.
 
 ### 4.1.1 What the editor asks of a language server
@@ -1352,6 +1353,7 @@ An output is one result of the package, whole on its own. The manifest declares 
 | `timeoutMs?` | the host's limit (§4.4), from 100 to 600,000 ms |
 | `takes?` | `["stdin"]`, `["argv"]` or both: the output reads the reader's input text, and the program's arguments (§5.2) |
 | `options?` | the reader's choices for this output, at most 8 ([below](#options)) |
+| `params?` | what else a run can be told, a number, a switch or a text, at most 8 ([below](#parameters)) |
 | `needs?` | `selection` or `position`, for `demand`: the reader's selection or cursor, which is then sent as `range` ([below](#the-place-of-the-cursor)) |
 | `follow?` | `"cursor"`, for an output with `needs`: produce it again when the cursor rests ([below](#the-place-of-the-cursor)) |
 | `session?` | `true`: the output keeps an environment from one run to the next while the page names it, as a notebook's cells or a toplevel do ([§5.2](#sessions)) |
@@ -1393,6 +1395,34 @@ It waits 500 ms and the time that the last run took. It never does so for foreig
 `{ id, title, values: { id, title }[], default? }[]`. `values` has two to sixteen entries, their ids
 `[a-z][a-z0-9-]*` (at most 32 characters), none twice. `default` is one of them; without it, the first. The host
 shows each option as a choice, and sends its value, chosen or not, as `produce.options[id]` (§5.2).
+
+#### Parameters
+
+*Only for an output that a run can tell a number, a switch or a text: a bound, a seed, a term.*
+
+```ts
+params: [
+  { id: "depth", title: "Depth", type: "integer", default: 5, minimum: 1, maximum: 50 },
+  { id: "trace", title: "Show each step", type: "boolean", default: false },
+]
+```
+
+| Key | Meaning |
+|---|---|
+| `id` | `[a-z][A-Za-z0-9_-]*`, at most 32 characters, none twice |
+| `title` | the label of its field, at most 64 characters |
+| `type` | `integer`, `number`, `boolean` or `string`, as in JSON Schema. For a choice from a list, declare an [option](#options) |
+| `default` | a value of that type, within the bounds: what the output does when nobody sets it |
+| `minimum?`, `maximum?` | the bounds of a number, both allowed values |
+| `maxLength?` | the most characters of a text, up to 4,096; without it 1,024 |
+
+The page sets a parameter by its id in the output's `args`. Where the page shows the fields of the options, the reader
+gets one for each parameter too, which begins with the page's value. What they set there goes before the page's.
+
+The worker finds each one in `produce.args[id]`, with a value of its type and within its bounds: the host checks it, and
+sends the default where nobody set one. Take the default too where `args` or the id is missing, since a host that does not
+know `params` sends none. The kit runs the output at both bounds of each number and with each switch turned, and compares a run
+without `args` with a run at the defaults.
 
 #### The place of the cursor
 
@@ -1464,7 +1494,7 @@ Every output of a group that shows is live, and the Run beside it produces them 
 The build and the kit refuse
 
 - a part that no item can fill, and a kind in no part or in two;
-- a group of fewer than two outputs, of one that is not declared, or of two with input fields (`takes`, `options`);
+- a group of fewer than two outputs, of one that is not declared, or of two with input fields (`takes`, `options`, `params`);
 - a part or a group whose id is taken.
 
 A host leaves out a part or a group with a key or a `stream` that it does not know, and shows the rest of the package.
@@ -1552,8 +1582,10 @@ What the page or the reader adds, where the output declared it:
   standard input, and it is never a command.
 - **`tests`** is the text of the page's tests for its exercise, for an output that answers them (§5.1). It is
   hidden from the reader.
-- **`args`** are the page's parameters for this run, passed through as the page gave them (the element's `args`, or
-  `el.run(output, { args })`). Read what your outputs understand, and ignore the rest.
+- **`args`** are the parameters of this run. For an output that declares `params`, it is an object that holds each of
+  them ([§5.1](#parameters)), and beside them whatever else the page gave. For any other output it is what the page gave
+  (the element's `args`, or `el.run(output, { args })`), any JSON, and nothing checked it: read what your output understands, and
+  ignore the rest.
 
 A page's setup and prelude, and the files beside the code, are not here. They are in the document and told with
 it (§4.2), so the language server sees them too.
@@ -2323,6 +2355,7 @@ none. Each later addition adds its row.
 | page language | LSP's `initialize.locale` | standard | does not send it | ignores it |
 | input up front | `outputs[].takes?: ("stdin" \| "argv")[]`; `produce.stdin`, `produce.argv` (§5.1, §5.2) | declared | sends none | ignores them |
 | output options | `outputs[].options?`; `produce.options` (§5.1, §5.2) | declared | shows none, sends none | ignores `options` |
+| output parameters | `outputs[].params?`; `produce.args` (§5.1, §5.2) | declared | shows none, sends only the page's `args` | ignores `args` |
 | follow the cursor | `outputs[].follow?: "cursor"` (§5.1) | declared | produces on demand, as before | ignores it |
 | project | manifest `project?` (§2) | declared | offers no project files | ignores it |
 | example hashes | `examples[].hash?`, `examples[].stdin` as `{ path, hash? }` beside a path alone (§2) | declared | does not check the examples | has none: the host reads the examples unchecked, or under a pin not at all |

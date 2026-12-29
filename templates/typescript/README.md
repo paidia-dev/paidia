@@ -55,7 +55,8 @@ fail, because the check runs the examples and the programs of `kit.json`.
 - **If your language has no exercises,** leave out the output `check`. It answers the tests that a page gives a playground,
   one `term = term` a line as in `examples/church.tests`, when the reader presses Check.
 - **To read input,** add `takes: ["stdin"]` to an output in `source.json`, and read `ctx.stdin` in its handler. For a choice,
-  add `options` and read `ctx.options`. The guide lists
+  add `options` and read `ctx.options`. For a number, a switch or a text, add `params` and read `ctx.args`, as `run` does for
+  its limit of steps. The guide lists
   [what else a language may need](https://github.com/paidia-dev/paidia/blob/main/docs/guide.md#what-only-some-languages-need).
 
 ## Licence

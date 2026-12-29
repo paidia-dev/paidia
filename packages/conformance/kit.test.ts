@@ -916,6 +916,49 @@ describe.concurrent("the kit's checks of D67", () => {
     expect(checks).toContain("server:js: graph (change) on world");
   });
 
+  it("runs an output at the ends of each parameter, and without them as with their defaults (D255)", async () => {
+    const depth = {
+      id: "depth",
+      title: "Depth",
+      type: "integer",
+      default: 2,
+      minimum: 0,
+      maximum: 9,
+    };
+    const params = [depth, { id: "loud", title: "Loud", type: "boolean", default: false }];
+    /** The echo package whose run says its depth, and what `missing` gives where a host sends none. */
+    const deep = (missing: string) =>
+      echo((server, source) => {
+        Object.assign(source.outputs[0] as object, { params });
+        return server.replace(
+          "if (m.params.argv !== undefined)",
+          `if (text.indexOf("[file ") < 0) text += m.params.args ? m.params.args.depth : ${missing}; $&`,
+        );
+      });
+    const dir = await deep("2");
+    await writeFile(join(dir, "examples", "world.out"), "hello, world\n2");
+    const findings = await checkPackage(dir, options);
+    expect(report(findings)).not.toContain("FAIL");
+    expect(findings.map((f) => f.check.replace("server:js: ", ""))).toEqual(
+      expect.arrayContaining([
+        "run parameter depth=0",
+        "run parameter depth=9",
+        "run parameter loud=true",
+        "run without its parameters does as with their defaults",
+      ]),
+    );
+    // What differs from run to run by itself, such as a time, is no difference, though it may be the same at some runs.
+    for (const time of ['2; text += " " + performance.now()', "(globalThis.odd = !globalThis.odd)"])
+      expect(report(await checkPackage(await deep(time), options))).toMatch(
+        /ok {3}server:js: run without its parameters does as with their defaults/,
+      );
+    const other = await deep("7");
+    await writeFile(join(other, "examples", "world.out"), "hello, world\n2");
+    expect(report(await checkPackage(other, options))).toMatch(
+      /FAIL server:js: run without its parameters does as with their defaults: without: "ok: .*7", with the defaults: "ok: .*2"/,
+    );
+  }, 30_000);
+
   it("composes an example's hidden parts, tells where the code starts, sends the tests, and honours the terminator", {
     timeout: 30_000,
   }, async () => {

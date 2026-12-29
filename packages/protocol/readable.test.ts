@@ -55,6 +55,10 @@ const full = (): Loose =>
         follow: "cursor",
         kinds: ["text/plain", ANSI],
         takes: ["stdin", "argv"],
+        params: [
+          { id: "depth", title: "Depth", type: "integer", default: 1 },
+          { id: "seed", title: "Seed", type: "integer", default: 1 },
+        ],
         session: true,
         parts: [
           { id: "out", title: "Out", kinds: [ANSI], stream: "stdout" },

@@ -119,6 +119,7 @@ const MANIFEST = {
           ],
         },
       ],
+      params: [{ id: "depth", title: "Depth", type: "integer", default: 1 }],
     },
   ],
   examples: [],
@@ -484,7 +485,12 @@ describe("a playground's text and the site's remote (D249)", () => {
     expect(await its.away("cell")).toEqual([]);
     // What a step shows is of the check: at the cursor, and without what the reader typed for a run.
     const shown = a.conn.admission.shows("site");
-    const given = [{ stdin: "typed" }, { argv: ["typed"] }, { options: { mode: "all" } }];
+    const given = [
+      { stdin: "typed" },
+      { argv: ["typed"] },
+      { options: { mode: "all" } },
+      { args: { depth: 2 } },
+    ];
     for (const more of [{}, ...given.map((fields) => ({ output: "goals", ...fields }))])
       await expect(a.run(shown, more)).rejects.toMatchObject(refused);
     await a.run(shown, { output: "goals" });

@@ -13,7 +13,7 @@ export const l10nSchema = (strict: boolean) =>
     {
       name: optional(title),
       description: optional(string({ maxLength: 500 })),
-      /** By output id: its title, its options' titles and values', and its parts' titles. */
+      /** By output id: its title, its options' titles and values', its parameters' and its parts' titles. */
       outputs: optional(
         record(
           object(
@@ -24,6 +24,7 @@ export const l10nSchema = (strict: boolean) =>
                   object({ title: optional(title), values: optional(record(title)) }, { strict }),
                 ),
               ),
+              params: optional(record(title)),
               parts: optional(record(title)),
             },
             { strict },

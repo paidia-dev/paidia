@@ -35,6 +35,16 @@
       "id": "run",
       "title": "Normal form",
       "triggers": ["run"],
+      "params": [
+        {
+          "id": "steps",
+          "title": "Steps at most",
+          "type": "integer",
+          "default": 1000,
+          "minimum": 1,
+          "maximum": 10000
+        }
+      ],
       "kinds": [
         "application/vnd.playground.code+json",
         "text/plain",

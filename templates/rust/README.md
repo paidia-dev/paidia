@@ -56,8 +56,8 @@ fail, because the check runs the examples and the programs of `kit.json`.
   results that it shows as code. Where the two differ, those results lose their colours, and no check says so.
 - **If you rename the grammar's file,** `source.json`, `build.ts` and `flake.nix` name it.
 - **To read input or offer a choice,** let an output declare `takes` or `options` in `source.json`. Its
-  `playground/produce` then brings `stdin`, `argv` and `options`. The template's outputs use nothing optional, and its server
-  names no `features`; the params of `initialize` may carry `features` and `locale` (protocol §4.1, §7.1).
+  `playground/produce` then brings `stdin`, `argv` and `options`. For a number, a switch or a text it declares `params` and
+  gets them in `args`, as `run` does for its limit of steps. The template's server names no `features`; the params of `initialize` may carry `features` and `locale` (protocol §4.1, §7.1).
 
 ## Licence
 

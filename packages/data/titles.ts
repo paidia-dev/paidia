@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * The titles of what a package declares, in the language of a page (docs/plan.md D205): its own name
- * and description, its outputs' titles with their options, values and parts, its groups' and its
+ * and description, its outputs' titles with their options, values, parameters and parts, its groups' and its
  * examples' names. A page (`packages/kernel/titles-read.ts`), `renderStatic` and `paidia pages` all
  * take them from here, so one thing has one title everywhere.
  *
@@ -67,7 +67,7 @@ export function titledBy<T extends Declarations>(
     ...(name === undefined ? {} : { name: say(name, "name") }),
     ...(description === undefined ? {} : { description: say(description, "description") }),
     outputs: declared.outputs.map((output) => {
-      const { id, options, parts } = output;
+      const { id, options, params, parts } = output;
       return {
         ...output,
         title: say(output.title, "outputs", id, "title"),
@@ -81,6 +81,7 @@ export function titledBy<T extends Declarations>(
             };
           }),
         }),
+        ...(params && { params: each(params, "outputs", id, "params") }),
         ...(parts && { parts: each(parts, "outputs", id, "parts") }),
       };
     }),
@@ -119,6 +120,9 @@ export function strayTitles(declared: Declarations, file: L10nFile): string[] {
           others(titles.options?.[option.id]?.values, option.values).map(
             (value) => `option ${option.id} of ${id} has no value ${value}`,
           ),
+        ),
+        ...others(titles.params, output.params).map(
+          (param) => `output ${id} has no parameter ${param}`,
         ),
         ...others(titles.parts, output.parts).map((part) => `output ${id} has no part ${part}`),
       ];

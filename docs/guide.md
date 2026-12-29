@@ -132,7 +132,7 @@ needs little:
    | a core language, a translation | [code](#what-an-output-can-show) in its own colours, each part tied to the one that it came from |
    | an evaluation | [the steps of a run](#the-steps-of-a-run), forward and back |
    | proof obligations, open goals | [goals](#stepping-and-goals) |
-   | a search with a bound or a seed | [a field](#input-and-options-before-run) that the reader sets before Run |
+   | a search with a bound or a seed | [a parameter](#parameters), which your page or the reader sets |
 
 4. **Take the programs of the paper as the package's examples.** The word `examples` in a playground's `toolbar` makes a menu
    of them. `paidia check` runs each and compares what it prints, so the demo and the paper stay in step.
@@ -459,7 +459,7 @@ may return items with it: `{ status, items }`.
 | `trigger`, `range` | what asked for the output, and the reader's cursor or selection where the output `needs` one |
 | `stdin`, `argv`, `options`, `input()` | the reader's input ([Input and options before Run](#input-and-options-before-run), [Input during a run](#input-during-a-run)) |
 | `tests`, `after`, `session` | the tests of an exercise, hidden text after the code, the [session](#sessions) |
-| `args` | the page's own parameters for this run, any JSON: say in your README which you read |
+| `args` | the [parameters](#parameters) of this run: those that the output declares, and what else the page gave |
 | `host.features`, `host.kinds`, `host.locale` | what this page can do and show, and the language it is in |
 
 **Print each write as it comes.** Keep no buffer, set no timer, and do not wait for whole lines. The first writes are
@@ -748,6 +748,7 @@ the others are as in [Sums](#a-small-language-whole).
 |---|---|---|
 | reads input or arguments that the reader gives before Run | `takes` on the output | [Input and options before Run](#input-and-options-before-run) |
 | gives the reader a choice, such as an optimisation level | `options` on the output | the same |
+| takes a number, a switch or a text, such as a bound or a seed | `params` on the output | [Parameters](#parameters) |
 | asks for a line while the program runs | `features: ["input"]` on the variant | [Input during a run](#input-during-a-run) |
 | uses files beside the code | `readsFiles` | [Files beside the code](#files-beside-the-code) |
 | keeps what earlier runs defined | `session` on the output | [Sessions](#sessions) |
@@ -827,6 +828,48 @@ serve({
 
 A program in WebAssembly gets the same `stdin` through its own read function: the
 [next section](#a-program-in-webassembly) has one.
+
+### Parameters
+
+A bound for a search, a seed, a switch that shows every step: a value that is no choice from a list is an entry of the
+output's `params`.
+
+```json
+{
+  "outputs": [
+    {
+      "id": "run",
+      "title": "Output",
+      "triggers": ["run"],
+      "kinds": ["text/x-ansi"],
+      "params": [
+        { "id": "depth", "title": "Depth", "type": "integer", "default": 5, "minimum": 1, "maximum": 50 },
+        { "id": "trace", "title": "Show each step", "type": "boolean", "default": false }
+      ]
+    }
+  ]
+}
+```
+
+The types are `integer`, `number`, `boolean` and `string` (protocol §5.1); in TypeScript an entry is an `OutputParam` of
+`@paidia/protocol`. The run finds the values in `ctx.args`:
+
+```ts
+run({ document, args, print }) {
+  const { depth = 5, trace = false } = (args ?? {}) as { depth?: number; trace?: boolean };
+  // …
+}
+```
+
+A value that arrives has its type and is within its bounds, because the page checks it first. The defaults stand in the code
+too for a site whose Paidia is older than 1.2: it sends none. The kit checks that both say the same.
+
+Whoever uses your package now has two ways to set them, and you write nothing for either:
+
+- **The page** sets them with the element's property `args`, `{ run: { depth: 10 } }`, from a slider or once for all.
+- **The reader** gets a field for each, by its type, on a playground that has the attribute `inputs`.
+
+The TypeScript and the Rust template declare one, the most steps that a reduction may take.
 
 ### Input during a run
 

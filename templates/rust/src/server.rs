@@ -16,7 +16,8 @@ use crate::lambda::{self, ParseError, Program, Span, Term};
 
 const NAME: &str = "lambda-template-rust";
 const PROTOCOL_VERSION: u32 = 1;
-const LIMIT: usize = 1000;
+/// Steps before a reduction gives up: the default of `run`'s parameter in `source.json`.
+const LIMIT: u64 = 1000;
 const STEPS: usize = 50;
 
 const METHOD_NOT_FOUND: i64 = -32601;
@@ -284,7 +285,8 @@ impl Server {
         };
         let output = params["output"].as_str().unwrap_or_default();
         Ok(match output {
-            "run" => run(&program),
+            // The page has checked it against `source.json`; one that knows no parameters sends none.
+            "run" => run(&program, params["args"]["steps"].as_u64().unwrap_or(LIMIT)),
             "steps" => {
                 // Each step is sent as it comes, as `playground/items`.
                 let mut emit = |items: Vec<Value>| {
@@ -322,17 +324,17 @@ impl Server {
     }
 }
 
-fn run(program: &Program) -> Value {
+fn run(program: &Program, limit: u64) -> Value {
     let Some(mut t) = lambda::expand(program) else {
         return done("ok", vec![plain("No term to evaluate.\n")]);
     };
-    for _ in 0..LIMIT {
+    for _ in 0..limit {
         match lambda::step(&t) {
             Some(next) => t = next,
             None => return done("ok", vec![code(lambda::show(&t))]),
         }
     }
-    done("error", vec![plain(&format!("No normal form within {LIMIT} steps.\n"))])
+    done("error", vec![plain(&format!("No normal form within {limit} steps.\n"))])
 }
 
 fn steps(program: &Program, emit: &mut dyn FnMut(Vec<Value>)) -> Value {
@@ -417,6 +419,19 @@ mod tests {
         let out = produce(&mut server, "run");
         assert_eq!(out[0]["result"]["status"], "ok");
         assert_eq!(out[0]["result"]["items"][0]["data"]["text"], "λx. x");
+    }
+
+    #[test]
+    fn run_takes_the_limit_that_the_page_sets() {
+        let mut server = started("(\\x. x) ((\\x. x) y)");
+        let out = exchange(&mut server, json!({
+            "jsonrpc": "2.0", "id": 2, "method": "playground/produce",
+            "params": {
+                "output": "run", "textDocument": { "uri": "a.lam" }, "trigger": "run",
+                "args": { "steps": 1 },
+            },
+        }));
+        assert_eq!(out[0]["result"]["items"][0]["data"], "No normal form within 1 steps.\n");
     }
 
     #[test]

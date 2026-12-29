@@ -23,6 +23,7 @@ const declared = {
           ],
         },
       ],
+      params: [{ id: "depth", title: "Depth", type: "integer", default: 1 }],
       parts: [{ id: "log", title: "Log" }],
     },
     { id: "constructor", title: "Constructor", triggers: ["run"] },
@@ -38,6 +39,7 @@ const titles = (d: typeof declared): (string | undefined)[] => [
   ...d.outputs.flatMap((o) => [
     o.title,
     ...(o.options ?? []).flatMap((p) => [p.title, ...p.values.map((v) => v.title)]),
+    ...(o.params ?? []).map((p) => p.title),
     ...(o.parts ?? []).map((p) => p.title),
   ]),
   ...(d.groups ?? []).map((g) => g.title),
@@ -52,6 +54,7 @@ const own: Record<string, L10nFile> = {
       run: {
         title: "Ausgabe",
         options: { mode: { title: "Modus", values: { a: "Unverändert", b: "Groß" } } },
+        params: { depth: "Tiefe" },
         parts: { log: "Protokoll" },
       },
     },
@@ -68,7 +71,7 @@ it("are the site's, then the package's, then the manifest's, one by one; a regio
   };
   // A key no file has, an empty text, and an id that every object answers to: the manifest's.
   expect(titles(titledIn(declared, "de-AT", [site, own]))).toEqual([
-    ...["Spielzeug", "A toy.", "Ergebnis", "Modus", "Wia's is", "Groß", "Protokoll"],
+    ...["Spielzeug", "A toy.", "Ergebnis", "Modus", "Wia's is", "Groß", "Tiefe", "Protokoll"],
     ...["Constructor", "Alles", "Welt"],
   ]);
   expect(titles(titledIn(declared, "de", [site, own]))[4]).toBe("Unverändert");
@@ -95,6 +98,7 @@ it("point at something the package declares", () => {
       outputs: {
         run: {
           options: { mode: { values: { c: "?" } }, speed: { title: "?" } },
+          params: { size: "?" },
           parts: { err: "?" },
         },
         toString: { title: "?" },
@@ -105,6 +109,7 @@ it("point at something the package declares", () => {
   ).toEqual([
     "output run has no option speed",
     "option mode of run has no value c",
+    "output run has no parameter size",
     "output run has no part err",
     "output toString is not declared",
     "group none is not declared",
