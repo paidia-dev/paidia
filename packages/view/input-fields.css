@@ -4,6 +4,7 @@
  */
 @layer paidia {
   .pg-input {
+    container-type: inline-size;
     font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
     display: flex;
     flex-wrap: wrap;
@@ -18,6 +19,17 @@
   }
   .pg-field-text {
     width: 100%;
+  }
+  /* The box itself stands at the fields' left edge: the space around it is for the pointer. */
+  .pg-field > .pg-choice {
+    margin-inline: calc(-1 * var(--pg-space-2, var(--pgd-space-2)))
+      var(--pg-space-2, var(--pgd-space-2));
+  }
+  /* With room for two fields in a row, whose names are above them, a lone box is level with the fields. */
+  @container (min-width: 28.5em) {
+    .pg-field > .pg-choice:only-child {
+      margin-block-start: 1lh;
+    }
   }
   .pg-field-text::placeholder {
     color: var(--pg-muted, var(--pgd-muted));
