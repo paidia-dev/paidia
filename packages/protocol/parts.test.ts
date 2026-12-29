@@ -70,6 +70,30 @@ describe("parts and groups of outputs (D174)", () => {
     });
   });
 
+  /** An output with a sound, and the part that shows its wave. */
+  const wave: OutputPart = { id: "wave", title: "Wave", kinds: ["audio/wav"], view: "wave" };
+  const sound: OutputDecl = { ...tree, id: "sound", kinds: ["audio/wav", ANSI], parts: [wave] };
+
+  it("with a view, a part is shown beside the output it is of, not taken into it (D269)", () => {
+    const declared = manifest([sound, tree]);
+    const names = (...given: string[]) => arrange(declared, given).shown.map(nameOf);
+    expect(names("sound", "sound.wave")).toEqual(["sound", "sound.wave"]);
+    expect(names("sound.wave", "tree", "sound", "sound.wave")).toEqual([
+      "sound.wave",
+      "tree",
+      "sound",
+    ]);
+    const items: Item[] = [
+      say("stdout", "a"),
+      { kind: "audio/wav", data: { base64: "", alt: "" } },
+    ];
+    const [whole, view] = arrange(declared, ["sound", "sound.wave"]).shown as [Shown, Shown];
+    expect([whole.view, view.view]).toEqual([undefined, "wave"]);
+    expect(whole.items(items)).toBe(items);
+    // The same data, by which its views know that they show one sound.
+    expect(view.items(items)[0]?.data).toBe(items[1]?.data);
+  });
+
   const say = (stream: Stream, text: string): Item => ({
     kind: ANSI,
     data: { stream, text },
@@ -208,6 +232,18 @@ describe("parts and groups of outputs (D174)", () => {
     const { stream: _, ...all } = stdout;
     expect(parts(all, errors, figures)).toContain("run.stdout and run.errors both take");
     expect(parts(stdout, { ...errors, id: "stdout" })).toContain("share the id stdout");
+
+    // A view is a second look at items, so it takes none from the other parts.
+    const whole = { ...figures, kinds: ["image/svg+xml", "audio/wav"] } as OutputPart;
+    const heard = (...list: OutputPart[]) =>
+      arrangementProblem(manifest([{ ...run, kinds: [...run.kinds, "audio/wav"], parts: list }]));
+    expect(heard(wave)).toBeUndefined();
+    expect(heard(stdout, errors, whole, wave)).toBeUndefined();
+    expect(heard(stdout, errors, figures, wave)).toContain("no part of output run takes audio/wav");
+    expect(heard({ ...wave, kinds: ["audio/wav", ANSI] })).toContain(
+      `wave, which does not draw ${ANSI}`,
+    );
+    expect(parts(wave)).toContain("no item fills");
 
     const group = (changes: Partial<OutputGroup>) =>
       arrangementProblem(manifest([run, tree, steps], [{ ...both, ...changes }]));

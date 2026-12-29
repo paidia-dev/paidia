@@ -493,10 +493,14 @@ export type OutputParam = Infer<typeof outputParam>;
 /** At most this many parts an output is cut into. */
 export const MAX_PARTS = 16;
 
+/** The ways to show a part's items besides the usual one (D174): `wave` draws a sound as its wave (D269). */
+export const PART_VIEWS = ["wave"] as const;
+export type PartView = (typeof PART_VIEWS)[number];
+
 /**
  * A part of an output (D174): the items of these kinds, under a name of their own. A page shows it
  * alone as `<output>.<part>`; the program still runs once. A host leaves out a part with a key it
- * does not know, which may cut by more than kind and stream.
+ * does not know, which may cut by more than kind and stream, and one with a view it does not know.
  */
 export const outputPart = refine(
   object(
@@ -507,6 +511,8 @@ export const outputPart = refine(
       kinds: array(kind, { some: true }),
       /** Of the `text/x-ansi` items, only this stream's. */
       stream: optional(oneOf(STREAMS)),
+      /** How they are drawn, if in another way than in the whole output. Such a part cuts nothing off: it is a second look. */
+      view: optional(oneOf(PART_VIEWS)),
     },
     { strict: true },
   ),

@@ -53,7 +53,7 @@ const full = (): Loose =>
         triggers: ["run", "demand"],
         needs: "position",
         follow: "cursor",
-        kinds: ["text/plain", ANSI],
+        kinds: ["text/plain", ANSI, "audio/wav"],
         takes: ["stdin", "argv"],
         params: [
           { id: "depth", title: "Depth", type: "integer", default: 1 },
@@ -63,7 +63,8 @@ const full = (): Loose =>
         parts: [
           { id: "out", title: "Out", kinds: [ANSI], stream: "stdout" },
           { id: "err", title: "Err", kinds: [ANSI], stream: "stderr" },
-          { id: "rest", title: "Rest", kinds: ["text/plain"] },
+          { id: "rest", title: "Rest", kinds: ["text/plain", "audio/wav"] },
+          { id: "wave", title: "Wave", kinds: ["audio/wav"], view: "wave" },
         ],
       },
       { id: "tree", title: "Tree", triggers: ["change"], kinds: ["text/plain"] },
@@ -255,7 +256,7 @@ describe("a manifest of a later version (D209)", () => {
     m.workers.push({ id: "later", serves: ["debug"] });
     const got = read(m);
     expect(got.outputs.map((o) => o.id)).toEqual(["run", "tree", "check"]);
-    expect(got.outputs[0]?.parts?.map((p) => p.id)).toEqual(["err", "rest"]);
+    expect(got.outputs[0]?.parts?.map((p) => p.id)).toEqual(["err", "rest", "wave"]);
     expect(got.workers.map((w) => w.id)).toEqual(["both", "runs"]);
     // With a word left, it is.
     m.outputs[3].triggers.push("run");
@@ -281,7 +282,7 @@ describe("a manifest of a later version (D209)", () => {
     m.workers.push({ id: "later", serves: ["debug"], variants: [plain] });
     const got = read(m);
     expect(got.outputs.map((o) => o.id)).toEqual(["run", "check"]);
-    expect(got.outputs[0]).toMatchObject({ kinds: ["text/plain", ANSI], takes: [] });
+    expect(got.outputs[0]).toMatchObject({ kinds: ["text/plain", ANSI, "audio/wav"], takes: [] });
     expect(got.groups?.[0]?.shows).toEqual(["run"]);
     expect(got.workers.map((w) => [w.id, w.serves])).toEqual([
       ["both", ["outputs", "lsp"]],
@@ -298,7 +299,7 @@ describe("a manifest of a later version (D209)", () => {
       m.groups[0].id = word;
       const got = read(m);
       expect(got.outputs.map((o) => o.id)).toEqual(["run", "check"]);
-      expect(got.outputs[0]?.parts?.map((p) => p.id)).toEqual(["err", "rest"]);
+      expect(got.outputs[0]?.parts?.map((p) => p.id)).toEqual(["err", "rest", "wave"]);
       expect(got.groups).toEqual([]);
     },
   );

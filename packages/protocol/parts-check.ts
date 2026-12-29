@@ -4,9 +4,18 @@
  * asks of a package's author. A host does not ask: it draws what it reads (`readManifest`).
  */
 import type { Manifest } from "./manifest.ts";
-import { hasFields, isPageWord, type OutputDecl } from "./outputs.ts";
+import {
+  hasFields,
+  isPageWord,
+  type KnownKind,
+  type OutputDecl,
+  type PartView,
+} from "./outputs.ts";
 
 const ANSI = "text/x-ansi";
+
+/** The kinds that each view of a part draws. */
+export const VIEW_DRAWS: Record<PartView, readonly KnownKind[]> = { wave: ["audio/wav"] };
 
 /** What an output's kinds are cut by: `text/x-ansi` by its two streams, any other kind whole. */
 const cuts = (kinds: readonly string[], stream?: string): string[] =>
@@ -18,7 +27,7 @@ const cuts = (kinds: readonly string[], stream?: string): string[] =>
         : [`${k} (${stream})`],
   );
 
-/** Why the parts are not the output cut up, each item in one part. */
+/** Why the parts are not the output cut up, each item in one part. One with a view is a second look at items, and no cut. */
 function partsProblem(o: OutputDecl): string | undefined {
   if (o.parts === undefined) return undefined;
   const ids = new Set<string>();
@@ -32,12 +41,19 @@ function partsProblem(o: OutputDecl): string | undefined {
       return `part ${name} takes ${stray}, which output ${o.id} does not list: no item fills it`;
     if (part.stream !== undefined && !part.kinds.includes(ANSI))
       return `part ${name} names a stream, but takes no ${ANSI}`;
+    if (part.view !== undefined) {
+      const other = part.kinds.find((k) => !VIEW_DRAWS[part.view as PartView].some((d) => d === k));
+      if (other !== undefined)
+        return `part ${name} has the view ${part.view}, which does not draw ${other}`;
+      continue;
+    }
     for (const cut of cuts(part.kinds, part.stream)) {
       const other = taken.get(cut);
       if (other !== undefined) return `parts ${other} and ${name} both take ${cut}`;
       taken.set(cut, name);
     }
   }
+  if (taken.size === 0) return undefined;
   const left = cuts(o.kinds).find((cut) => !taken.has(cut));
   return left === undefined
     ? undefined

@@ -10,7 +10,7 @@
  */
 import { applyItems } from "./items.ts";
 import type { OutputGroup } from "./manifest.ts";
-import type { Item, OutputPart } from "./outputs.ts";
+import type { Item, OutputPart, PartView } from "./outputs.ts";
 
 /** The declarations a name is read against: a manifest, or what a page knows of one. */
 export interface Arranged {
@@ -21,10 +21,12 @@ export interface Arranged {
   readonly groups?: readonly OutputGroup[] | undefined;
 }
 
-/** One output as it is shown: all of its items, or those of the parts named. */
+/** One output as it is shown: all of its items, those of the parts named, or those of one part in its view. */
 export interface Shown {
   readonly output: string;
   readonly parts?: readonly OutputPart[] | undefined;
+  /** How the items are drawn, if in another way than in the whole output. */
+  readonly view?: PartView | undefined;
   /**
    * Of the output's items, those shown (`partItems`). Asked again as the output grows, it reads
    * only what came since.
@@ -34,7 +36,7 @@ export interface Shown {
 
 /** What names stand for, and the names the package does not declare. */
 export interface Arrangement {
-  /** Each output once, where it is first named. */
+  /** Each output once, where it is first named, and beside it each of its parts with a view. */
   readonly shown: readonly Shown[];
   readonly unknown: readonly string[];
 }
@@ -42,25 +44,27 @@ export interface Arrangement {
 /**
  * Reads names, in order: an output's id, `<output>.<part>`, or a group's id, which stands for the
  * outputs it shows. An output named twice is shown once, at its first place, with the parts of
- * both; its parts together keep the run's order. An output named whole is whole.
+ * both; its parts together keep the run's order. An output named whole is whole. A part with a view
+ * is apart from all of them, since the same items are drawn in another way there.
  */
 export function arrange(declared: Arranged, names: readonly string[]): Arrangement {
-  const shown = new Map<string, OutputPart[] | undefined>();
+  /** By the output's id, or by the whole name of a part with a view. */
+  const shown = new Map<string, { output: string; parts?: OutputPart[]; view?: PartView }>();
   const unknown: string[] = [];
   for (const name of names.flatMap((n) => declared.groups?.find((g) => g.id === n)?.shows ?? [n])) {
     const [id = "", part, ...more] = name.split(".");
     const output = declared.outputs.find((o) => o.id === id);
     const cut = output?.parts?.find((p) => p.id === part);
     if (!output || (part !== undefined && !cut) || more.length > 0) unknown.push(name);
-    else if (!cut) shown.set(id, undefined);
-    else if (!shown.has(id)) shown.set(id, [cut]);
-    else if (!shown.get(id)?.includes(cut)) shown.get(id)?.push(cut);
+    else if (!cut) shown.set(id, { output: id });
+    else if (cut.view) shown.set(name, { output: id, parts: [cut], view: cut.view });
+    else if (!shown.has(id)) shown.set(id, { output: id, parts: [cut] });
+    else if (!shown.get(id)?.parts?.includes(cut)) shown.get(id)?.parts?.push(cut);
   }
   return {
-    shown: [...shown].map(([output, parts]) => ({
-      output,
-      ...(parts ? { parts } : {}),
-      items: parts ? reader(parts) : (all) => all,
+    shown: [...shown.values()].map((one) => ({
+      ...one,
+      items: one.parts ? reader(one.parts) : (all) => all,
     })),
     unknown,
   };

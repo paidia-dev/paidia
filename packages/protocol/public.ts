@@ -94,6 +94,7 @@ export {
   type OutputParam,
   type OutputPart,
   type ParamValue,
+  type PartView,
   PROTOCOL_VERSION,
   type ProduceParams,
   type ProduceResult,

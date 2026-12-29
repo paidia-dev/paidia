@@ -1405,7 +1405,7 @@ An output is one result of the package, whole on its own. The manifest declares 
 | `follow?` | `"cursor"`, for an output with `needs`: produce it again when the cursor rests ([below](#the-place-of-the-cursor)) |
 | `session?` | `true`: the output keeps an environment from one run to the next while the page names it, as a notebook's cells or a toplevel do ([§5.2](#sessions)) |
 | `tests?` | `true`: the output answers the tests of an exercise ([below](#tests)) |
-| `parts?` | `{ id, title, kinds, stream? }[]`: the output cut into parts that a page can show apart, at most 16 ([below](#parts-and-groups)) |
+| `parts?` | `{ id, title, kinds, stream?, view? }[]`: the output cut into parts that a page can show apart, at most 16 ([below](#parts-and-groups)) |
 | `replaces?` | ids that this output had before. A host that holds results stored under one of them maps them to this output, and drops those of ids that the manifest lists as `retired`. No id in either is a declared one |
 
 No output, part or group has the id `all`, `none` or `shown`: a page's `tabs` and `live` say these in place of an id.
@@ -1540,6 +1540,18 @@ kind that the output lists, and each stream of `text/x-ansi`, is in exactly one 
 all loses no item and shows none twice. By convention they are `stdout`, `stderr`, `values`, `figures` and
 `problems` (diagnostics).
 
+**A part with a `view`** shows its items in another way than the output does. It is a second look at them and no cut, so its
+kinds are in the other parts all the same, and an output may have such parts alone:
+
+```ts
+{ id: "tune", title: "Sound", triggers: ["run"], kinds: ["audio/wav"],
+  parts: [{ id: "wave", title: "Waveform", kinds: ["audio/wav"], view: "wave" }] }
+```
+
+| `view` | Kinds | What the page draws |
+|---|---|---|
+| `wave` | `audio/wav` | the wave of the sound, with a slider over it, Play and the time. It is one player with that of the whole output |
+
 **A group** `shows` two to 16 outputs, whole, by their ids, in the order in which they are drawn. It is one
 arrangement of what the package has already, never the only way to an output. In the tabs of a playground that
 names none, a group takes the place of the outputs that it shows. Declare one only where it is the best first
@@ -1548,11 +1560,11 @@ Every output of a group that shows is live, and the Run beside it produces them 
 
 The build and the kit refuse
 
-- a part that no item can fill, and a kind in no part or in two;
+- a part that no item can fill, a kind in no part or in two, and a `view` that does not draw a kind of its part;
 - a group of fewer than two outputs, of one that is not declared, or of two with input fields (`takes`, `options`, `params`);
 - a part or a group whose id is taken.
 
-A host leaves out a part or a group with a key or a `stream` that it does not know, and shows the rest of the package.
+A host leaves out a part or a group with a key, a `stream` or a `view` that it does not know, and shows the rest of the package.
 
 ### 5.2 Methods
 
@@ -2587,6 +2599,7 @@ none. Each later addition adds its row.
 | an example's files | manifest `examples[].files?` (§2) | declared | shows and runs the example's code alone | has none |
 | interrupt word | `self.playground.interrupt` (§4.4); `interrupt` in `variants[].features` (§3), beside `requires: ["threads"]` | declared, and only in an isolated frame; the worker feature `interrupt` says it too | gives no word: a computation that yields to nothing ends with a restart | declares none, gets none, is restarted as before |
 | parts and groups | `outputs[].parts?`, manifest `groups?`; their titles in the `l10n` files (§2, §5.1) | declared | ignores them: each output in its tab | declares none: each output is shown whole |
+| a part shown in another way | `outputs[].parts[].view?` (§5.1) | declared | leaves the part out | declares none |
 | tests | `outputs[].tests?: true` (§5.1); `produce.tests` (§5.2) | declared | ignores it: Run produces the output with the others, and a page hears of no result | declares none: no Check, and no result |
 | a jail's process count | `remote.json` `workers[].limits.pids?` (§8.2) | declared | gives the jail its default count | states none: the jail gets the remote's default |
 | a page for a diagnostic's code | `codeDescription?: { href }` of a diagnostic, in `publishDiagnostics` and the diagnostics kind (§5.3) | LSP's capability `publishDiagnostics.codeDescriptionSupport`; in the kind, declared | shows the diagnostic without it | sends none |
