@@ -1543,7 +1543,8 @@ all loses no item and shows none twice. By convention they are `stdout`, `stderr
 `problems` (diagnostics).
 
 **A part with a `view`** shows its items in another way than the output does. It is a second look at them and no cut, so its
-kinds are in the other parts all the same, and an output may have such parts alone:
+kinds are in the other parts all the same, and an output may have such parts alone. The view draws one of its kinds at least.
+Any other is drawn as usual, such as the diagnostics of a program that does not compile:
 
 ```ts
 { id: "tune", title: "Sound", triggers: ["run"], kinds: ["audio/wav"],
@@ -1553,6 +1554,7 @@ kinds are in the other parts all the same, and an output may have such parts alo
 | `view` | Kinds | What the page draws |
 |---|---|---|
 | `wave` | `audio/wav` | the wave of the sound, or of each of its `tracks`, with a slider over it, Play and the time. It is one player with that of the whole output |
+| `cells` | `application/vnd.playground.state+json`, also in the steps of an `…trace+json` | [the state as memory cells](#a-state-as-memory-cells): registers as boxes, a vector as boxes that touch, a stack as places on each other |
 
 **A group** `shows` two to 16 outputs by their ids, in the order in which they are drawn, and among them parts with a
 `view` by their names, such as `tune.wave`. It is one arrangement of what the package has already, never the only
@@ -1561,10 +1563,16 @@ whole. One of which it shows a view alone keeps its tab. Declare one only where 
 view: results that belong together and that tabs would hide from each other, such as a verdict and its proof.
 Every output of a group that shows is live, and the Run beside it produces them all.
 
+A group may also show a single part with a `view`. It is then a tab for this view, before that of its output:
+
+```ts
+groups: [{ id: "diagram", title: "Diagram", shows: ["steps.diagram"] }],
+```
+
 The build and the kit refuse
 
-- a part that no item can fill, a kind in no part or in two, and a `view` that does not draw a kind of its part;
-- a group of fewer than two names, of one that is not declared, of a part without a `view`, whose items would be in two
+- a part that no item can fill, a kind in no part or in two, and a `view` that draws no kind of its part;
+- a group of one output alone, of a name that is not declared, of a part without a `view`, whose items would be in two
   tabs, or of two outputs with input fields (`takes`, `options`, `params`);
 - a part or a group whose id is taken.
 
@@ -1966,7 +1974,7 @@ The host validates every item, and treats every string as text, never as markup.
 | `application/vnd.playground.diagnostics+json` | LSP `Diagnostic[]` | [errors and warnings](#diagnostics), linked to the editor |
 | `application/vnd.playground.verdicts+json` | `{ name, ok, skipped?, message?, expected?, got? }[]` | [the results of tests](#verdicts) |
 | `application/vnd.playground.goals+json` | `{ goals: { name?, hypotheses, conclusion }[] }` | [the goals of a proof](#goals) |
-| `application/vnd.playground.state+json` | `{ groups: { title?, layout?, cells }[] }` | [the state of a program](#the-state-of-a-program): registers and a stack, variables |
+| `application/vnd.playground.state+json` | `{ groups: { title?, layout?, cells, room? }[] }` | [the state of a program](#the-state-of-a-program): registers and a stack, variables |
 | `image/svg+xml` | `string` | [a drawing](#svg) |
 | `image/png`, `image/jpeg`, `image/webp` | `{ base64, alt, width?, height? }` | [an image of pixels](#images-of-pixels) |
 | `application/mathml+xml` | `{ mathml, alt }` | [a formula](#formulas) |
@@ -2296,7 +2304,15 @@ machine, the variables of a loop.
       was?: string | null;      // it has just changed: the value before, null where there was none
       note?: string;            // what the value is, in a few words: `fact+15`, `0x6`
       range?: Range;            // the part of the document that it is about
+      // For the drawing as memory cells, below:
+      count?: number;           // `value` and `was` hold so many values: the lanes of a vector, an array
+      size?: number;            // how large it is beside the others of its group
+      to?: { name: string; index?: number };  // it points at the cell of this name
+      flags?: string[];         // the flags that `value` may name
+      unused?: true;            // the program does not use it, or has not written it yet
+      section?: string;         // a section of this name begins here: a function's places
     }[];
+    room?: number;              // the most places that a stack has in the whole run
   }[];
 }
 ```
@@ -2308,10 +2324,38 @@ struck out after it. A cell with a `range` is a [link](#links-between-an-output-
 
 An item holds at most 32 groups and a group 1,000 cells (`MAX_STATE_GROUPS`, `MAX_STATE_CELLS`). A title, a name and a
 note have at most 256 characters (`MAX_STATE_NAME_LENGTH`), a value 4,096 (`MAX_STATE_VALUE_LENGTH`). Show the top of a
-deep stack, and say in a last cell how many places are left out.
+deep stack, and say in a last cell how many places are left out. A `count`, a `room` and the list `flags` go up to 1,000 too.
 
 In a [trace](#the-steps-of-a-run) each step holds the whole state. `stateChanges(groups, before)` of `@paidia/worker`
 fills in `was`, from the groups of the step before.
+
+##### A state as memory cells
+
+A part of the output with the view `cells` (§5.1) draws the same items as boxes. Declare it beside the output's list, since the
+drawing leaves out what the reader seldom needs, and the list has it. Any state can be drawn. These members make it say more:
+
+| Member | What it is | In the drawing |
+|---|---|---|
+| `count` | `value`, and `was` if it is given, are this many values with one space between each two, the first one first: `1.5 2.0 0.5 4.0` with `count: 4` | a row of boxes that touch, each with its number from 0 |
+| `size` | how large it is beside the others of its group, in any unit, such as 16 and 32 bytes | a row as long as that, so that the half of a register is half as long |
+| `to` | it points at the first cell of this `name` in the state, and with `index` at one value there, from 0 | an arrow before the value, and the name of this cell with an arrow at the other |
+| `flags` | the flags that `value` may name, such as `["ZF", "CF"]`; it names those that are on, with one space between each two | every flag, and those that are on stand out |
+| `unused` | the program does not use it, or has not written it yet | left out of a grid, which says how many there are, unless a cell points at it; pale in a stack |
+| `section` | a section of the group begins with this cell and ends where the next one begins | the name, with a line along the section |
+| `room` of a stack | the most places that it has in the whole run | room above the stack, so that its floor stands still from step to step |
+
+- **An address is short.** A name that is a hexadecimal number of six digits or more shows the last four, `…fe60`, and so
+  does the value of a cell with `to`. The words after the number in a name, `0x402000 numbers`, are the name to read.
+- **An address with a `note` is its note:** `numbers+4`, `return to fact+31`. A shorter number in hexadecimal is an address where the cell has `to`.
+  Only a pointer in a stack shows both. A note that
+  is the same number in hexadecimal, `0xfffffffc` beside `-4`, is left out.
+- **A pointer is called by the first word of its name:** `t0` for `t0 (x5)`.
+- **A row or a box:** in a group with a value that is split, or with sizes that differ, the cells that have a `count` or a `size` are
+  rows, and so is one whose name begins with an address, as memory. Every other cell is a box, as in a group without rows.
+- **What does not fit is drawn whole:** a `value` that does not hold `count` values is one box, and a pointer at a name or an
+  `index` that is not there marks nothing.
+
+A host that does not know these members draws the list without them.
 
 #### The steps of a run
 
@@ -2624,7 +2668,7 @@ none. Each later addition adds its row.
 | interrupt word | `self.playground.interrupt` (§4.4); `interrupt` in `variants[].features` (§3), beside `requires: ["threads"]` | declared, and only in an isolated frame; the worker feature `interrupt` says it too | gives no word: a computation that yields to nothing ends with a restart | declares none, gets none, is restarted as before |
 | parts and groups | `outputs[].parts?`, manifest `groups?`; their titles in the `l10n` files (§2, §5.1) | declared | ignores them: each output in its tab | declares none: each output is shown whole |
 | a part shown in another way | `outputs[].parts[].view?` (§5.1) | declared | leaves the part out | declares none |
-| such a part in a group | its name in `groups[].shows` (§5.1) | declared | leaves the group out: each output in its tab | names outputs alone |
+| such a part in a group | its name in `groups[].shows`, alone too (§5.1) | declared | leaves the group out: each output in its tab | names outputs alone |
 | the tracks of a sound | `tracks?` of an `audio/wav` item (§5.3) | nothing | shows the sound without them | sends none |
 | tests | `outputs[].tests?: true` (§5.1); `produce.tests` (§5.2) | declared | ignores it: Run produces the output with the others, and a page hears of no result | declares none: no Check, and no result |
 | a jail's process count | `remote.json` `workers[].limits.pids?` (§8.2) | declared | gives the jail its default count | states none: the jail gets the remote's default |
@@ -2637,6 +2681,7 @@ none. Each later addition adds its row.
 | sounds | the kind `audio/wav` (§5.3) | the kind by `kinds` (§4.1) | as for the images of pixels | sends none |
 | areas of a picture | `areas?` on an SVG, PNG, JPEG or WebP item, a step's too (§5.3) | declared | shows the picture without them | sends none |
 | the state of a program | the kind `application/vnd.playground.state+json` (§5.3) | the kind by `kinds` (§4.1) | as for the images of pixels | sends none |
+| a state as memory cells | `count?`, `size?`, `to?`, `flags?`, `unused?` and `section?` of a state's cell, `room?` of its group (§5.3) | none | draws the list without them | sends none: the drawing shows what the list does |
 | the steps of a run | the kind `application/vnd.playground.trace+json` (§5.3) | the kind by `kinds` (§4.1) | as for the images of pixels | sends none |
 | the step that is shown first | `start?` of the trace kind (§5.3) | declared | shows the first step | sends none |
 | edges without arrows, and what stands out | `directed?` of the graph kind, `strong?` of its nodes and edges (§5.3) | declared | draws every edge as an arrow, and all alike | sends none |

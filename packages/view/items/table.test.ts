@@ -24,12 +24,9 @@ describe("the item views' table", () => {
     expect([...PAGE_KINDS].sort()).toEqual([...new Set(drawn)].sort());
   });
 
-  it("has a row for each kind that a part's view draws, and the usual one for any other (D174)", () => {
+  it("draws a part's view with a row of its own, and any other kind with the usual one (D174)", () => {
     const views = ITEM_VIEWS.flatMap(({ kind, view }) => (view ? [{ kind, view }] : []));
-    const drawn = Object.entries(VIEW_DRAWS).flatMap(([view, kinds]) =>
-      kinds.map((kind) => ({ kind, view })),
-    );
-    expect(views).toEqual(drawn);
+    for (const { kind, view } of views) expect(VIEW_DRAWS[view]).toContain(kind);
     for (const { kind, view } of views)
       expect([builtInView(item(kind), view)?.view, builtInView(item(kind))?.view]).toEqual([
         view,

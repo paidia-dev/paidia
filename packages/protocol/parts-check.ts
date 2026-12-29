@@ -9,8 +9,11 @@ import type { PartView } from "./part-views.ts";
 
 const ANSI = "text/x-ansi";
 
-/** The kinds that each view of a part draws. */
-export const VIEW_DRAWS: Record<PartView, readonly KnownKind[]> = { wave: ["audio/wav"] };
+/** The kinds that each view of a part draws; a trace hands it on to the items of its steps. */
+export const VIEW_DRAWS: Record<PartView, readonly KnownKind[]> = {
+  wave: ["audio/wav"],
+  cells: ["application/vnd.playground.state+json", "application/vnd.playground.trace+json"],
+};
 
 /** What an output's kinds are cut by: `text/x-ansi` by its two streams, any other kind whole. */
 const cuts = (kinds: readonly string[], stream?: string): string[] =>
@@ -37,9 +40,10 @@ function partsProblem(o: OutputDecl): string | undefined {
     if (part.stream !== undefined && !part.kinds.includes(ANSI))
       return `part ${name} names a stream, but takes no ${ANSI}`;
     if (part.view !== undefined) {
-      const other = part.kinds.find((k) => !VIEW_DRAWS[part.view as PartView].some((d) => d === k));
-      if (other !== undefined)
-        return `part ${name} has the view ${part.view}, which does not draw ${other}`;
+      // Any other kind is drawn as usual: the message of a program that does not compile, say.
+      const draws: readonly string[] = VIEW_DRAWS[part.view];
+      if (!part.kinds.some((k) => draws.includes(k)))
+        return `part ${name} has the view ${part.view}, which draws none of its kinds: ${draws.join(", ")}`;
       continue;
     }
     for (const cut of cuts(part.kinds, part.stream)) {
@@ -58,7 +62,7 @@ function partsProblem(o: OutputDecl): string | undefined {
 /**
  * Why a package's outputs, parts and groups do not hold together: an id that is a page's
  * word; a part no item can fill, items in no part or in two; a group with a name that is taken, of
- * fewer than two names, of one the package does not declare or that is a part without a view, whose items would
+ * one output alone, of a name the package does not declare or that is a part without a view, whose items would
  * stand in two tabs, or of two outputs with input fields, which a page draws for one output of a tab.
  */
 export function arrangementProblem(m: Manifest): string | undefined {
@@ -78,8 +82,8 @@ export function arrangementProblem(m: Manifest): string | undefined {
     if (taken.has(id))
       return `group ${id} has the name of an output, of one that is gone (replaces, retired) or of another group`;
     taken.add(id);
-    if (shows.length < 2) return `group ${id} shows fewer than two outputs or views`;
     const outputs = new Set<OutputDecl>();
+    let hasView = false;
     for (const name of shows) {
       const [whole, cut] = name.split(".");
       const output = m.outputs.find((o) => o.id === whole);
@@ -89,7 +93,11 @@ export function arrangementProblem(m: Manifest): string | undefined {
       if (part && !part.view)
         return `group ${id} shows ${name}, a part without a view: show ${whole} whole, so that no item is in two tabs`;
       outputs.add(output);
+      hasView ||= part !== undefined;
     }
+    // A view of an output may have a tab of its own; an output has one already.
+    if (shows.length < 2 && !hasView)
+      return `group ${id} shows fewer than two outputs, and no part with a view`;
     const [first, second] = [...outputs].filter(hasFields);
     if (second)
       return `group ${id} shows two outputs with input fields, ${first?.id} and ${second.id}: a page draws the fields of one`;

@@ -397,6 +397,41 @@ describe("the state of a program (D256)", () => {
     expect(typeof checkItem({ kind: STATE_KIND, data: { groups: [stack] } })).toBe("object");
   });
 
+  it("says for a drawing what is split, what points where, and what is not used (D271)", () => {
+    const item = checkItem({
+      kind: STATE_KIND,
+      data: {
+        groups: [
+          {
+            cells: [
+              { name: "xmm0", value: "1.0 2.0 3.0 4.0", count: 4, size: 16 },
+              { name: "rsi", value: "0x402004", to: { name: "0x402000 numbers", index: 1 } },
+              { name: "flags", value: "ZF", flags: ["ZF", "CF"] },
+              { name: "r8", value: "0", unused: true },
+            ],
+          },
+          { layout: "stack", room: 16, cells: [{ value: "3", section: "fact" }] },
+        ],
+      },
+    });
+    expect(typeof item).toBe("object");
+    // None of it is in the text, which the values say in full.
+    expect(itemsToText([item as Item])).toBe(
+      "xmm0: 1.0 2.0 3.0 4.0\nrsi: 0x402004\nflags: ZF\nr8: 0\n3\n",
+    );
+    for (const cell of [
+      { count: 1 },
+      { count: MAX_STATE_CELLS + 1 },
+      { size: 0 },
+      { to: "rax" },
+      { to: { name: "a", index: -1 } },
+      { flags: "ZF CF" },
+      { unused: false },
+      { section: 1 },
+    ])
+      expect(typeof state({ value: "", ...cell }), JSON.stringify(cell)).toBe("string");
+  });
+
   it("refuses a value that is no text, another layout, and more than a host takes", () => {
     for (const cell of [{}, { value: 6 }, { value: "6", was: 3 }, { value: "6", range: {} }])
       expect(typeof state(cell), JSON.stringify(cell)).toBe("string");

@@ -543,11 +543,13 @@ A site places each output where it wants. So declare what you produce as separat
 2. **What one run mixes is one output with `parts`:** what the program printed, its errors, its figures. The program
    runs once, and the whole output keeps the order in which things happened. A page can still show `run.figures` alone.
    Name the parts as the others do: `stdout`, `stderr`, `values`, `figures`, `problems`. Every kind that the output
-   lists is in one part. A part with a `view` is a second look at items, beside these: [a sound as its wave](#sounds).
+   lists is in one part. A part with a `view` is a second look at items, beside these:
+   [a sound as its wave](#sounds), or [a state as memory cells](#the-steps-of-a-run).
 3. **A `group` shows whole outputs together,** at least two, one below the other. It stands in the tabs in place of
    them, where the first of them stood. Declare one only where results of one press are read together and tabs would
    hide all but the first. Most packages need none. A part with a `view` can be in one too, below its output, say:
-   `"shows": ["tune", "tune.wave"]`. No other part can.
+   `"shows": ["tune", "tune.wave"]`. No other part can. Such a part alone, `"shows": ["steps.diagram"]`, gets a tab of its
+   own, before its output's.
 
 A reader who sees a group sees all its outputs. So one that is produced on demand is produced as soon as the group
 shows, and again by the group's Run: leave a costly one out. At most one output of a group has input fields (`takes`,
@@ -1620,6 +1622,58 @@ return { status: "ok", items: [traceItem(steps)] };
 
 A cell can also say what its value is (`note`), such as the function that an address lies in, and link to the code
 (`range`).
+
+**The same state as memory cells:** registers as boxes, a vector as a row of boxes, the stack as places that lie on each
+other. The worker sends nothing twice. Declare a part of the output with the view `cells`, and a group if it is to have a tab
+without being asked:
+
+```json
+{
+  "outputs": [
+    {
+      "id": "steps",
+      "title": "Steps",
+      "triggers": ["run"],
+      "kinds": ["application/vnd.playground.trace+json", "text/plain"],
+      "parts": [
+        {
+          "id": "diagram",
+          "title": "Diagram",
+          "kinds": ["application/vnd.playground.trace+json", "text/plain"],
+          "view": "cells"
+        }
+      ]
+    }
+  ],
+  "groups": [{ "id": "diagram", "title": "Diagram", "shows": ["steps.diagram"] }]
+}
+```
+
+List each kind of the output in the part, so that the message of a program that does not run stands there too. The state
+above can be drawn as it is. Seven optional members make it say more (protocol §5.3, "A state as memory cells"):
+
+```ts
+const registers: StateCell[] = [
+  // It points at a place of the stack, by the name of that cell.
+  { name: "rsp", value: "0x7ffe50", to: { name: "0x7ffe50" } },
+  // Four numbers side by side, and half as large as a register of 32 bytes.
+  { name: "xmm0", value: "1.5 2.0 0.5 4.0", count: 4, size: 16 },
+  // The flags that there are, and the one that is on.
+  { name: "flags", value: "ZF", flags: ["ZF", "CF"] },
+  // Left out of the drawing, which says how many are.
+  { name: "r15", value: "0", unused: true },
+];
+const stack: StateGroup = {
+  title: "Stack",
+  layout: "stack",
+  // The most places that the run will have: the floor of the stack then stands still.
+  room: 16,
+  cells: [
+    { name: "0x7ffe50", value: "3", note: "from rdi", section: "fact" },
+    { name: "0x7ffe58", value: "0x401032", note: "return to main+31" },
+  ],
+};
+```
 
 This is not stepping (`playground/step`, below), which has the language server check a proof sentence by sentence.
 

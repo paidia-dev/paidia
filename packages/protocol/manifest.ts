@@ -380,8 +380,9 @@ const shownName = refine(
 /**
  * Outputs shown together under one name (D174), one below the other: what a page gets with one
  * element. In the playground's tabs a group stands in place of the outputs it shows whole
- * (`defaultTabs`), so a package declares one only where that is its best first view. A host leaves
- * out a group with a key it does not know.
+ * (`defaultTabs`), so a package declares one only where that is its best first view. One that shows a
+ * part with a view alone is a tab for that view, before its output's. A host leaves out a group with a
+ * key it does not know.
  */
 export const outputGroup = object(
   {

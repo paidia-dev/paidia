@@ -277,6 +277,8 @@ describe("a manifest of a later version (D209)", () => {
     m.outputs[0].kinds.push("audio/flac");
     m.outputs[0].takes = ["files"];
     m.outputs[0].parts[3].view = "spectrum";
+    // A group of what is gone is gone too.
+    m.groups.push({ id: "spectrum", title: "Spectrum", shows: ["run.wave"] });
     m.outputs[1].triggers = ["save"];
     m.workers[0].serves.push("debug");
     // A worker that serves only what this version does not know serves nothing here.
@@ -284,7 +286,7 @@ describe("a manifest of a later version (D209)", () => {
     const got = read(m);
     expect(got.outputs.map((o) => o.id)).toEqual(["run", "check"]);
     expect(got.outputs[0]).toMatchObject({ kinds: ["text/plain", ANSI, "audio/wav"], takes: [] });
-    expect(got.groups?.[0]?.shows).toEqual(["run"]);
+    expect(got.groups?.map((g) => g.shows)).toEqual([["run"]]);
     expect(got.workers.map((w) => [w.id, w.serves])).toEqual([
       ["both", ["outputs", "lsp"]],
       ["runs", ["outputs"]],

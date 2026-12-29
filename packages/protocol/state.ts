@@ -2,15 +2,26 @@
 /**
  * The state of a program (docs/protocol.md §5.3, docs/plan.md D256): named values in groups, such as the
  * registers of a processor and its stack, or the environment and the store of an abstract machine. A value that
- * has just changed says what it was.
+ * has just changed says what it was. What a cell and a group say beside that is for the drawing of a state, a part
+ * of an output with the view `cells` (D271).
  */
 import { range } from "./range.ts";
-import { array, type Infer, literal, object, oneOf, optional, string, union } from "./schema.ts";
+import {
+  array,
+  type Infer,
+  literal,
+  number,
+  object,
+  oneOf,
+  optional,
+  string,
+  union,
+} from "./schema.ts";
 
 /** The most groups one item of the state kind holds. */
 export const MAX_STATE_GROUPS: number = 32;
 
-/** The most cells of one group. */
+/** The most cells of one group. So many values, flags and places of a stack a cell or a group may count, too. */
 export const MAX_STATE_CELLS: number = 1000;
 
 /** The longest title of a group, and the longest name and note of a cell, in UTF-16 code units. */
@@ -32,6 +43,18 @@ const cell = object({
   note: optional(words),
   /** The part of the document it is about. */
   range: optional(range),
+  /** How many values `value` and `was` hold, with a space between each two: a vector, an array. */
+  count: optional(number({ integer: true, minimum: 2, maximum: MAX_STATE_CELLS })),
+  /** How large it is beside the others of its group, in any unit: 16 and 32 for registers of 128 and 256 bits. */
+  size: optional(number({ integer: true, minimum: 1 })),
+  /** It points at the first cell of this name in the state, or at one of the values there, counted from 0. */
+  to: optional(object({ name: words, index: optional(number({ integer: true, minimum: 0 })) })),
+  /** The flags that the value may name, a word each: it names those that are on, with a space between each two. */
+  flags: optional(array(words, { maxItems: MAX_STATE_CELLS })),
+  /** The program does not use it, or has not written it yet. */
+  unused: optional(literal(true)),
+  /** A section of the group begins with this cell, and this is its name: the function whose places follow. */
+  section: optional(words),
 });
 export type StateCell = Infer<typeof cell>;
 
@@ -40,6 +63,8 @@ const group = object({
   /** How it is drawn: cells in columns (`grid`, the default), or one on the other, the first on top (`stack`). */
   layout: optional(oneOf(["grid", "stack"] as const)),
   cells: array(cell, { maxItems: MAX_STATE_CELLS }),
+  /** The most places that this stack has in the whole run: a drawing keeps the room, so that its floor stands still. */
+  room: optional(number({ integer: true, minimum: 0, maximum: MAX_STATE_CELLS })),
 });
 export type StateGroup = Infer<typeof group>;
 
