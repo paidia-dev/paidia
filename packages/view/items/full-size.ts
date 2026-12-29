@@ -91,7 +91,12 @@ export function fullSize(
     say(t, item) {
       word = t("fullSize");
       show();
-      const lines = linesBeside(picture.alt, item.text);
+      const areas = ctx.linker ? item.areas : undefined;
+      const lines = linesBeside(
+        picture.alt,
+        item.text,
+        areas?.map((area) => area.label),
+      );
       set(words, "lang", item.lang);
       if (said === lines.join("\n")) return;
       said = lines.join("\n");

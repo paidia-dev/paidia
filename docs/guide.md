@@ -1326,7 +1326,7 @@ an address, which the page would not load (protocol §5.3).
 - **The limit:** a page draws at most 64 Mi pixels in one image and 128 Mi in one output. Of any other the reader gets
   the `alt`. Write a plot at the size it is read at.
 - **Give the item a `text`:** all that the picture shows, in plain lines, such as each line of a proof or each move of a
-  board. A screen reader reads it after the title or the `alt`, line by line. A copy as text has it, and so has a page
+  board. A screen reader reads it after the title or the `alt`, line by line, without what the title or an area has said. A copy as text has it, and so has a page
   without scripts.
 - **Print no item beside a picture that says what the picture shows:** who sees it reads everything twice. That belongs in
   the `text`. Print what the picture does not show, such as what was taken from the board.

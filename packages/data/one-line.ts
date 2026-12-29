@@ -23,11 +23,24 @@ const LINES = 500;
 
 /**
  * What an item's `text` says beside its picture, for a screen reader (docs/plan.md D185): line by line, without
- * one that only says the picture's `name` again, be it with a full stop. After the first 500 the rest is one
- * line, so that a foreign text cannot fill the page with nodes.
+ * what the reader has heard already. That is each line with which the picture's `name` goes on, be it with a
+ * full stop, and, where the `labels` of its areas say all but one of the others, those lines: some of them
+ * alone would leave holes in the text. After the first 500 the rest is one line, so that a foreign text cannot
+ * fill the page with nodes.
  */
-export function linesBeside(name: string, text = ""): string[] {
-  const flat = (line: string) => line.replace(/\s+/g, " ").trim().replace(/\.$/, "");
-  const lines = text.split("\n").filter((line) => flat(line) && flat(line) !== flat(name));
+export function linesBeside(name: string, text = "", labels: readonly string[] = []): string[] {
+  const flat = (line: string) => line.replace(/\s+/g, " ").trim().replace(/[.…]$/, "");
+  let named = flat(name);
+  const unnamed = text.split("\n").filter((line) => {
+    const said = flat(line);
+    const rest = named.slice(said.length);
+    // The whole line, not the beginning of a word.
+    if (!said || !named.startsWith(said) || /^[\p{L}\p{N}]/u.test(rest)) return said !== "";
+    named = rest.replace(/^[\s.,:;]+/, "");
+    return false;
+  });
+  const areas = new Set(labels.map(flat));
+  const unsaid = unnamed.filter((line) => !areas.has(flat(line)));
+  const lines = unsaid.length < 2 ? unsaid : unnamed;
   return lines.length > LINES ? [...lines.slice(0, LINES), lines.slice(LINES).join(" ")] : lines;
 }
