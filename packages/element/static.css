@@ -1113,6 +1113,10 @@
   .pg-static-output .pg-item-file {
     min-height: var(--_ctl);
   }
+  /* A sound (D258): the room of its bar, between what is heard and what is said. */
+  .pg-static-output .pg-sound-alt {
+    padding-block-end: var(--_ctl);
+  }
   /* The steps of a trace (D198): a row as tall as the pane's bar, which opens the list of the steps, then
      the place and the first step. The list is of no height while it is closed. */
   .pg-static-output .pg-item-trace > details > summary {

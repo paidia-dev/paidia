@@ -75,6 +75,18 @@ describe("items as Markdown (D65)", () => {
           kind: `${KIND}canvas+json`,
           data: { width: 300, height: 150, alt: "a *ball*\nfalls" },
         },
+        {
+          kind: "audio/wav",
+          data: {
+            base64: "UklGRiQAAABXQVZF",
+            alt: "a *song*",
+            cues: [
+              { startMs: 0, text: "la " },
+              { startMs: 9, text: "*la*" },
+            ],
+          },
+        },
+        { kind: "audio/wav", data: { base64: "UklGRiQAAABXQVZF", alt: "a beep" } },
       ]),
     ).toBe(
       [
@@ -93,12 +105,15 @@ describe("items as Markdown (D65)", () => {
         "**Registers\\***\n\n- x\\_1: 6 (0x6), was 3\n\n- 3, new\n- 4",
         "**Step 1 of 2: i\\*2**\n\n```text\na\n```\n\n**Step 2 of 2**\n\n*(The run has more steps than these.)*",
         "*(a canvas: a \\*ball\\* falls)*",
+        "*(a sound: a \\*song\\*)*",
+        "```text\nla *la*\n```",
+        "*(a sound: a beep)*",
       ].join("\n\n"),
     );
   });
 
   it("copies the text of an item whose kind has no Markdown (D211)", () => {
-    for (const kind of ["image/svg+xml", "text/html", "audio/wav"])
+    for (const kind of ["image/svg+xml", "text/html", "audio/flac"])
       expect(itemsToMarkdown([{ kind, data: "<b>", text: "a beep" }])).toBe("```text\na beep\n```");
   });
 

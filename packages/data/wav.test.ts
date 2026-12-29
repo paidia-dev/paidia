@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { WAV_CHANNELS, WAV_RATES, readWav, type Wav } from "./wav.ts";
+import { SOUND_RATES } from "../protocol/sound.ts";
+import { readWav, WAV_CHANNELS, type Wav } from "./wav.ts";
 
 const u16 = (n: number) => [n & 255, n >>> 8];
 const u32 = (n: number) => [...u16(n & 0xffff), ...u16(n >>> 16)];
@@ -37,7 +38,11 @@ const riff = (...chunks: number[][]) =>
 const wav = (fmt: Format, data: number[]) => riff(chunk("fmt ", format(fmt)), chunk("data", data));
 const heard = (file: Wav | string) => {
   if (typeof file === "string") throw new Error(file);
-  return Array.from({ length: file.channels }, (_, c) => [...file.samples(c)]);
+  return Array.from({ length: file.channels }, (_, c) => {
+    const out = new Float32Array(file.frames);
+    file.read(c, out);
+    return [...out];
+  });
 };
 const float = (value: number, bits: 32 | 64) => {
   const bytes = Buffer.alloc(bits / 8);
@@ -139,8 +144,8 @@ describe("the reader of a WAV file (D258)", () => {
         return (
           all.length <= bytes.length &&
           read.channels <= WAV_CHANNELS &&
-          read.rate >= WAV_RATES[0] &&
-          read.rate <= WAV_RATES[1] &&
+          read.rate >= SOUND_RATES[0] &&
+          read.rate <= SOUND_RATES[1] &&
           all.every((sample) => sample >= -1 && sample <= 1)
         );
       }),

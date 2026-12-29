@@ -1341,6 +1341,18 @@ await writeFile(
               kind: "application/vnd.playground.file+json",
               data: { name: "filed.csv", base64: "" },
             },
+            {
+              kind: "audio/wav",
+              data: {
+                // Four samples of silence, 8000 a second.
+                base64: "UklGRiwAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQgAAAAAAAAAAAAAAA==",
+                alt: "hummed",
+                cues: [
+                  { startMs: 0, text: "spoken " },
+                  { startMs: 0, text: "sung" },
+                ],
+              },
+            },
             { kind: "text/plain", data: "lastly" },
           ]),
         ],

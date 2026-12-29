@@ -55,6 +55,7 @@ import {
   union,
   unknown,
 } from "./schema.ts";
+import { SOUND_KIND, sound } from "./sound.ts";
 import { STATE_KIND, state } from "./state.ts";
 
 /** The protocol's version: a breaking change takes `playground/v2/…`. */
@@ -372,6 +373,8 @@ export const KINDS = Object.freeze({
   "image/png": raster("PNG", "iVBORw0KGg[o-r]"),
   "image/jpeg": raster("JPEG", "/9j/"),
   "image/webp": raster("WebP", "UklGR[g-v][A-Za-z0-9+/]{4}[BFJNRVZdhlptx159]XRUJQ"),
+  /** A sound with the places of the document that are heard, and what is said (D258, `sound.ts`). */
+  [SOUND_KIND]: sound,
   /** Drawn only by a renderer the package declares, in a frame of its own (D13). */
   "text/html": string(),
 } as const satisfies Record<string, Schema<unknown>>);

@@ -105,6 +105,14 @@ export {
 } from "./outputs.ts";
 export { partItems } from "./parts.ts";
 export {
+  MAX_CUE_TEXT_LENGTH,
+  MAX_SOUND_CUES,
+  MAX_SOUND_DATA_LENGTH,
+  type Sound,
+  SOUND_KIND,
+  type SoundCue,
+} from "./sound.ts";
+export {
   MAX_STATE_CELLS,
   MAX_STATE_GROUPS,
   MAX_STATE_NAME_LENGTH,

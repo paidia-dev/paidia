@@ -8,6 +8,7 @@ import { parseAnsi } from "./ansi.ts";
 import type { Goals } from "./goals.ts";
 import { applyItems } from "./items.ts";
 import type { Diagnostic, Item, KindData, Tree } from "./outputs.ts";
+import { type Sound, transcriptOf } from "./sound.ts";
 import { type State, stateLine } from "./state.ts";
 import { tableCell } from "./table-cell.ts";
 
@@ -116,6 +117,12 @@ function printed(item: Item): string {
         .flatMap(({ title, cells }) => [...(title ? [title] : []), ...cells.map(stateLine)])
         .map(line)
         .join("");
+    case "audio/wav": {
+      // What is heard, then what is said.
+      const sound = item.data as Sound;
+      const said = transcriptOf(sound);
+      return `${line(sound.alt)}${said && line(said)}`;
+    }
     case "application/vnd.playground.trace+json": {
       // A line for each step, then its items.
       const { steps, more } = item.data as KindData<"application/vnd.playground.trace+json">;

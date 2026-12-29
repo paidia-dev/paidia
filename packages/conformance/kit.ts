@@ -47,9 +47,11 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import { bytesOf } from "../data/base64.ts";
 import { fileName } from "../data/file-name.ts";
 import { parseFormula } from "../data/formula.ts";
 import { strayTitles } from "../data/titles.ts";
+import { readWav } from "../data/wav.ts";
 import { translate } from "../core/highlight-translate.ts";
 import { type Grammar, Highlighter } from "../core/highlight.ts";
 import { clientCapabilities } from "../core/queries/client.ts";
@@ -94,6 +96,7 @@ import {
   remoteSpecSchema,
   serverCapability,
   sha256Hex,
+  SOUND_KIND,
   streamedItems,
   TAKES,
   type Trigger,
@@ -354,7 +357,7 @@ function scopesOf(node: unknown, found = new Set<string>()): Set<string> {
 /**
  * What a host makes of an item that its author does not expect (docs/protocol.md §5.3), in words: an
  * address beside an image's file, which it ignores; a file's name, which it cleans; a formula it
- * refuses; buttons without an `id`; the same in the items of a trace's steps, which it names.
+ * refuses; a sound it cannot play, and a cue after its end; buttons without an `id`; the same in the items of a trace's steps, which it names.
  */
 function itemMistake(item: Item): string | undefined {
   if (item.kind === TRACE_KIND)
@@ -377,6 +380,14 @@ function itemMistake(item: Item): string | undefined {
   if (item.kind === "application/mathml+xml") {
     const formula = parseFormula((item.data as KindData<typeof item.kind>).mathml);
     if (typeof formula === "string") return `is drawn as its words, not as a formula: ${formula}`;
+  }
+  if (item.kind === SOUND_KIND) {
+    const { base64, cues } = item.data as KindData<typeof SOUND_KIND>;
+    const wav = readWav(bytesOf(base64));
+    if (typeof wav === "string") return `is shown as its words, and cannot be played: it is ${wav}`;
+    const late = cues?.findIndex(({ startMs }) => startMs > wav.durationMs) ?? -1;
+    if (late >= 0)
+      return `lasts ${Math.round(wav.durationMs)} ms, and cue ${late + 1} begins after that: nobody hears it`;
   }
   if (item.actions?.length && !item.id)
     return "has buttons (`actions`) and no `id`: a press names the item by it, so nobody can press them";

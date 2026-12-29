@@ -1,0 +1,350 @@
+/**
+ * A sound (docs/plan.md D258): nothing sounds before the reader's press; what is heard is marked in its words and
+ * in the code; the slider, a press on the words and one in the code go there; one sound plays on a page; Stop,
+ * an edit and another item end it. The `links` test package makes one of a document that begins with `play`.
+ *
+ * A machine without a sound device has none to give Firefox and WebKit: their clock never starts, and the player
+ * goes on in silence after three seconds. There the tests hold what is shown; in Chromium, which makes a device up,
+ * also that samples come out.
+ */
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import { FULL, openPage, servePage } from "./sites.ts";
+
+test.use({ actionTimeout: 15_000 });
+
+const html = (body: string) =>
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>sound</title><script type="module" src="/element/define.js"></script></head><body><main>${body}</main></body></html>`;
+
+/**
+ * What the page heard: the contexts it opened, those that are open, the loudest sample that came out, and as what
+ * the page tells Safari that it sounds.
+ */
+interface Heard {
+  opened: number;
+  open: number;
+  peak: number;
+  session: string;
+}
+const heard = (page: Page) =>
+  page.evaluate(() => (window as unknown as { heard(): Heard }).heard());
+
+/** Listens to every context of the page, without a change to what it plays. */
+const listen = (page: Page) =>
+  page.addInitScript(() => {
+    // Not in the frame that holds the worker: there every global is as the sandbox left it.
+    if (window !== window.top) return;
+    const analysers: AnalyserNode[] = [];
+    let peak = 0;
+    const own = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (this: AudioBufferSourceNode, ...args) {
+      const analyser = new AnalyserNode(this.context, { fftSize: 2048 });
+      this.connect(analyser);
+      analysers.push(analyser);
+      own.apply(this, args as []);
+    };
+    const session = { type: "auto" };
+    Object.defineProperty(navigator, "audioSession", { value: session });
+    const contexts: AudioContext[] = [];
+    const Own = window.AudioContext;
+    window.AudioContext = class extends Own {
+      constructor(options?: AudioContextOptions) {
+        super(options);
+        contexts.push(this);
+      }
+    };
+    const samples = new Float32Array(2048);
+    const look = () => {
+      for (const analyser of analysers) {
+        analyser.getFloatTimeDomainData(samples);
+        peak = Math.max(peak, ...samples);
+      }
+    };
+    setInterval(look, 50);
+    Object.assign(window, {
+      heard: () => ({
+        opened: contexts.length,
+        open: contexts.filter((context) => context.state !== "closed").length,
+        peak,
+        session: session.type,
+      }),
+      suspend: () => contexts.at(-1)?.suspend(),
+    });
+  });
+
+const slider = (at: Locator) => at.getByRole("slider", { name: "Position" });
+const button = (at: Locator, name: "Play" | "Pause") =>
+  at.getByRole("button", { name, exact: true });
+const place = async (at: Locator) => Number(await slider(at).inputValue());
+/** The words said to be heard now. */
+const now = (at: Locator) => at.locator(".pg-sound-cue[aria-current=true]");
+
+/**
+ * What is marked in `at` from now on, frame by frame, each change once: the words heard, and the code beside them.
+ * A test that looked now and then would miss the short ones.
+ */
+async function follow(at: Locator): Promise<() => Promise<string[]>> {
+  const seen = await at.evaluateHandle((host) => {
+    const list: string[] = [];
+    /** The editor has a shadow root of its own. */
+    const deep = (root: ParentNode, selector: string): Element[] => [
+      ...root.querySelectorAll(selector),
+      ...Array.from(root.querySelectorAll("*"), (e) =>
+        e.shadowRoot ? deep(e.shadowRoot, selector) : [],
+      ).flat(),
+    ];
+    const look = () => {
+      const texts = (selector: string) =>
+        deep(host.shadowRoot ?? host, selector)
+          .map((e) => e.textContent)
+          .join("");
+      const said = `${texts(".pg-sound-cue[aria-current=true]")} | ${texts(".cm-content .pg-linked")}`;
+      if (said !== list.at(-1)) list.push(said);
+      requestAnimationFrame(look);
+    };
+    look();
+    return list;
+  });
+  return () => seen.jsonValue();
+}
+
+async function run(page: Page, code: string): Promise<Locator> {
+  await listen(page);
+  const url = `${FULL}/sound.html`;
+  await servePage(
+    page,
+    url,
+    html(
+      `<paidia-playground id="p" language="links" base="/"><pre><code>${code}</code></pre></paidia-playground>`,
+    ),
+  );
+  await openPage(page, url);
+  const el = page.locator("#p");
+  await el.getByRole("button", { name: /^Run/ }).click();
+  await expect(button(el, "Play")).toBeVisible();
+  return el;
+}
+
+test("a press plays it, and what is heard is marked in its words and in the code", {
+  tag: "@cross-browser",
+}, async ({ page, browserName }) => {
+  const el = await run(page, "play\nalpha\nbeta\ngamma");
+  const linked = el.locator(".cm-content .pg-linked");
+  const group = el.getByRole("group", { name: "A tone for each line" });
+
+  await test.step("nothing sounds or is marked before a press, nor for a page's own click", async () => {
+    await button(el, "Play").evaluate((b: HTMLElement) => b.click());
+    await expect(button(el, "Play")).toBeVisible();
+    await expect(now(el)).toHaveCount(0);
+    expect(await heard(page)).toEqual({ opened: 0, open: 0, peak: 0, session: "auto" });
+    await expect(group.locator(".pg-sound-text")).toHaveText("play alpha beta gamma ");
+    await expect(group.locator(".pg-sound-time")).toHaveText("0:00.0 / 0:02.0");
+  });
+
+  await test.step("each line is marked in its turn, two at once where two are heard, and at the end none is", async () => {
+    const marked = await follow(el);
+    await button(el, "Play").click();
+    await expect(button(el, "Pause")).toBeFocused();
+    // Two seconds, and three before a browser without a sound device goes on in silence.
+    await expect(button(el, "Play")).toBeFocused({ timeout: 10_000 });
+    await expect(now(el)).toHaveCount(0);
+    await expect(linked).toHaveCount(0);
+    // The code is marked a moment after the words.
+    const both = [" | ", "play | play", "playalpha | playalpha", "beta | beta", "gamma | gamma"];
+    expect((await marked()).filter((said) => both.includes(said))).toEqual([...both, " | "]);
+    await expect(slider(el)).toHaveAttribute("aria-valuetext", "2 s of 2 s");
+    expect((await heard(page)).session).toBe("auto");
+    await expect.poll(async () => (await heard(page)).open).toBe(0);
+    const { opened, peak } = await heard(page);
+    expect(opened).toBe(1);
+    if (browserName === "chromium") expect(peak).toBeGreaterThan(0.5);
+  });
+
+  await test.step("the slider's keys, the words and the code go to a place, and nothing sounds for it", async () => {
+    await slider(el).focus();
+    await page.keyboard.press("Home");
+    await expect(now(el)).toHaveText("play");
+    await page.keyboard.press("PageUp");
+    expect(await place(el)).toBeGreaterThan(100);
+    await el.locator(".pg-sound-cue", { hasText: "gamma" }).click();
+    expect(await place(el)).toBe(1500);
+    await expect(slider(el)).toHaveAttribute("aria-valuetext", "1.5 s of 2 s");
+    await expect(linked).toHaveText("gamma");
+    // In the code a press goes there, and a selection does not.
+    const alpha = el.locator(".cm-line", { hasText: "alpha" });
+    const { x, y } = (await alpha.boundingBox()) as { x: number; y: number };
+    await page.mouse.move(x + 8, y + 8);
+    await page.mouse.down();
+    await page.mouse.move(x + 40, y + 8, { steps: 3 });
+    await page.mouse.up();
+    expect(await place(el)).toBe(1500);
+    await alpha.click({ position: { x: 12, y: 8 } });
+    await expect(now(el)).toHaveText(["play", "alpha"]);
+    expect((await heard(page)).opened).toBe(1);
+  });
+
+  await test.step("it goes on from there, and stands where it is paused", async () => {
+    await button(el, "Play").click();
+    await expect(now(el)).toHaveText(["beta"], { timeout: 10_000 });
+    await button(el, "Pause").click();
+    const at = await place(el);
+    expect(at).toBeGreaterThanOrEqual(1000);
+    await page.waitForTimeout(300);
+    expect(await place(el)).toBe(at);
+    await expect.poll(async () => (await heard(page)).open).toBe(0);
+  });
+
+  await test.step("a key held on Play presses it once, and the slider's keys let the sound go on", async () => {
+    const { opened } = await heard(page);
+    await slider(el).press("Home");
+    await button(el, "Play").focus();
+    for (let i = 0; i < 4; i++) await page.keyboard.down("Enter");
+    await page.keyboard.up("Enter");
+    await expect(button(el, "Pause")).toBeFocused();
+    expect(await heard(page)).toMatchObject({ opened: opened + 1, session: "playback" });
+    await slider(el).focus();
+    // Twice to the value of the last change, which Firefox does not call a change.
+    for (let i = 0; i < 2; i++) {
+      await page.keyboard.press("Home");
+      await expect.poll(() => place(el), { timeout: 10_000 }).toBeGreaterThan(100);
+    }
+    await button(el, "Pause").click();
+  });
+
+  await test.step("a press on a word leaves the page where it is", async () => {
+    await page.setViewportSize({ width: 600, height: 160 });
+    const word = el.locator(".pg-sound-cue", { hasText: "beta" });
+    await word.hover();
+    const top = await page.evaluate(() => scrollY);
+    expect(top).toBeGreaterThan(0);
+    await word.click();
+    await expect(now(el)).toHaveText("beta");
+    expect(await page.evaluate(() => scrollY)).toBe(top);
+  });
+
+  await test.step("it has no violations", async () => {
+    expect((await new AxeBuilder({ page }).include("#p").analyze()).violations).toEqual([]);
+  });
+
+  await test.step("an edit of the code takes the mark away there, and leaves the words theirs", async () => {
+    await expect(linked).toHaveCount(1);
+    await el.locator(".cm-content").click();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.type("!");
+    await expect(linked).toHaveCount(0);
+    await expect(now(el)).toHaveCount(1);
+  });
+});
+
+test("Stop ends the sound of a run that goes on", async ({ page }) => {
+  const el = await run(page, `play\nprint${"\nlonger".repeat(20)}`);
+  await button(el, "Play").click();
+  await expect(now(el)).toHaveCount(1);
+  await el.getByRole("button", { name: /^Stop/ }).click();
+  await expect(button(el, "Play")).toBeVisible();
+  await expect.poll(async () => (await heard(page)).open).toBe(0);
+  // What it gave until then is the reader's to hear.
+  await button(el, "Play").click();
+  await expect(button(el, "Pause")).toBeVisible();
+});
+
+test("a page's own sounds: one plays at a time, a new item and the element's leaving end it, and what cannot be played is told", {
+  tag: "@cross-browser",
+}, async ({ page, browserName }) => {
+  await listen(page);
+  const url = `${FULL}/sounds.html`;
+  await servePage(
+    page,
+    url,
+    html(["a", "b"].map((id) => `<paidia-output id="${id}"></paidia-output>`).join("")),
+  );
+  await openPage(page, url);
+  /** Ten seconds of silence, at a rate the page plays or not. */
+  const show = (id: string, alt: string, rate = 8000) =>
+    page.locator(`#${id}`).evaluate(
+      (out, { alt, rate }) => {
+        const bytes = new Uint8Array(44 + 80_000).fill(128);
+        const view = new DataView(bytes.buffer);
+        const name = (at: number, text: string) => bytes.set(new TextEncoder().encode(text), at);
+        name(0, "RIFF");
+        view.setUint32(4, 36 + 80_000, true);
+        name(8, "WAVEfmt ");
+        for (const [at, n] of [
+          [16, 16],
+          [24, rate],
+          [28, rate],
+          [40, 80_000],
+        ] as const)
+          view.setUint32(at, n, true);
+        for (const [at, n] of [
+          [20, 1],
+          [22, 1],
+          [32, 1],
+          [34, 8],
+        ] as const)
+          view.setUint16(at, n, true);
+        name(36, "data");
+        const base64 = btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(""));
+        const cues = [{ startMs: 0, text: `${alt}, said` }];
+        (out as HTMLElement & { items: object[] }).items = [
+          { kind: "audio/wav", id: "s", data: { base64, alt, cues } },
+        ];
+      },
+      { alt, rate },
+    );
+  await show("a", "The first");
+  await show("b", "The second");
+  const [a, b] = [page.locator("#a"), page.locator("#b")];
+  await button(a, "Play").click();
+  await expect(button(a, "Pause")).toBeVisible();
+  await button(b, "Play").click();
+  await expect(button(b, "Pause")).toBeVisible();
+  await expect(button(a, "Play")).toBeVisible();
+  await expect.poll(async () => (await heard(page)).open).toBe(1);
+
+  await show("b", "The third");
+  await expect(button(b, "Play")).toBeVisible();
+  await expect(now(b)).toHaveCount(0);
+  // Firefox takes its time to close one.
+  await expect.poll(async () => (await heard(page)).open).toBe(0);
+
+  // A browser with no room for the samples plays nothing, and may have some at the next press.
+  await page.evaluate(() => {
+    const Own = window.AudioBuffer;
+    Object.assign(window, {
+      AudioBuffer: class {
+        constructor() {
+          window.AudioBuffer = Own;
+          throw new RangeError("no room");
+        }
+      },
+    });
+  });
+  await button(b, "Play").click();
+  await expect(button(b, "Play")).toBeVisible();
+  expect(await heard(page)).toMatchObject({ open: 0, session: "auto" });
+
+  const stood = await place(a);
+  await button(a, "Play").click();
+  await expect(button(a, "Pause")).toBeVisible();
+  // The other browsers' contexts run only where there is a sound device.
+  if (browserName === "chromium") {
+    await expect.poll(() => place(a)).toBeGreaterThan(stood);
+    await page.evaluate(() => (window as unknown as { suspend(): Promise<void> }).suspend());
+    await expect(button(a, "Play")).toBeVisible();
+    await button(a, "Play").click();
+    await expect(button(a, "Pause")).toBeVisible();
+  }
+  await a.evaluate((out) => out.toggleAttribute("hidden", true));
+  await expect.poll(async () => (await heard(page)).open).toBe(0);
+  await a.evaluate((out) => out.toggleAttribute("hidden", false));
+
+  await button(a, "Play").click();
+  await expect(button(a, "Pause")).toBeVisible();
+  await a.evaluate((out) => out.remove());
+  await expect.poll(async () => (await heard(page)).open).toBe(0);
+
+  await show("b", "Too slow", 4000);
+  await expect(b.locator(".pg-item-sound")).toHaveText("Too slowToo slow, said");
+  await expect(b.getByRole("button")).toHaveCount(0);
+});

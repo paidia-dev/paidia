@@ -52,7 +52,8 @@ const items = HOSTILE.flatMap((text) => [
   { kind: "application/vnd.playground.file+json", data: { name: text, base64: "" } },
   { kind: "text/html", data: text },
   { kind: "image/svg+xml", data: text },
-  { kind: "audio/wav", data: text, text },
+  { kind: "audio/flac", data: text, text },
+  { kind: "audio/wav", data: { base64: "", alt: text, cues: [{ startMs: 0, text }] } },
   {
     kind: "application/vnd.playground.trace+json",
     data: {
@@ -296,7 +297,7 @@ test("an image of pixels has its box before it decodes, its name, and its text w
 test("an item whose kind nothing here draws shows its text, in the pane and in a page without scripts (D211)", {
   tag: "@cross-browser",
 }, async ({ page }) => {
-  const wave = { kind: "audio/wav", data: "", text: `a beep\n${HOSTILE[1]}` };
+  const wave = { kind: "audio/flac", data: "", text: `a beep\n${HOSTILE[1]}` };
   const own = { kind: "application/vnd.acme.sound+json", data: {}, text: "a hum" };
   await servePage(
     page,

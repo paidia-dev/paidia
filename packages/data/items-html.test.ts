@@ -147,6 +147,20 @@ describe("itemsToHtml", () => {
     expect(table({ columns: [], rows })).toContain("<tr><td></td><td></td><td>NULL</td></tr>");
   });
 
+  test("a sound is what is heard and what is said, its spaces and line breaks kept (D258)", () => {
+    const sound = (data: object) =>
+      itemsToHtml([
+        { kind: "audio/wav", data: { base64: "UklGRiQAAABXQVZF", alt: "A <song>", ...data } },
+      ]);
+    const alt = '<p class="pg-sound-alt" dir="auto">A &lt;song&gt;</p>';
+    expect(sound({})).toBe(`<div class="pg-item pg-item-sound">${alt}</div>`);
+    const cues = [{ startMs: 0, text: "La " }, { startMs: 1 }, { startMs: 2, text: "<li>\n" }];
+    expect(sound({ cues })).toBe(
+      `<div class="pg-item pg-item-sound">${alt}<p class="pg-sound-text" dir="auto">` +
+        "La &lt;li&gt;\n</p></div>",
+    );
+  });
+
   test("a state is its groups, each value with its name and note, and with what it was where it changed (D256)", () => {
     const data = {
       groups: [
@@ -318,7 +332,7 @@ describe("itemsToHtml", () => {
       "text/html",
       "image/svg+xml",
       "application/vnd.acme.thing+json",
-      "audio/wav",
+      "audio/flac",
     ])
       expect(itemsToHtml([{ kind, data: "<b>", text: "a <beep>" }])).toBe(
         '<pre class="pg-item pg-item-text">a &lt;beep&gt;</pre>',

@@ -1898,6 +1898,7 @@ The host validates every item, and treats every string as text, never as markup.
 | `image/svg+xml` | `string` | [a drawing](#svg) |
 | `image/png`, `image/jpeg`, `image/webp` | `{ base64, alt, width?, height? }` | [an image of pixels](#images-of-pixels) |
 | `application/mathml+xml` | `{ mathml, alt }` | [a formula](#formulas) |
+| `audio/wav` | `{ base64, alt, cues? }` | [a sound](#sounds) that the reader plays, with what is said in it |
 | `application/vnd.playground.file+json` | `{ name, base64 }` | [a file](#files-for-the-reader) that the reader can save |
 | `application/vnd.playground.trace+json` | `{ steps: { title?, range?, items }[], more? }` | [the steps of a run](#the-steps-of-a-run), under a slider |
 | `application/vnd.playground.canvas+json` | `{ width, height, alt }` | the canvas of a run (§5.2.2), which the host makes itself. Where no program draws on it, as in a stored result, its words. A worker sends one only where nothing can draw, as under Node.js: its words |
@@ -1906,7 +1907,7 @@ The host validates every item, and treats every string as text, never as markup.
 
 #### Links between an output and the code
 
-An item's `source`, a mapping's `to`, the `range` of a tree or graph node or of a state's cell, and a table's `ranges` link the output to
+An item's `source`, a mapping's `to`, the `range` of a tree or graph node, of a state's cell or of a sound's cue, and a table's `ranges` link the output to
 the document. While the pointer is on that part of the output (or it has focus), the editor marks the range, and
 a click scrolls to it.
 
@@ -2091,6 +2092,39 @@ media type beside it. A host cleans the name. It takes the last part of a path, 
 invisible characters, replaces what a file system refuses, and cuts at 80 characters. The kit reports a name
 that a host would change.
 
+#### Sounds
+
+A tune, a recording, words that are read aloud. It plays when the reader presses Play, and never by itself.
+
+```ts
+{
+  base64: string;     // a WAV file, in the standard alphabet with its padding
+  alt: string;        // what is heard, in words; not empty
+  cues?: {            // in the order in which they begin
+    startMs: number;  // from the start of the sound
+    endMs?: number;   // without it, the cue lasts until the next one begins, and the last one to the end
+    range?: Range;    // the part of the document that is heard then
+    text?: string;    // what is said or sung then
+  }[];
+}
+```
+
+- **The file** holds PCM of 8, 16, 24 or 32 bits or floating point of 32 or 64, in one or two channels, at 8,000 to
+  96,000 samples a second. The host shows another one as its words alone, and the kit reports it. No compressed kind
+  is taken: decode a recording in the worker, and send its samples.
+- **`alt`** is shown above the sound and names it. Say what is heard, not that something is.
+- **`cues`** tie the sound to the document and to words. While the sound plays, the host marks the `range` and the
+  `text` of each cue that is heard, and a press on either goes there. Cues that have an `endMs` may overlap, as the
+  notes of a chord do. They only mark: nothing in them changes what is heard.
+- **The transcript** is the texts of all cues, one after the other as they are. So a text brings its own space or line
+  break: `"Good "`, `"morning.\n"`. Send one with every recording of speech, for who cannot hear it.
+
+`base64` has at most 12,582,912 characters (`MAX_SOUND_DATA_LENGTH`), which is 9 MiB of file: 98 seconds of 16 bits
+in one channel at 48,000 samples a second, or seven minutes at 11,025. There are at most 10,000 cues
+(`MAX_SOUND_CUES`), whose texts have at most 1,000 characters each (`MAX_CUE_TEXT_LENGTH`).
+
+`wavFile(samples, rate)` of `@paidia/worker` makes a file of samples, and `soundItem(wav, alt, cues?)` the item.
+
 #### The state of a program
 
 Named values in groups: the registers of a processor and its stack, the environment and the store of an abstract
@@ -2210,6 +2244,7 @@ Then:
 | code | its text as a block of its own: a line break ends it |
 | table | tab-separated rows, the columns first; a cell without a value as the table's `null`, or empty |
 | formula | its `alt`, as a line |
+| sound | its `alt`, as a line, then the texts of its cues, one after the other |
 | trace | for each step a line `Step n of N: title` (the line `Step n of N` without a title), then its items as they print alone; at the end `The run has more steps than these.` where there is `more` |
 | tree | one label a line, indented two spaces a level, for the first 64 levels; a deeper label is indented as they are |
 | graph | `a -> b label` for each edge (the first line of the nodes' labels, or ids; the edge's label on one line), then the label of each node that no edge touches or whose label has several lines |
@@ -2428,6 +2463,7 @@ none. Each later addition adds its row.
 | images of pixels | the kinds `image/png`, `image/jpeg` and `image/webp` (§5.3) | the kinds by `kinds` (§4.1) | lists none of them, so is sent none | sends none |
 | formulas | the kind `application/mathml+xml` (§5.3) | the kind by `kinds` (§4.1) | as for the images of pixels | sends none |
 | files for the reader | the kind `application/vnd.playground.file+json` (§5.3) | the kind by `kinds` (§4.1) | as for the images of pixels | sends none |
+| sounds | the kind `audio/wav` (§5.3) | the kind by `kinds` (§4.1) | as for the images of pixels | sends none |
 | the state of a program | the kind `application/vnd.playground.state+json` (§5.3) | the kind by `kinds` (§4.1) | as for the images of pixels | sends none |
 | the steps of a run | the kind `application/vnd.playground.trace+json` (§5.3) | the kind by `kinds` (§4.1) | as for the images of pixels | sends none |
 | a canvas | the request `playground/canvas` and the notification `playground/canvasState`, worker to host, the notification `playground/canvasEvents`, host to worker, all during a produce (§5.2.2); `self.playground.canvas(request)` and `self.playground.picture(request, bitmap)` (§3.1); the kind `application/vnd.playground.canvas+json` (§5.3) | host feature `canvas`; the kind by `kinds` (§4.1) | names none: the package draws a still picture. Lists no such kind, so is sent none | asks for none |

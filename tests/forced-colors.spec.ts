@@ -14,6 +14,8 @@ test.use({
   viewport: { width: 900, height: 2400 },
 });
 
+/** Four samples of silence, 8000 a second. */
+const WAV = "UklGRiwAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQgAAAAAAAAAAAAAAA==";
 const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 3 } };
 const at = { range, message: "a problem" };
 /** One of each kind: a new kind fails the type check until it is here. */
@@ -56,6 +58,7 @@ const ITEMS: { [K in keyof typeof KINDS]: KindData<K> } = {
   "application/vnd.playground.file+json": { name: "report.txt", base64: "aGVsbG8K" },
   "application/vnd.playground.canvas+json": { width: 20, height: 20, alt: "a canvas" },
   "application/mathml+xml": { mathml: "<math><mi>x</mi></math>", alt: "x" },
+  "audio/wav": { base64: WAV, alt: "a sound", cues: [{ startMs: 0, text: "la" }] },
   "image/svg+xml":
     '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="20"><title>A word</title><text y="15" fill="var(--pg-fg)">drawn</text></svg>',
   "image/png": { base64: "", alt: "a picture" },

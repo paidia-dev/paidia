@@ -532,6 +532,31 @@ describe.concurrent("the conformance kit", () => {
     );
   });
 
+  it("fails a sound that a page cannot play, and a cue that nobody hears (D258)", async () => {
+    // Four samples at a rate of 8000 a second, or of 4000.
+    const wav = (rate: string) =>
+      `UklGRiwAAABXQVZFZm10IBAAAAABAAEA${rate}ACABAAZGF0YQgAAAAAAAAAAAAAAA==`;
+    const played = async (data: object) =>
+      report(
+        await checkPackage(
+          await echo((s) =>
+            s.replace(
+              'kind: "text/plain", data: greeting',
+              `kind: "audio/wav", data: ${JSON.stringify({ alt: "Silence", ...data })}`,
+            ),
+          ),
+          options,
+        ),
+      );
+    expect(await played({ base64: wav("oA8AAEAfAA") })).toMatch(
+      /FAIL server:js: run on world: .*wav is shown as its words, and cannot be played: it is of 4000 samples/,
+    );
+    const cues = [{ startMs: 0 }, { startMs: 2 }];
+    expect(await played({ base64: wav("QB8AAIA+AA"), cues })).toMatch(
+      /FAIL server:js: run on world: .*wav lasts 1 ms, and cue 2 begins after that/,
+    );
+  });
+
   it("fails a canvas with no words, and one with no image to show in its place (D203)", async () => {
     const kind = "application/vnd.playground.canvas+json";
     const drawn = async (alt: string, ...kinds: string[]) => {

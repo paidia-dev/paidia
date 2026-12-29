@@ -1,6 +1,6 @@
 /**
  * What an output holds that a reader can save (docs/plan.md D194), as files: a file the program
- * handed over, an image, a table as CSV. One is saved as it is; several go in one ZIP, for a browser
+ * handed over, an image, a sound, a table as CSV. One is saved as it is; several go in one ZIP, for a browser
  * asks the reader before it saves a second file by itself.
  */
 import { bytesOf } from "../../data/base64.ts";
@@ -27,6 +27,7 @@ const SAVED: Readonly<Record<string, { ending: string; data(data: unknown): Save
       ending: "csv",
       data: (data) => tableCsv(data as Table),
     },
+    "audio/wav": { ending: "wav", data: (data) => bytesOf((data as Base64).base64) },
     [FILE]: { ending: "", data: (data) => bytesOf((data as Base64).base64) },
   };
 

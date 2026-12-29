@@ -4,10 +4,11 @@ For a site's author who has to say how a page meets WCAG 2.2, at levels A and AA
 have to do, what fails, and which test holds each claim.
 
 - **The claim is yours.** WCAG is claimed for whole pages, and a playground is a part of one.
-- **What to claim.** Of the 38 criteria that apply, a playground meets 30, meets 3 in part, and
+- **What to claim.** Of the 40 criteria that apply, a playground meets 32, meets 3 in part, and
   5 have no test.
 - **What fails.** A page that shows one of these does not meet the criterion. Avoid it, or name it in your statement:
   - a picture in SVG with no `<title>`: it is named after its output, not by what it shows (1.1.1);
+  - a recording of speech whose cues have no text, for that is its transcript (1.2.1);
   - a program that asks for a line: the reader cannot extend its time (2.2.1);
   - an output that grows while a screen reader is on: what is said of it depends on the browser (4.1.3).
 - **How it is checked.** Tests press the keys and run axe-core in Chromium, Firefox and WebKit, with
@@ -60,6 +61,7 @@ print(number * number)</code></pre>
 
 - Show pictures whose package gives them a `<title>`, or an `alt` with words, or say beside the playground what they show (1.1.1). A
   picture may also hold words of its own (1.4.5).
+- Give a recording of speech the words that are said, as the texts of its cues ([protocol.md](protocol.md#sounds)) (1.2.1).
 - Offer the input before Run (`inputs="stdin"`): that field has no time limit (2.2.1).
 - Show a program that reads keys, not the pointer alone (2.1.1).
 - Show no program that flashes (2.3.1), and none that makes an animated image (2.2.2).
@@ -88,11 +90,13 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 | Criterion | State | How | Tests |
 |---|---|---|---|
 | 1.1.1 Non-text Content (A) | partly | Pictures, graphs, formulas and canvases have words. An SVG with no `<title>` is named after its output, which does not say what it shows. [More](#111-non-text-content-a) | T16, T18, T22, T29, T43, T44, T61, T73 |
+| 1.2.1 Audio-only and Video-only (Prerecorded) (A) | met | Above a sound stands what is heard, in words, and below it what is said in it, which its author must give. [More](#121-audio-only-and-video-only-prerecorded-a) | T115, T117 |
 | 1.3.1 Info and Relationships (A) | met | Fields have labels; tabs, groups and lists have their roles. [More](#131-info-and-relationships-a) | T3, T12, T20, T28, T29, T45, T48, T56, T60, T77, T78, T79, T83, T95 |
 | 1.3.2 Meaningful Sequence (A) | not tested | The toolbar, the code and the outputs are drawn in the order they are read in. | |
 | 1.3.3 Sensory Characteristics (A) | not tested | The playground's texts name a control by its word, never by its place or shape. | |
 | 1.3.4 Orientation (AA) | not tested | Nothing depends on how the screen is turned. | |
 | 1.4.1 Use of Color (A) | met | What a colour says, a word, a sign or a line says too. [More](#141-use-of-color-a) | T3, T23, T25, T37, T42, T43, T45, T48 |
+| 1.4.2 Audio Control (A) | met | No sound begins without a press on its Play, which then says Pause. One plays at a time. | T115, T116, T117 |
 | 1.4.3 Contrast (Minimum) (AA) | met | Text reaches 4.5:1 on each ground it stands on, in the default look and each preset. [More](#143-contrast-minimum-aa) | T1, T25, T34, T35, T41, T45, T82, T92 |
 | 1.4.4 Resize Text (AA) | met | Text grows with the page's. At 200 % no word is cut. [More](#144-resize-text-aa) | T26, T85, T108 |
 | 1.4.5 Images of Text (AA) | met | A playground draws its own words as text. The words in a program's picture can be read on a narrow screen: `Full size` above it shows it as large as it was made. | T26 |
@@ -100,11 +104,11 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 | 1.4.11 Non-text Contrast (AA) | met | The status icon, the focus ring, the borders of the editor's fields and the lines that mark a text reach 3:1. [More](#1411-non-text-contrast-aa) | T34, T35, T36, T87, T109 |
 | 1.4.12 Text Spacing (AA) | met | With the spacing the criterion asks for, no word is cut, 1000 and 320 px wide (tested in English). | T26 |
 | 1.4.13 Content on Hover or Focus (AA) | met | Escape closes the editor's tooltip, which stays while the pointer is on it, and the detail of a term in an output, which is drawn below the item or at the lower edge of its output. The pointer need not move. | T33, T49, T97 |
-| 2.1.1 Keyboard (A) | met | The controls, the editor, tabs, lists, terms and sliders work by key. A program that reads the pointer alone does not. [More](#211-keyboard-a) | T1, T3, T6, T9, T16, T26, T28, T33, T43, T45, T52, T56, T60, T61, T69, T71, T75, T81, T84, T89, T90, T91 |
+| 2.1.1 Keyboard (A) | met | The controls, the editor, tabs, lists, terms and sliders work by key. A program that reads the pointer alone does not. [More](#211-keyboard-a) | T1, T3, T6, T9, T16, T26, T28, T33, T43, T45, T52, T56, T60, T61, T69, T71, T75, T81, T84, T89, T90, T91, T115 |
 | 2.1.2 No Keyboard Trap (A) | met | Escape, then Tab, leaves the editor, and its description says so. [More](#212-no-keyboard-trap-a) | T1, T6, T10, T71, T81, T90 |
 | 2.1.4 Character Key Shortcuts (A) | met | No control takes a bare letter as its key: a letter typed in the code is text. A program that draws hears letters only while its canvas has the focus. | T7, T40, T71 |
 | 2.2.1 Timing Adjustable (A) | partly | A program that asks for a line waits ten minutes. Then its own time limit counts and a note says so, but the reader cannot extend it. | T39 |
-| 2.2.2 Pause, Stop, Hide (A) | met | Stop ends a run. What moves by itself has a Pause button, but for an animated image. [More](#222-pause-stop-hide-a) | T30, T70, T72, T75 |
+| 2.2.2 Pause, Stop, Hide (A) | met | Stop ends a run. What moves by itself has a Pause button, but for an animated image. [More](#222-pause-stop-hide-a) | T30, T70, T72, T75, T115 |
 | 2.3.1 Three Flashes or Below Threshold (A) | not tested | The playground draws nothing that flashes. A program can. | |
 | 2.4.3 Focus Order (A) | met | What opens gives the focus back; what goes away gives it to the next control in the same playground. [More](#243-focus-order-a) | T3, T11, T16, T30, T31, T52, T81, T96, T98, T102, T103, T105, T106, T107, T110, T111, T112, T113, T114 |
 | 2.4.4 Link Purpose (In Context) (A) | met | A problem's code that is a link names the host it opens. | T23, T24 |
@@ -113,7 +117,7 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 | 2.4.11 Focus Not Obscured (Minimum) (AA) | not tested | A playground fixes nothing over the page. The detail of a term at the lower edge of a long output does not cover the term that the keyboard is on (T97). Filling the window, it keeps the focus inside (T10). | |
 | 2.5.2 Pointer Cancellation (A) | met | A press counts when it is released on the button it began on. | T17 |
 | 2.5.3 Label in Name (A) | met | The name of a button holds the words it shows. | T5, T38 |
-| 2.5.7 Dragging Movements (AA) | met | The sliders for the width of a drawn web page and for the steps of a run also take a press on their track, and the arrow keys. | T69, T75 |
+| 2.5.7 Dragging Movements (AA) | met | The sliders for the width of a drawn web page, for the steps of a run and for a sound also take a press on their track, and the arrow keys. | T69, T75, T115 |
 | 2.5.8 Target Size (Minimum) (AA) | met | The playground's own buttons and fields are at least 24 by 24 px, and at least 44 px tall under a finger. [More](#258-target-size-minimum-aa) | T25, T26, T27, T43, T75, T86, T93, T94, T100, T101 |
 | 3.1.2 Language of Parts (AA) | met | The playground's own words name their language where it is not the page's, and a web page that a program made keeps the language it names. What a compiler or a program prints names none ([below](#known-limits)). | T15, T68 |
 | 3.2.1 On Focus (A) | met | Focus on the code loads the editor, which takes the focus over. | T4 |
@@ -123,11 +127,11 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 | 3.3.2 Labels or Instructions (A) | met | The code's field says its keys, and each input field has a label. | T1, T6, T20, T21 |
 | 3.3.3 Error Suggestion (AA) | met | The fixes that the language's server offers are listed at the cursor. | T32 |
 | 3.3.4 Error Prevention (Legal, Financial, Data) (AA) | met | Reset can be undone: the same button brings the reader's text back. | T16 |
-| 4.1.2 Name, Role, Value (A) | met | Controls, fields, tabs, terms and the parts of an output that link to the code have a name, a role and a state. [More](#412-name-role-value-a) | T5, T6, T28, T33, T43, T46, T56, T68, T69, T71, T73, T75, T76, T81 |
+| 4.1.2 Name, Role, Value (A) | met | Controls, fields, tabs, terms and the parts of an output that link to the code have a name, a role and a state. [More](#412-name-role-value-a) | T5, T6, T28, T33, T43, T46, T56, T68, T69, T71, T73, T75, T76, T81, T115 |
 | 4.1.3 Status Messages (AA) | partly | The start, end and failure of a run and the results of a press are said, and the focus stays. What is said of a growing output depends on the browser ([below](#known-limits)). [More](#413-status-messages-aa) | T2, T9, T14, T16, T18, T20, T53, T54, T60, T73, T75, T90, T102, T104 |
 
-**Not on the list**, as a playground has none of it or it is the page's own: 1.2.1 to 1.2.5, 1.3.5,
-1.4.2, 2.4.1, 2.4.2, 2.4.5, 2.5.1, 2.5.4, 3.1.1, 3.2.3, 3.2.6, 3.3.7 and 3.3.8.
+**Not on the list**, as a playground has none of it or it is the page's own: 1.2.2 to 1.2.5, 1.3.5,
+2.4.1, 2.4.2, 2.4.5, 2.5.1, 2.5.4, 3.1.1, 3.2.3, 3.2.6, 3.3.7 and 3.3.8.
 
 ## The criteria in detail
 
@@ -140,6 +144,12 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 - **A formula** is named by its words.
 - **An SVG** has the text of its own `<title>`. One that has none is named after its output, which does not say what it shows: this part
   fails.
+
+### 1.2.1 Audio-only and Video-only (Prerecorded) (A)
+
+- **What is heard** stands above the sound and names it. A package cannot leave it out.
+- **What is said** stands below the sound, as the texts of its cues. A copy as text, a printed page and a page without scripts have it too.
+- **While it plays,** the words said now have a line under them, and their place in the code is marked. Nothing scrolls by itself.
 
 ### 1.3.1 Info and Relationships (A)
 
@@ -189,8 +199,9 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 - **What is wider than its output** (a table, a graph, a formula, a picture at its full size) is a tab stop while it is, and the arrow keys
   scroll it. So is an output longer than its pane.
 - **Buttons:** the heads and the pages of a long table, and the number of a note on a line, which Tab reaches from the code.
-- **Sliders:** the width of a drawn web page, and the steps of a run. The second has the keys a slider has (arrows, Home, End, Page Up and
-  Down), and nothing takes one from the page.
+- **Sliders:** the width of a drawn web page, the steps of a run and the place in a sound. The last two have the keys a slider has (arrows,
+  Home, End, Page Up and Down), and nothing takes one from the page. A press on the words of a sound, or on their place in the code, only
+  goes where the slider goes too, so the words are no tab stops.
 - **A canvas** whose program reads keys is a tab stop while it runs. A program that reads the pointer alone cannot be used by key.
 - **A completion with places to fill:** Tab goes through them, and Shift+Tab back.
 
@@ -207,6 +218,7 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 - The output grows and the status icon turns only during a download or a run, and Stop ends a run.
 - A playground that starts by itself keeps Stop, whatever a fence's `toolbar` says.
 - The steps of a run never move by themselves.
+- A sound marks its words and the code while it plays, and Pause stops it.
 - The editor's cursor blinks while the editor has the focus.
 - A web page that a program made has a Pause button above it while something in it moves by itself for more than five seconds.
 - A program's canvas has it from the start, stands still while it is out of view, and starts paused for a reader who asks for reduced
@@ -236,7 +248,7 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 - **24 by 24 px, and 44 px tall under a finger:** the buttons and fields of the toolbar, of an exercise, of an output and of its input, the
   tabs, the menus and a `<paidia-control>`.
 - **24 px high, 44 px under a finger:** a line of the completion list, of the list of places and of problems, the row of a file beside the
-  code, and the slider of a trace and of a page's width.
+  code, and the slider of a trace, of a sound and of a page's width.
 - **24 px high, under a finger too:** the editor's own. These are the line that unfolds the hidden code before the reader's (44 px on `plain` and
   `none`), and the fields, buttons and choices of the search panel (Ctrl/⌘+F).
 - **Smaller, as the criterion allows:** the head of a column that sorts may be 23 px high, and passes by the distance to the next target. A
@@ -256,6 +268,8 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 - **The number of a note on a line** is a button, "Note 1", and the text it opens a dialog of the same name.
 - **The frame of a web page** is named by the page's title, else by the title of its output, as that of a package's renderer is.
 - **The steps of a run** are a native slider with a name and, once the reader settles, the words of its step as its value.
+- **A sound** is a group named by what is heard, with a button and a slider in it. The slider's value says the time and the length once the
+  reader settles, never at each second.
 - **A program's canvas** is an image named by its description, and an application while it takes keys.
 
 ### 4.1.3 Status Messages (AA)
@@ -405,3 +419,6 @@ A change to one of these changes the rows that name it. "Three" is Chromium, Fir
 | T112 | `tests/focus.spec.ts` | a foreign text on which the reader pressed Run runs again by the next key, however that ended (D185) | three |
 | T113 | `tests/focus.spec.ts` | Space presses Run again a while after the last character, and not between two words (D185) | three |
 | T114 | `tests/focus.spec.ts` | a key on Send agrees for the text that the question was raised for, and for no foreign one that came since (D158) | three |
+| T115 | `tests/sound.spec.ts` | a press plays it, and what is heard is marked in its words and in the code | three |
+| T116 | `tests/sound.spec.ts` | Stop ends the sound of a run that goes on | Chromium |
+| T117 | `tests/sound.spec.ts` | a page's own sounds: one plays at a time, a new item and the element's leaving end it, and what cannot be played is told | three |

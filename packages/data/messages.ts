@@ -324,6 +324,14 @@ export interface Messages {
   traceMore: string;
   /** Under the list of steps that a static copy holds, when it holds the first ones only: {count} of {total} steps. Two numbers. @max 70 */
   traceShown: string;
+  /** Button that plays a sound: a tune, a recording, spoken words. While it plays, the button says `soundPause`. @max 14 */
+  soundPlay: string;
+  /** Button that stops a sound that plays where it is, so that it can go on from there; in the place of `soundPlay`. @max 14 */
+  soundPause: string;
+  /** The name of the slider that moves through a sound in time, said to a screen reader. @max 20 */
+  soundPosition: string;
+  /** Where in a sound the reader is, said to a screen reader: {at} is the time since its start, {total} how long it lasts, both as "3.2 s" or "1 min 5 s". @max 30 */
+  soundPlace: string;
   /** Under a tree that a program or the language made, when it is so deep that only its first levels are drawn: {count} is how many, 128. A sentence. @max 70 */
   treeShown: string;
   /** Shown under a file that a program hands the reader to save, where someone other than this site wrote the program (it came with a link, say). @max 70 */

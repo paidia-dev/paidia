@@ -5,6 +5,7 @@
  * and a file has as many samples as it has room for, so a small one never becomes a large one. What it does not
  * take, it names.
  */
+import { SOUND_RATES } from "../protocol/sound.ts";
 
 /** A WAV file that a page plays. */
 export interface Wav {
@@ -14,12 +15,11 @@ export interface Wav {
   /** Samples of each channel. */
   readonly frames: number;
   readonly durationMs: number;
-  /** The samples of a channel, counted from 0, each from -1 to 1. */
-  samples(channel: number): Float32Array<ArrayBuffer>;
+  /** Puts the samples of a channel, counted from 0, into `out`, each from -1 to 1. */
+  read(channel: number, out: Float32Array): void;
 }
 
-/** The rates and channels that every browser plays: those the Web Audio API asks of it, and two ears. */
-export const WAV_RATES: readonly [least: number, most: number] = [8000, 96_000];
+/** The channels that a page plays: one for each ear. */
 export const WAV_CHANNELS: number = 2;
 
 /** How a sample is read, by the format's tag (1: whole numbers, 3: floating point) and its bits. */
@@ -35,6 +35,11 @@ const SAMPLE: Readonly<Record<string, (view: DataView, at: number) => number>> =
 /** The tag of a format that is told further on in its chunk (`WAVE_FORMAT_EXTENSIBLE`). */
 const EXTENSIBLE = 0xfffe;
 
+/** The four letters of a name in the file, as the number that they are there. */
+const named = (name: string): number =>
+  [...name].reduce((number, letter) => number * 256 + letter.charCodeAt(0), 0);
+const [RIFF, WAVE, FMT, DATA] = ["RIFF", "WAVE", "fmt ", "data"].map(named);
+
 /** Louder than the loudest is the loudest, and what is no number is silence. */
 const bounded = (sample: number): number =>
   sample >= -1 && sample <= 1 ? sample : sample > 1 ? 1 : sample < -1 ? -1 : 0;
@@ -42,16 +47,17 @@ const bounded = (sample: number): number =>
 /** The file as a page plays it, else why it plays none, as "it is …" goes on. */
 export function readWav(bytes: Uint8Array): Wav | string {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
-  const name = (at: number) => String.fromCharCode(...bytes.subarray(at, at + 4));
-  if (name(0) !== "RIFF" || name(8) !== "WAVE") return "no WAV file";
+  if (bytes.length < 12 || view.getUint32(0) !== RIFF || view.getUint32(8) !== WAVE)
+    return "no WAV file";
   /** How the samples are: the bytes of one, and what reads it. */
   let format:
     | { rate: number; channels: number; width: number; read: (typeof SAMPLE)[string] }
     | undefined;
   for (let at = 12; at + 8 <= bytes.length; ) {
     const body = at + 8;
+    const name = view.getUint32(at);
     const size = view.getUint32(at + 4, true);
-    if (name(at) === "fmt " && size >= 16 && body + 16 <= bytes.length) {
+    if (name === FMT && size >= 16 && body + 16 <= bytes.length) {
       let tag = view.getUint16(body, true);
       if (tag === EXTENSIBLE && size >= 26 && body + 26 <= bytes.length)
         tag = view.getUint16(body + 24, true);
@@ -63,14 +69,14 @@ export function readWav(bytes: Uint8Array): Wav | string {
         return `in a format that is not played (${tag}, ${bits} bits): write PCM of 8, 16, 24 or 32 bits, or floating point of 32 or 64`;
       if (channels < 1 || channels > WAV_CHANNELS)
         return `of ${channels} channels: one or ${WAV_CHANNELS} are played`;
-      const [least, most] = WAV_RATES;
+      const [least, most] = SOUND_RATES;
       if (rate < least || rate > most)
         return `of ${rate} samples a second: ${least} to ${most} are played`;
       const width = bits / 8;
       if (view.getUint16(body + 12, true) !== channels * width)
         return "damaged: its samples are not as long as it says";
       format = { rate, channels, width, read };
-    } else if (name(at) === "data") {
+    } else if (name === DATA) {
       if (!format) return "damaged: its samples come before their format";
       const { rate, channels, width, read } = format;
       const block = channels * width;
@@ -82,11 +88,9 @@ export function readWav(bytes: Uint8Array): Wav | string {
         channels,
         frames,
         durationMs: (frames / rate) * 1000,
-        samples(channel) {
-          const out = new Float32Array(frames);
+        read(channel, out) {
           const from = body + channel * width;
           for (let i = 0; i < frames; i++) out[i] = bounded(read(view, from + i * block));
-          return out;
         },
       };
     }

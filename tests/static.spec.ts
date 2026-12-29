@@ -779,7 +779,7 @@ const readItems = (page: Page, phase: Phase) =>
       : host.shadowRoot?.querySelector(".pg-output");
     if (!pane) throw new Error("no output");
     const words =
-      "plainly boldly redly dimly slanted complained mistaken doubtful holding breaking because wanted gotten rooted branched leafed headed celled coded filed.csv lastly";
+      "plainly boldly redly dimly slanted complained mistaken doubtful holding breaking because wanted gotten rooted branched leafed headed celled coded filed.csv hummed spoken sung lastly";
     const walker = document.createTreeWalker(pane, NodeFilter.SHOW_TEXT);
     const found: Record<string, object> = {};
     const from = host.getBoundingClientRect();

@@ -12,6 +12,7 @@
  * - `blocksIn()` cuts a long text into blocks of whole lines, and `frame()` waits for the next frame.
  * - `buttonNames()` gives a button its class and its part.
  * - `showLabel()` shows one of several labels that a button holds.
+ * - `pressedOnce()` keeps a key held down from pressing a button again and again.
  * - `turning()` makes a button one that its press turns into the way back (D171).
  * - `drawnIn()`, `inside()`, `groundAt()` and `isOver()` read the tree as it is drawn, through slots and
  *   shadow roots: what an element is in, the colour behind it, and whether an event is in something shown over it.
@@ -302,6 +303,13 @@ export function showLabel(label: HTMLElement, shown: boolean): void {
   set(label, "aria-hidden", shown ? undefined : "true");
 }
 
+/** A key held down on `button` presses it once: Enter clicks at each repeat, Space as it is released. */
+export function pressedOnce(button: HTMLElement): void {
+  button.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && event.repeat) event.preventDefault();
+  });
+}
+
 /**
  * Makes `button`, which holds the labels `first` and `back`, one whose press makes it the way back
  * (D171, D172): Reset, then Undo reset; "Use the solution", then Undo. It stays the same element, so
@@ -322,9 +330,7 @@ export function turning(
   let byPress = false;
   showLabel(back, false);
   // Nor does a key held down press what the button has become.
-  button.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" && event.repeat) event.preventDefault();
-  });
+  pressedOnce(button);
   return {
     get turned() {
       return turned;

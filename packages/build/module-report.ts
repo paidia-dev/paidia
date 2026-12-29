@@ -35,6 +35,7 @@ const VIEW_OF: Record<KnownKind, string | undefined> = {
   "application/mathml+xml": "view-formula",
   "application/vnd.playground.state+json": "view-state",
   "application/vnd.playground.trace+json": "view-trace",
+  "audio/wav": "view-sound",
   "image/svg+xml": "view-svg",
   "image/png": "view-image",
   "image/jpeg": "view-image",

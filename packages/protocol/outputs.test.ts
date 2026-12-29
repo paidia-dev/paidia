@@ -21,6 +21,7 @@ import {
 import { validateItems } from "./items.ts";
 import { itemsToText } from "./items-text.ts";
 import { is, validate } from "./schema.ts";
+import { MAX_CUE_TEXT_LENGTH, MAX_SOUND_CUES, MAX_SOUND_DATA_LENGTH, SOUND_KIND } from "./sound.ts";
 import {
   MAX_STATE_CELLS,
   MAX_STATE_GROUPS,
@@ -121,10 +122,10 @@ describe("items", () => {
   });
 
   it("takes a kind of a later version where the item has a text, which every copy as text shows (D211)", () => {
-    const wave = { kind: "audio/wav", data: { base64: "" }, text: "a beep" };
+    const wave = { kind: "audio/flac", data: { base64: "" }, text: "a beep" };
     expect(checkItem(wave)).toBe(wave);
     expect(itemsToText([wave])).toBe("a beep\n");
-    expect(checkItem({ ...wave, text: undefined })).toContain("audio/wav is no kind this version");
+    expect(checkItem({ ...wave, text: undefined })).toContain("audio/flac is no kind this version");
     expect(typeof checkItem({ ...wave, kind: "a beep" })).toBe("string");
     expect(ok({ kind: TRACE_KIND, data: { steps: [{ items: [wave] }] } })).toBe(true);
     // A kind with a text form of its own keeps it.
@@ -376,6 +377,51 @@ describe("the state of a program (D256)", () => {
     expect(groups(1, { layout: "row", cells: [] })).toBe("string");
     expect(groups(MAX_STATE_GROUPS, { cells: [] })).toBe("object");
     expect(groups(MAX_STATE_GROUPS + 1, { cells: [] })).toBe("string");
+  });
+});
+
+describe("a sound (D258)", () => {
+  // The head of a WAV file of the length that `byte` begins.
+  const wav = (byte: number, form = "WAVE") =>
+    Buffer.from(
+      ["RIFF", String.fromCharCode(byte, 0, 255, 1), form, "fmt \u0010\0"].join(""),
+      "latin1",
+    ).toString("base64");
+  const sound = (data: object) =>
+    checkItem({ kind: SOUND_KIND, data: { base64: wav(36), alt: "A tone", ...data } });
+  const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 3 } };
+
+  it("is a WAV file with words, and cues in the order in which they begin", () => {
+    for (const byte of [0, 36, 255]) expect(typeof sound({ base64: wav(byte) })).toBe("object");
+    const cues = [{ startMs: 0, endMs: 9.5, range, text: "do " }, { startMs: 5 }, { startMs: 5 }];
+    expect(typeof sound({ cues })).toBe("object");
+    expect(sound({ base64: wav(36, "WEBP") })).toMatch(/begin as a WAV file/);
+    expect(sound({ alt: "" })).toMatch(/^data\.alt: shorter/);
+    expect(sound({ cues: [{ startMs: 5 }, { startMs: 4 }] })).toBe(
+      "data: cue 2 begins before the one above it",
+    );
+    expect(sound({ cues: [{ startMs: 5, endMs: 4 }] })).toBe("data: cue 1 ends before it begins");
+    for (const bad of [{}, { startMs: -1 }, { startMs: 0, range: 3 }, { startMs: 0, text: 3 }])
+      expect(typeof sound({ cues: [bad] }), JSON.stringify(bad)).toBe("string");
+  });
+
+  it("is, as text, what is heard and then what is said", () => {
+    const cues = [{ startMs: 0, text: "do " }, { startMs: 5 }, { startMs: 9, text: "re" }];
+    const text = (data: object) =>
+      itemsToText([{ kind: SOUND_KIND, data: { base64: wav(36), alt: "A scale", ...data } }]);
+    expect([text({ cues }), text({})]).toEqual(["A scale\ndo re\n", "A scale\n"]);
+  });
+
+  it("has at most the limits of its file, cues and words", () => {
+    const cues = (length: number, text = "") =>
+      typeof sound({ cues: Array.from({ length }, () => ({ startMs: 0, text })) });
+    expect([cues(MAX_SOUND_CUES), cues(MAX_SOUND_CUES + 1)]).toEqual(["object", "string"]);
+    expect(cues(1, "x".repeat(MAX_CUE_TEXT_LENGTH + 1))).toBe("string");
+    const file = (length: number) => typeof sound({ base64: wav(36).padEnd(length, "A") });
+    expect([file(MAX_SOUND_DATA_LENGTH), file(MAX_SOUND_DATA_LENGTH + 4)]).toEqual([
+      "object",
+      "string",
+    ]);
   });
 });
 

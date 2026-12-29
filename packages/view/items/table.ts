@@ -56,6 +56,7 @@ export const ITEM_VIEWS: readonly ItemViewRow[] = [
     kind: "application/vnd.playground.trace+json",
     load: () => import("./view-trace.ts").then((m) => m.default),
   },
+  { kind: "audio/wav", load: () => import("./view-sound.ts").then((m) => m.default) },
   { kind: "image/svg+xml", load: () => import("./view-svg.ts").then((m) => m.default) },
   { kind: "image/png", load: () => import("./view-image.ts").then((m) => m.default) },
   { kind: "image/jpeg", load: () => import("./view-image.ts").then((m) => m.default) },

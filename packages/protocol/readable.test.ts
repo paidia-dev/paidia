@@ -247,10 +247,10 @@ describe("a manifest of a later version (D209)", () => {
 
   it("does not hold an output, a part or a worker to it either, when no word of its list is left", () => {
     const m = full();
-    Object.assign(m.outputs[0].parts[0], { kinds: ["audio/wav"], title: {} });
+    Object.assign(m.outputs[0].parts[0], { kinds: ["audio/flac"], title: {} });
     m.outputs.push(
       { id: "saved", triggers: ["save"], timeoutMs: "none" },
-      { id: "heard", triggers: ["run"], kinds: ["audio/wav"], title: {} },
+      { id: "heard", triggers: ["run"], kinds: ["audio/flac"], title: {} },
     );
     m.workers.push({ id: "later", serves: ["debug"] });
     const got = read(m);
@@ -273,7 +273,7 @@ describe("a manifest of a later version (D209)", () => {
 
   it("leaves a word out of a list, and what holds the list when nothing is left of it", () => {
     const m = full();
-    m.outputs[0].kinds.push("audio/wav");
+    m.outputs[0].kinds.push("audio/flac");
     m.outputs[0].takes = ["files"];
     m.outputs[1].triggers = ["save"];
     m.workers[0].serves.push("debug");

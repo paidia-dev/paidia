@@ -225,6 +225,15 @@ export const MODULES = {
     entry: "view/items/view-state.ts",
     reach: "page",
   },
+  "view-sound": {
+    holds:
+      "the view of a sound item (D258): the reader of its WAV file, its player, the bar with Play, the slider and the time, and the texts of its cues",
+    by: ["a sound item"],
+    loads: "item",
+    needs: ["item-host"],
+    entry: "view/items/view-sound.ts",
+    reach: "page",
+  },
   "view-trace": {
     holds:
       "the view of a trace item (D198): the slider, Back and Next, the step's place in words, and the frames of the step's items",

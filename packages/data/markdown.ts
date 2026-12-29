@@ -17,6 +17,7 @@
  *   diagnostics       a list: place, severity, message
  *   verdicts          a list: ✓, ✗ or "– Skipped:", name, message, what was expected and what came
  *   PNG, JPEG, WebP   a line with its text alternative (never the image: it has no address)
+ *   sound             a line with what is heard, then what is said as a fenced block (D258)
  *   file              a line with its name (never its content)
  *   formula           its words
  *   state             each group's title in bold, then a list of its values (D256)
@@ -26,6 +27,7 @@
 import type { Diagnostic, Item, KindData, Tree } from "../protocol/outputs.ts";
 import { applyItems } from "../protocol/items.ts";
 import { itemsToText, reasons, treeRows } from "../protocol/items-text.ts";
+import { type Sound, transcriptOf } from "../protocol/sound.ts";
 import { type State, stateLine } from "../protocol/state.ts";
 import { tableCell } from "../protocol/table-cell.ts";
 import { fileName } from "./file-name.ts";
@@ -149,6 +151,11 @@ function one(item: Item): string {
         ),
         ...(more === undefined ? [] : ["*(The run has more steps than these.)*"]),
       ].join("\n\n");
+    }
+    case "audio/wav": {
+      const sound = item.data as Sound;
+      const said = transcriptOf(sound);
+      return `*(a sound: ${inline(sound.alt)})*${said.trim() === "" ? "" : `\n\n${fenced(said, "text")}`}`;
     }
     case "application/vnd.playground.file+json": {
       const { name } = item.data as KindData<"application/vnd.playground.file+json">;

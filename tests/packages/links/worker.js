@@ -9,6 +9,8 @@
 // - a diagnostic on the second line, whose code a page describes, and one on the fourth, whose
 //   description is no link, and one per line `!{…}`, whose JSON is what it adds (D169);
 // - the run's args, if the page gave any (D52);
+// - for a first line `play`, only a sound (D258): half a second of a tone for each line, and a cue that
+//   says the line and names its place, the first one as long as two;
 // - for a line `print`, a text before all this and ten after it, one every 200 ms;
 // - steps for a renderer of its own that links (renderers/steps.js, D53).
 // Written without this repo's libraries.
@@ -19,8 +21,36 @@ function send(m) {
 function lineRange(i, line) {
   return { start: { line: i, character: 0 }, end: { line: i, character: line.length } };
 }
+/** 8000 samples of 8 bits a second, `seconds` of a tone of 440 Hz, as a WAV file in base64. */
+function tone(seconds) {
+  var samples = "";
+  for (var i = 0; i < seconds * 8000; i++)
+    samples += String.fromCharCode(128 + Math.round(100 * Math.sin((2 * Math.PI * 440 * i) / 8000)));
+  var u32 = function (n) {
+    return String.fromCharCode(n & 255, (n >> 8) & 255, (n >> 16) & 255, n >>> 24);
+  };
+  return btoa(
+    "RIFF" + u32(36 + samples.length) + "WAVEfmt " + u32(16) + "\x01\0\x01\0" + u32(8000) + u32(8000) +
+      "\x01\0\x08\0" + "data" + u32(samples.length) + samples,
+  );
+}
 function items(text) {
   var lines = text.split("\n");
+  if (lines[0] === "play")
+    return [
+      {
+        kind: "audio/wav",
+        data: {
+          base64: tone(lines.length / 2),
+          alt: "A tone for each line",
+          cues: lines.map(function (line, i) {
+            var cue = { startMs: i * 500, range: lineRange(i, line), text: line + " " };
+            if (i === 0) cue.endMs = 1000;
+            return cue;
+          }),
+        },
+      },
+    ];
   var nodes = lines.map(function (line, i) {
     return { id: "n" + i, label: line || "(empty)", range: lineRange(i, line) };
   });

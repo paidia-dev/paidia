@@ -27,6 +27,7 @@ import {
   tallyOf,
   type Tree,
 } from "../protocol/outputs.ts";
+import { type Sound, transcriptOf } from "../protocol/sound.ts";
 import type { State, StateCell } from "../protocol/state.ts";
 import type { LineMark, WordMark } from "./fence.ts";
 import { fileName } from "./file-name.ts";
@@ -485,6 +486,14 @@ function itemHtml(
         `<p class="pg-trace-place"><span class="pg-step-place">${place(0)}</span>${title(first)}</p>${body(first)}` +
         `${more === undefined ? "" : `<p class="pg-note-line">${escapeText(words.traceMore)}</p>`}</div>`
       );
+    }
+    case "audio/wav": {
+      // The row of its bar is kept by the sheet (D80): no page without scripts plays it.
+      const sound = item.data as Sound;
+      const said = escapeText(transcriptOf(sound));
+      return `<div class="pg-item pg-item-sound"><p class="pg-sound-alt" dir="auto">${escapeText(sound.alt)}</p>${
+        said.trim() && `<p class="pg-sound-text" dir="auto">${said}</p>`
+      }</div>`;
     }
     case "application/vnd.playground.file+json": {
       const { name } = item.data as KindData<"application/vnd.playground.file+json">;
