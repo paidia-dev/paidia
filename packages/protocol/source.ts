@@ -56,6 +56,7 @@ function unhashed<T extends { hash?: string | undefined }>(
 }
 
 const ofManifest = fieldsOf(manifestSchema);
+const editorFields = fieldsOf(ofManifest.editor);
 
 const FILE = {
   pattern:
@@ -152,6 +153,9 @@ export const sourceSchema = refine(
       compiled: optional(object({ path: packagePath })),
     }),
     workers: array(sourceWorker, { maxItems: 8 }),
+    editor: optional(
+      object({ ...editorFields, abbreviations: optional(unhashed(editorFields.abbreviations)) }),
+    ),
     renderers: optional(array(unhashed(itemOf(ofManifest.renderers)))),
     examples: array(
       object({

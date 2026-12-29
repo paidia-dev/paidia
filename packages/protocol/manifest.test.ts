@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import { describe, expect, it } from "vitest";
+import { abbreviationsFile } from "./abbreviations.ts";
 import { toyManifest } from "./fixtures.ts";
 import {
   downloadSize,
@@ -27,12 +28,32 @@ describe("manifest", () => {
     expect(check({ ...toyManifest(), future: { anything: 1 } })).toBe("ok");
     expect(check({ ...toyManifest(), editor: { wordChars: "-'?" } })).toBe("ok");
     expect(check({ ...toyManifest(), editor: { lineNumbers: false } })).toBe("ok");
+    const abbreviations = { path: "symbols.json", leader: "`" };
+    expect(check({ ...toyManifest(), editor: { abbreviations } })).toBe("ok");
     const typed = { quotes: ['"', "'"], indentAfter: [":", "of object"] };
     expect(check({ ...toyManifest(), editor: typed })).toBe("ok");
     const { aliases: _, ...unnamed } = toyManifest();
     expect(check(unnamed)).toBe("ok");
     expect(check({ ...toyManifest(), id: "toy-two", languageId: "toy" })).toBe("ok");
     expect(check({ ...toyManifest(), license: "NOASSERTION" })).toBe("ok");
+  });
+
+  it("takes a table of symbols whose names can be typed, and one place for the cursor in each (D260)", () => {
+    const read = (table: unknown) => {
+      const r = validate(abbreviationsFile, table);
+      return r.ok ? "ok" : formatIssues(r.issues);
+    };
+    expect(read({ to: "→", "<>": "⟨$0⟩", _: "⦅$0", "\\": "\\" })).toBe("ok");
+    expect(read({ "a b": "→" })).toMatch(/"a b" is no name/);
+    expect(read({ "": "→" })).toMatch(/"" is no name/);
+    expect(read({ p: "$0($0)" })).toMatch(/"p" has `\$0` twice/);
+    // Text that would show other code than there is (D242), and what is no line.
+    for (const symbol of ["", "\n", "\u202e", "x".repeat(65), 1])
+      expect(read({ s: symbol })).not.toBe("ok");
+    for (const leader of ["", "a", " ", "ab"])
+      expect(
+        check({ ...toyManifest(), editor: { abbreviations: { path: "s.json", leader } } }),
+      ).toMatch(/leader/);
   });
 
   it("has its unknown keys told, each with the known one it was likely meant to be (D190)", () => {

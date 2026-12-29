@@ -225,7 +225,7 @@ export async function assemble(
     }
     return entry;
   };
-  // The grammar and renderer modules are fetched by the page itself: their hashes let it check them (D51).
+  // The grammar, the symbols' names and the renderer modules are fetched by the page itself: their hashes let it check them (D51).
   const hashOf = async (path: string) => sha256(await fileIn(dir, path));
   const { $schema: _, ...written } = source;
   const manifest = {
@@ -236,6 +236,17 @@ export async function assemble(
       hash: await hashOf(source.grammar.path),
       ...(compiled ? { compiled: { ...compiled, hash: await hashOf(compiled.path) } } : {}),
     },
+    ...(source.editor?.abbreviations
+      ? {
+          editor: {
+            ...source.editor,
+            abbreviations: {
+              ...source.editor.abbreviations,
+              hash: await hashOf(source.editor.abbreviations.path),
+            },
+          },
+        }
+      : {}),
     ...(source.renderers
       ? {
           renderers: await Promise.all(

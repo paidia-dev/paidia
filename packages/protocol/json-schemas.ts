@@ -7,6 +7,7 @@
  * `playground/produce`, `playground/action`, `playground/items` and `playground/progress` have a
  * file each, and `methods.v1.json` holds every other.
  */
+import { abbreviationsFile } from "./abbreviations.ts";
 import { compiledGrammarSchema } from "./compiled-grammar.ts";
 import { l10nFile } from "./l10n.ts";
 import { manifestSchema } from "./manifest.ts";
@@ -47,6 +48,7 @@ export function jsonSchemas(): Record<string, JsonSchema> {
     "manifest.v1.json": document(`${BASE}manifest.v1.json`, manifestSchema, DEFS),
     "source.v1.json": closed(document(`${BASE}source.v1.json`, sourceSchema)),
     "compiled-grammar.v1.json": document(`${BASE}compiled-grammar.v1.json`, compiledGrammarSchema),
+    "abbreviations.v1.json": document(`${BASE}abbreviations.v1.json`, abbreviationsFile),
     "l10n.v1.json": document(`${BASE}l10n.v1.json`, l10nFile),
     "item.v1.json": document(`${BASE}item.v1.json`, item, DEFS),
     "kinds.v1.json": document(`${BASE}kinds.v1.json`, object(KINDS), DEFS),

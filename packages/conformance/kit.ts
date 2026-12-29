@@ -58,6 +58,7 @@ import { clientCapabilities } from "../core/queries/client.ts";
 import { sampleText, verifyCompiled } from "../build/grammar-compile.ts";
 import { Client, RpcError, Timeout } from "../kernel/node.ts";
 import {
+  abbreviationsFile,
   CHECKER_FAILED,
   checkItem,
   checkRemoteSpec,
@@ -90,6 +91,7 @@ import {
   settingsOf,
   type Position,
   type RemoteSpec,
+  type Schema,
   type ProduceParams,
   type ProduceResult,
   REMOTE_PROTOCOL,
@@ -462,6 +464,11 @@ export async function checkPackage(dir: string, options: KitOptions = {}): Promi
         note(`example ${e.name}`, false, `it brings ${kind}, which no output takes`);
   }
   checkReadsFiles(manifest, (ok, message) => note("files beside the code", ok, message));
+  const { abbreviations } = manifest.editor ?? {};
+  if (abbreviations) {
+    paths.add(abbreviations.path);
+    await checkFile("symbols", dir, abbreviations.path, abbreviationsFile, note);
+  }
   // The files `project` and `l10n` name (D84).
   for (const f of manifest.project?.files ?? []) paths.add(f.source);
   for (const l of Object.values(manifest.l10n ?? {})) paths.add(l.path);
@@ -554,7 +561,7 @@ export async function checkPackage(dir: string, options: KitOptions = {}): Promi
       manifest = { ...manifest, examples: manifest.examples.map(there) };
     }
   }
-  // The grammar, renderer modules, examples, project sources and translations the page fetches itself, by their hashes (D51, D84).
+  // The grammar, the symbols' names, renderer modules, examples, project sources and translations the page fetches itself, by their hashes (D51, D84).
   for (const { path, hash } of hashedFiles(manifest)) {
     const bytes = await readFile(join(dir, path)).catch(() => undefined);
     if (bytes && createHash("sha256").update(bytes).digest("hex") !== hash) {
@@ -709,32 +716,39 @@ function differences(first: VariantRecord, other: VariantRecord): string[] {
   return out;
 }
 
+type Note = (check: string, ok: boolean, message?: string) => void;
+
+/** A JSON file of the package against its schema, and `more` of what is wrong with it. */
+async function checkFile<T>(
+  check: string,
+  dir: string,
+  path: string,
+  schema: Schema<T>,
+  note: Note,
+  more: (value: T) => string[] = () => [],
+): Promise<void> {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(await readFile(join(dir, path), "utf8"));
+  } catch (error) {
+    note(check, false, `${path}: ${String(error)}`);
+    return;
+  }
+  const result = validate(schema, raw);
+  const problems = result.ok ? more(result.value) : [formatIssues(result.issues)];
+  note(check, problems.length === 0, problems.length === 0 ? undefined : problems.join("; "));
+}
+
 /**
  * The `l10n` files (D84): each is a catalogue (`l10nFile`), and names only outputs, their parts,
  * options, values, groups and examples the manifest declares, so a translation never points at
  * nothing.
  */
-async function checkTranslations(
-  dir: string,
-  manifest: Manifest,
-  note: (check: string, ok: boolean, message?: string) => void,
-): Promise<void> {
+async function checkTranslations(dir: string, manifest: Manifest, note: Note): Promise<void> {
   for (const [tag, entry] of Object.entries(manifest.l10n ?? {})) {
-    const check = `l10n ${tag}`;
-    let raw: unknown;
-    try {
-      raw = JSON.parse(await readFile(join(dir, entry.path), "utf8"));
-    } catch (error) {
-      note(check, false, `${entry.path}: ${String(error)}`);
-      continue;
-    }
-    const result = validate(l10nFile, raw);
-    if (!result.ok) {
-      note(check, false, formatIssues(result.issues));
-      continue;
-    }
-    const problems = strayTitles(manifest, result.value);
-    note(check, problems.length === 0, problems.length === 0 ? undefined : problems.join("; "));
+    await checkFile(`l10n ${tag}`, dir, entry.path, l10nFile, note, (titles) =>
+      strayTitles(manifest, titles),
+    );
   }
 }
 

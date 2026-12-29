@@ -415,6 +415,16 @@ export const editorSyntax = object({
   wordChars: optional(string({ maxLength: 16, pattern: /^[^\sA-Za-z0-9_]+$/ })),
   /** `false` for a text that nobody reads by its lines, or that has numbers of its own (D259); absent, `true`. */
   lineNumbers: optional(boolean()),
+  /** The symbols that a reader types by a name (D260): `path` is a JSON file of the package (`abbreviationsFile`). */
+  abbreviations: optional(
+    object({
+      path: packagePath,
+      /** sha256 of the file, hex: `assemble` writes it, and the host checks it before use (D51). */
+      hash: optional(sha256Field),
+      /** What begins a name; absent, `\\`. */
+      leader: optional(string({ pattern: /^[^\sA-Za-z0-9]$/ })),
+    }),
+  ),
 });
 
 /** What only an author hears of `editor`: a pair that is no bracket, and the field that is gone (D9). */
@@ -585,10 +595,11 @@ export const inputOf = ({
 
 /** The files a page itself fetches of a package that the manifest gives a hash (D51, D84). */
 export function hashedFiles(manifest: Manifest): { path: string; hash: string }[] {
-  const { grammar, renderers = [], examples, project, l10n = {} } = manifest;
+  const { grammar, editor, renderers = [], examples, project, l10n = {} } = manifest;
   return [
     grammar,
     ...(grammar.compiled ? [grammar.compiled] : []),
+    ...(editor?.abbreviations ? [editor.abbreviations] : []),
     ...renderers.map(({ module, hash }) => ({ path: module, hash })),
     ...examples.flatMap((example) => [example, inputOf(example) ?? []].flat()),
     ...(project?.files ?? []).map(({ source, hash }) => ({ path: source, hash })),

@@ -99,8 +99,8 @@ describe("the manifest's editor (D9, D227)", () => {
     syntaxExtension(
       new Proxy({}, { get: (_, field) => void (typeof field === "string" && read.push(field)) }),
     );
-    // The line numbers are the model's to turn off (model/aids.ts, D259).
-    expect([...read, "lineNumbers"].sort()).toEqual(
+    // The symbols are a feature's (D260), and the line numbers the model's to turn off (model/aids.ts, D259).
+    expect([...read, "abbreviations", "lineNumbers"].sort()).toEqual(
       Object.keys(editorSyntax.args[0] as object).sort(),
     );
   });

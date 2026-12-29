@@ -1285,6 +1285,21 @@ describe.concurrent("the kit's checks of D67", () => {
       expect(text).toContain('example "nope" is not declared');
     });
 
+    it("fails symbols whose table is no table, or changed after assembly (D260)", async () => {
+      const dir = await echo();
+      const source = JSON.parse(await readFile(join(dir, "source.json"), "utf8")) as ManifestSource;
+      const table = join(dir, "symbols.json");
+      const named = { ...source, editor: { abbreviations: { path: "symbols.json" } } };
+      await writeFile(table, '{ "a b": "→" }');
+      await assemble(dir, named);
+      const text = report(await checkPackage(dir, options));
+      expect(text).toContain('FAIL symbols: (root): "a b" is no name');
+      await writeFile(table, '{ "to": "→" }');
+      const changed = report(await checkPackage(dir, options));
+      expect(changed).toContain("ok   symbols");
+      expect(changed).toContain("FAIL file symbols.json");
+    });
+
     it("fails a project source or translation changed after assembly", async () => {
       const dir = await echo();
       await writeFile(join(dir, "project", "README.txt"), "changed");
