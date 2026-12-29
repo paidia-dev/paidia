@@ -7,7 +7,7 @@
  *   With `diff`, the text after the change (D90).
  * - **Language**: the attribute `language`, else the class `language-x` of that `<pre>`.
  * - **Beside the code**: `data-setup`, `data-prelude`, `data-tests`, `data-stdin` and `data-args` templates,
- *   `argv`, and with the attribute `notes` the `data-after` and `data-file` ones (D96).
+ *   `argv` and `variant`, and with the attribute `notes` the `data-after` and `data-file` ones (D96).
  * - **For the build alone** (D195): the attribute `data-build` and `<template data-expected>`, which
  *   `paidia pages` takes out of the page.
  *
@@ -27,6 +27,7 @@ import type { SiblingFile } from "../data/notes.ts";
 import { readArgs } from "../data/page-args.ts";
 import type { MadeFile } from "../data/prefix.ts";
 import { printable } from "../data/printable.ts";
+import { parseVariant, type VariantOption } from "../data/variant.ts";
 import { childOf, type ElementNode, isElement, parse, type Span } from "./html.ts";
 
 /** What an element's document is made of, the files beside its code and what a run gets as input. */
@@ -41,6 +42,8 @@ export interface ElementParts extends ChainPart {
   argv?: string[];
   /** Its `<template data-args>`: by an output's id, what a run of it is told (D264). */
   args?: Readonly<Record<string, unknown>>;
+  /** Its `variant`: which variants of the package may run it (D160); without it, every one. */
+  variant?: VariantOption;
 }
 
 /**
@@ -199,6 +202,8 @@ function playground(host: ElementNode, number: number, tree: number, lang: strin
   const stdin = dedented("stdin");
   const argv = attributes.get("argv");
   const args = readArgs(dedented("args") ?? "");
+  // A text that is no choice is as absent, as on the page.
+  const variant = parseVariant(attributes.get("variant") ?? "");
   const word = host.attributes.get("data-build");
   const words = word ? word.text.split(/\s+/).filter(Boolean) : [];
   const strange = words.find((w) => !BUILD.includes(w));
@@ -221,6 +226,7 @@ function playground(host: ElementNode, number: number, tree: number, lang: strin
       // With either, a run sends the arguments, if only that there are none.
       ...(argv || stdin ? { argv: splitArgv(argv ?? "") } : {}),
       ...(args ? { args } : {}),
+      ...(variant && variant !== "auto" ? { variant } : {}),
     },
     attributes,
     flag,

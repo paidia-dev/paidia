@@ -95,7 +95,10 @@ export function variantsAt(
 
 /** Whether the variants at `index` need an isolated frame, together (`requires: ["threads"]`, D160). */
 export const threadsAt = (manifest: Pick<Manifest, "workers">, index: number): boolean =>
-  variantsAt(manifest, index).some((v) => v?.requires?.includes("threads"));
+  // Its own key only: a page may have a `requires` on `Object.prototype`.
+  variantsAt(manifest, index).some(
+    (v) => v && Object.hasOwn(v, "requires") && v.requires?.includes("threads") === true,
+  );
 
 /** Whether the package runs nowhere without an isolated frame. */
 export const needsThreads = (manifest: Pick<Manifest, "workers">): boolean =>

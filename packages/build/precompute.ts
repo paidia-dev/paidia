@@ -26,6 +26,9 @@
  * that it names, as the page's Run sends them (D91, D152, D264). What an output of the package does not take of it
  * fails the build. `page.ts` reads the page.
  *
+ * Its `variant` says which of the package's variants run it, here as on the page (D160). One that leaves none fails
+ * the build, and one whose variants do not start under Node.js is left without outputs: none of another variant is written.
+ *
  * The playgrounds of a page that name one `session` (D98) run in one environment, in document
  * order (`precompute-session.ts`, D176).
  *
@@ -611,12 +614,12 @@ export class Precomputer implements PageRunner {
       };
     return packages.turn(entry.id, async () => {
       const ran = await this.#run(
-        await packages.start(entry),
+        await packages.start(entry, parts.variant),
         parts,
         uses.map((u) => u.parts),
         want,
       );
-      if (ran.spent) packages.drop(entry.id);
+      if (ran.spent) packages.drop(entry.id, parts.variant);
       return ran;
     });
   }

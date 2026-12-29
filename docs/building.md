@@ -252,6 +252,8 @@ playground, and it changes no file.
   Node.js, the page holds no code for it, or a run needs a place in the code, as an expansion at the cursor does. The command says
   how many, and why.
 - **A package that did not run by its first variant** (the build of the language that most readers get) is named too.
+- **A playground's attribute `variant`** holds here too: only the variants that it leaves run it. The command fails if it leaves
+  none. It does not know what your page's script sets with `configure({ variants })`.
 - **A language that runs only on a server** takes `--engines <dir>` or `--remote <url>` ([remote.md](remote.md)). The packages that
   the remote holds run through it, the others here.
 

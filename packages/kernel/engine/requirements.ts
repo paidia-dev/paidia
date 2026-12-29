@@ -18,7 +18,7 @@
  * Eager: the page answers what Run downloads before the engine's code is loaded (D141).
  */
 
-import type { VariantOption } from "../../data/variant.ts";
+import { type VariantOption, variantsLeft } from "../../data/variant.ts";
 import {
   type Manifest,
   type Requirement,
@@ -105,7 +105,7 @@ export interface Allowed {
 const warned = new Set<string>();
 
 /**
- * What `option` leaves of the package's variants: the one place that reads it (D160). `said`
+ * What `option` leaves of the package's variants (`variantsLeft`, D160). `said`
  * names it for a developer. Warns, once, of an index the package does not have, and of an option
  * that leaves nothing. `undefined` for a package that runs only on a remote: it has no variant to
  * leave out.
@@ -117,12 +117,7 @@ export function allowedBy(
 ): Allowed | undefined {
   if (manifest.workers.every((w) => w.variants.length === 0)) return undefined;
   const count = variantCount(manifest);
-  const indices = Array.from({ length: count }, (_, index) => index).filter((index) =>
-    typeof option === "string"
-      ? option === "auto" ||
-        requiresAt(manifest, index).includes("threads") === (option === "threads")
-      : option.includes(index),
-  );
+  const indices = variantsLeft(manifest, option);
   const unknown = typeof option === "string" ? [] : option.filter((index) => index >= count);
   const wrong = [
     ...(unknown.length > 0 ? [`names no variant (${unknown.join(", ")})`] : []),

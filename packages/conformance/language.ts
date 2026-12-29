@@ -472,7 +472,10 @@ export async function startPackage(
   const away = target
     ? remoteLauncher(target, { package: manifest.id, build: await sha256Hex(bytes) })
     : undefined;
-  const launcher = away ?? nodeLauncher(dir, manifest);
+  // Only the variant asked for: another may have the same files, and differ in what it requires.
+  const asked = variant === undefined ? undefined : variantsAt(manifest, variant);
+  const workers = manifest.workers.map((w, i) => ({ ...w, variants: [asked?.[i] ?? []].flat() }));
+  const launcher = away ?? nodeLauncher(dir, asked ? { ...manifest, workers } : manifest);
   const engine = new Engine({
     manifest,
     base: pathToFileURL(resolve(dir) + sep),

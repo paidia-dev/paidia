@@ -2,7 +2,8 @@
  * The packages of a built playgrounds directory, driven under Node.js by the build of a site's pages
  * (`pages.ts`): a language's package found by its id or an alias, its directory with its worker files
  * in place (unpacked from `blobs/` if the directory has them, D68), and its workers, started once
- * with `startPackage` (D155) and kept until `close`. One package does one job at a time, and several
+ * with `startPackage` (D155) and kept until `close`, once more for each choice of variants that a
+ * playground makes (`variant`, D160). One package does one job at a time, and several
  * packages work side by side (`turn`, D195). Not an npm entry.
  */
 import { mkdtemp, readFile, rm } from "node:fs/promises";
@@ -17,6 +18,7 @@ import {
 } from "../conformance/index.ts";
 import { filesThatSpeak } from "../data/locale-chain.ts";
 import { titledIn } from "../data/titles.ts";
+import { type VariantOption, variantsLeft } from "../data/variant.ts";
 import {
   formatIssues,
   l10nFile,
@@ -148,6 +150,9 @@ function whyNot({ id }: Entry, error: unknown, remote: boolean): string {
   return `the workers of ${id} do not start here: ${said}`;
 }
 
+/** What the workers of a package are kept by: its id, and the choice of variants they were started for. */
+const clientKey = (id: string, option: VariantOption) => JSON.stringify([id, option]);
+
 export class Packages {
   readonly #playgrounds: string;
   readonly #start: StartOptions;
@@ -242,49 +247,77 @@ export class Packages {
     return target;
   }
 
-  /** Starts the package's workers: through the remote if it holds them, else in this process. */
-  async #launch(entry: Entry): Promise<PackageClient> {
+  /**
+   * Starts the package's workers: through the remote if it holds them, else in this process, by the first
+   * variant that `option` leaves and that starts. What `option` leaves is the browser's, so a remote takes it
+   * only where nothing is left, as on a page.
+   */
+  async #launch(entry: Entry, option: VariantOption): Promise<PackageClient> {
     const dir = await this.#directory(entry);
+    const manifest = await this.manifest(entry);
+    // A package that runs only on a remote has no variant to leave out.
+    const left =
+      option === "auto" || manifest.workers.every((w) => w.variants.length === 0)
+        ? undefined
+        : variantsLeft(manifest, option);
     const remote = this.#remote;
-    if (remote)
+    if (remote && !left?.length)
       try {
         return await startPackage(dir, { ...this.#start, remote });
       } catch (error) {
         if (!isNotHeld(error)) throw error;
       }
-    return startPackage(dir, this.#start);
+    if (!left) return this.#told(entry, 0, await startPackage(dir, this.#start));
+    let why: unknown;
+    for (const variant of left)
+      try {
+        const started = await startPackage(dir, { ...this.#start, variant });
+        return this.#told(entry, left[0] ?? 0, started);
+      } catch (error) {
+        why ??= error;
+      }
+    throw (
+      why ??
+      new PageError(
+        `its variant ${quoted(typeof option === "string" ? option : option.join(" "))} leaves none of the ${variantCount(manifest)} variants of ${entry.id}, so nothing runs it on the page either`,
+      )
+    );
+  }
+
+  /** `started`, once what is to be said of it is kept: that it is not the variant `first`. */
+  #told(entry: Entry, first: number, started: PackageClient): PackageClient {
+    const { variant, manifest } = started;
+    if (variant > first)
+      this.fallbacks.set(
+        entry.id,
+        `its variant ${variant + 1} of ${variantCount(manifest)} ran here, not ${first === 0 ? "the first" : `variant ${first + 1}`}, which does not start under Node.js`,
+      );
+    return started;
   }
 
   /**
-   * The package's workers, started once and kept until `close` or `drop`. Rejects with `NoWorkers`
-   * if they do not start, which is not tried again.
+   * The package's workers for what `option` leaves of its variants, started once and kept until `close` or
+   * `drop`. Rejects with `NoWorkers` if they do not start, which is not tried again, and with a `PageError` if
+   * the option leaves no variant.
    */
-  start(entry: Entry): Promise<PackageClient> {
-    let client = this.#clients.get(entry.id);
+  start(entry: Entry, option: VariantOption = "auto"): Promise<PackageClient> {
+    const key = clientKey(entry.id, option);
+    let client = this.#clients.get(key);
     if (!client) {
-      client = this.#launch(entry).then(
-        (started) => {
-          const { variant, manifest } = started;
-          if (variant > 0)
-            this.fallbacks.set(
-              entry.id,
-              `its variant ${variant + 1} of ${variantCount(manifest)} ran here, not the first, which does not start under Node.js`,
-            );
-          return started;
-        },
-        (error: unknown) => {
-          throw new NoWorkers(whyNot(entry, error, this.#remote !== undefined));
-        },
-      );
-      this.#clients.set(entry.id, client);
+      client = this.#launch(entry, option).catch((error: unknown) => {
+        if (error instanceof PageError) throw error;
+        throw new NoWorkers(whyNot(entry, error, this.#remote !== undefined));
+      });
+      this.#clients.set(key, client);
     }
     return client;
   }
 
-  /** Stops the package's workers and forgets them: workers that failed or timed out are not used again. */
-  drop(id: string): void {
-    const client = this.#clients.get(id);
-    this.#clients.delete(id);
+  /** Stops the workers that `start` gave and forgets them: workers that failed or timed out are not used again. */
+  drop(id: string, option: VariantOption = "auto"): void {
+    const key = clientKey(id, option);
+    const client = this.#clients.get(key);
+    this.#clients.delete(key);
     void client?.then((c) => c.close()).catch(() => {});
   }
 

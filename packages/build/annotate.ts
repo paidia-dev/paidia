@@ -159,7 +159,7 @@ export class Annotator {
   ): Promise<Note[]> {
     const entry = await this.#packages.entry(language);
     return this.#packages.turn(entry.id, async () =>
-      this.#ask(await this.#packages.start(entry), parts, uses, notes, reads),
+      this.#ask(await this.#packages.start(entry, parts.variant), parts, uses, notes, reads),
     );
   }
 

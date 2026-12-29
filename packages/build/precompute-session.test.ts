@@ -378,4 +378,59 @@ describe("the cells of a session, computed at build time", () => {
       );
     }
   }, 60_000);
+
+  it("run by the variants that a playground leaves, alone and together (D160)", async () => {
+    const pkg = await echoPackage(
+      (source) => {
+        const { outputs, workers } = source as unknown as {
+          outputs: { id: string; triggers: string[] }[];
+          workers: { variants: { requires?: string[] }[] }[];
+        };
+        for (const output of outputs) if (output.id === "session") output.triggers = ["run"];
+        for (const { variants } of workers)
+          variants.unshift({ ...variants[0], requires: ["threads"] });
+      },
+      (server) =>
+        server.replace(
+          'var said = ["session "',
+          'var said = [(crossOriginIsolated ? "threads " : "single ") + "session "',
+        ),
+    );
+    const playgrounds = await echoDirectory({ packages: [pkg] });
+    const site = await siteOf({
+      "index.html": [
+        cell('id="any" precompute', "x"),
+        cell('id="single" variant="single" precompute', "x"),
+        cell('id="threads" variant="threads" precompute', "x"),
+        cell('id="unread" variant="fast" precompute', "x"),
+        // Those that leave the same variants share an engine on the page, and so an environment here.
+        cell('id="a" session="nb" precompute', "def w"),
+        cell('id="b" session="nb" variant="single" precompute', "use w"),
+        cell('id="c" session="nb" variant="1" depends-on="b a" precompute', "use w"),
+      ],
+    });
+    await precomputeSite(site, { playgrounds });
+    const all = await shown(site, "index.html");
+    const text = (id: string) => String(all[id]?.items[0]?.data).replace(/session \S+: /, "");
+    expect(Object.fromEntries(Object.keys(all).map((id) => [id, text(id)]))).toEqual({
+      any: "threads run 1",
+      single: "single run 1",
+      threads: "threads run 1",
+      unread: "threads run 1",
+      a: "threads run 1",
+      b: "single run 1\nw: undefined",
+      // What it builds on in another engine goes with its own text.
+      c: "single run 2\nw: defined",
+    });
+
+    // One that leaves no variant runs nowhere, on the page as here.
+    for (const session of ["", 'session="nb"']) {
+      const wrong = await siteOf({
+        "index.html": [cell(`id="w" ${session} variant="7" precompute`, "x")],
+      });
+      await expect(precomputeSite(wrong, { playgrounds })).rejects.toThrow(
+        'index.html: playground "w": its variant "7" leaves none of the 2 variants of echo',
+      );
+    }
+  }, 60_000);
 });

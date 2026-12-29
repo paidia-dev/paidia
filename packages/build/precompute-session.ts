@@ -1,6 +1,6 @@
 /**
  * The cells of a session, run when the site is built (docs/plan.md D176). The playgrounds of a page
- * that name one session (`session`, D98), of one scope and package, run in one environment of the
+ * that name one session (`session`, D98), of one scope, choice of variants and package, run in one environment of the
  * package's worker, in document order, as a reader who presses Run on each in turn runs them:
  *
  * - the ones before a marked one run too, marked or not, but only their outputs that keep the
@@ -22,6 +22,7 @@
  */
 import type { PackageClient } from "../conformance/index.ts";
 import { SESSION_NAME } from "../data/attributes.ts";
+import { variantsLeft } from "../data/variant.ts";
 import { keepsSession, METHOD } from "../protocol/index.ts";
 import {
   type Entry,
@@ -192,7 +193,10 @@ export class Sessions {
     this.#host = host;
   }
 
-  /** `PageRunner.session`: the cells may be of several packages, each with an environment of its own. */
+  /**
+   * `PageRunner.session`: the cells may be of several packages, each with an environment of its own, and leave the
+   * same variants of theirs (`variant`).
+   */
   async compute(
     name: string,
     cells: readonly SessionCell[],
@@ -231,8 +235,11 @@ export class Sessions {
       try {
         result = await this.#once(entry, cells, runs);
       } catch (error) {
-        if (!(error instanceof NoWorkers)) throw error;
-        for (const i of wanted) own.leave(at(cells, i).name, error.message);
+        const said = error instanceof PageError;
+        if (!said && !(error instanceof NoWorkers)) throw error;
+        for (const { name } of wanted.map((i) => at(cells, i)))
+          if (said) own.fail(`${name}: ${error.message}`);
+          else own.leave(name, error.message);
         return;
       }
       const { ran, failed } = result;
@@ -269,7 +276,7 @@ export class Sessions {
     if (!done) {
       const { packages } = this.#host;
       done = packages.turn(entry.id, async () =>
-        this.#run(entry, await packages.start(entry), cells, runs),
+        this.#run(entry, await packages.start(entry, cells[0]?.parts.variant), cells, runs),
       );
       this.#done.set(key, done);
     }
@@ -326,7 +333,7 @@ export class Sessions {
         if (ran.spent) {
           // The environment is gone with the workers.
           spent = true;
-          packages.drop(entry.id);
+          packages.drop(entry.id, cells[0]?.parts.variant);
           return failed(String(ran.failed));
         }
         // The environment ended in this run or before it: what the run shows is not the session's.
@@ -368,7 +375,7 @@ export async function pageSessions(
   page: readonly PagePlayground[],
   wants: ReadonlyMap<PagePlayground, Want>,
   chainOf: (playground: PagePlayground) => Chain,
-  runner: Pick<PageRunner, "session">,
+  runner: Pick<PageRunner, "session" | "manifest">,
   hears: Partial<Hears>,
   partsOf: (playground: PagePlayground) => Promise<ElementParts>,
 ): Promise<Map<PagePlayground, Ran | "alone" | undefined>> {
@@ -385,7 +392,11 @@ export async function pageSessions(
       all.set(playground, "alone");
       continue;
     }
-    const key = [playground.tree, playground.attributes.get("scope") ?? "", name].join("\0");
+    const { tree, attributes, language = "", parts } = playground;
+    // As on the page, those share an engine whose choices leave the same variants (D160).
+    const manifest = parts.variant && (await runner.manifest?.(language));
+    const left = manifest && parts.variant ? variantsLeft(manifest, parts.variant) : parts.variant;
+    const key = JSON.stringify([tree, attributes.get("scope") ?? "", name, left]);
     const session = sessions.get(key) ?? { name, cells: [] };
     sessions.set(key, session);
     session.cells.push(playground);
