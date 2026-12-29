@@ -9,7 +9,8 @@
 // native engine runs a reader's code: `worker exec` saves the document (a JSON
 // object, `{ "name": …, …the probe's parameters }`) as <file> and starts this,
 // which prints the result as a line of JSON. The probes are the same, so a native
-// worker's program is held to everything the hostile worker is (D99).
+// worker's program is held to everything the hostile worker is (D99). As the language
+// server of `worker lsp` it is started as a worker is, and gets each `probe` from the bridge.
 "use strict";
 const fs = require("node:fs");
 const os = require("node:os");
@@ -422,6 +423,16 @@ const probes = {
       probe.once("exit", (code) => resolve(`the probe ended: ${code}`));
     });
     return { escaped: said.includes("all there are"), detail: said };
+  },
+
+  // What a language server behind `worker lsp` has of the reader's document, a file, and says of places by their paths.
+  async document(p) {
+    const places = [p.uri, "file:///nix/store/", "file:///work/../etc/passwd"];
+    return {
+      escaped: false,
+      detail: fs.readFileSync(new URL(p.uri), "utf8"),
+      places: places.map((uri) => ({ uri })),
+    };
   },
 
   async hold() {

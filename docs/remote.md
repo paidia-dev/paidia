@@ -1000,10 +1000,11 @@ left.
   admits in order. Nothing outlives a session, and killing the supervisor leaves no process and no cgroup.
 - **The operator's commands:** `maintenance` refuses a new session and takes them again, `drain` waits, and every line of the log is an event.
 
-**A native engine joins them.** `worker exec` runs the reader's code as a program, here the hostile worker's probes in program mode. So every attempt
-above is made by a child of the worker, and each must fail the same way. The memory, process and busy limits end that session with their
-words, a program that floods its output is cut by the worker with the session alive, and nothing is left afterwards. The native template (the
-λ-calculus tool, a checker and a runner) runs through nginx too.
+**Two native engines join them.** `worker exec` runs the reader's code as a program, here the hostile worker's probes in program mode, and
+`worker lsp` has the hostile worker as its language server. So every attempt above is also made by a child of the worker, and each must fail the
+same way. The memory, process and busy limits end those sessions with their words, and nothing is left afterwards. A program that floods its output is
+cut by the worker with the session alive; a language server that does ends the session. A place outside `/work` that the language server names
+reaches the page without its path. The native template (the λ-calculus tool, a checker and a runner) runs through nginx too.
 
 The check uses the framework's echo fixture and test packages, not a language. So a language package's own checks decide that it runs
 hosted: `paidia check <dir> --engines`, and `startPackage(dir, { remote })` for the checks it writes itself, with `startEngineServer` of

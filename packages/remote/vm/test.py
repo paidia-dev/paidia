@@ -41,7 +41,7 @@ client.wait_for_unit("multi-user.target")
 
 info = json.loads(client.succeed("curl -sf http://server/remote/info"))
 builds = {e["id"]: e["build"] for e in info["engines"]}
-assert {"echo", "attack", "native-attack", "native-template"} <= set(builds), builds
+assert {"echo", "attack", "native-attack", "lsp-attack", "native-template"} <= set(builds), builds
 
 with subtest("a jail starts first: the unit's hardening leaves bubblewrap working (amendment 10)"):
     smoke = results(client, f"{CLIENT} smoke {URL} echo {builds['echo']} server {SECRET}")
@@ -127,45 +127,47 @@ common = (
     f"--closure-size {closure_size} --secrets /etc/paidia-ticket-secret,/run/credentials/paidia-remote-main.service/ticket-secret"
 )
 
-with subtest("every escape is refused"):
-    probes = results(client, f"{CLIENT} probes {URL} attack {builds['attack']} {common} {SECRET}")
+PROBES = [
+    "identity", "environment", "file-descriptors", "host-name", "network-interfaces", "connect-outside",
+    "connect-supervisor", "dns", "abstract-socket", "unix-sockets", "read-host-files",
+    "store-listing", "process-list", "write-outside", "cgroup-files", "symlink", "syscalls",
+    "disk", "large-file", "landlock",
+]
+NATIVE = "--native --worker exec"
+LSP = "--worker lsp"
+
+
+def every_escape_refused(engine, flags=""):
+    """Runs each probe as the engine's worker does, and fails unless all of them ran and were refused."""
+    probes = results(client, f"{CLIENT} probes {URL} {engine} {builds[engine]} {common} {SECRET} {flags}", timeout=1200)
     names = [p["probe"] for p in probes]
-    for expected in [
-        "identity", "environment", "file-descriptors", "host-name", "network-interfaces", "connect-outside",
-        "connect-supervisor", "dns", "abstract-socket", "unix-sockets", "read-host-files",
-        "store-listing", "process-list", "write-outside", "cgroup-files", "symlink", "syscalls",
-        "disk", "large-file", "landlock",
-    ]:
-        assert expected in names, f"{expected} did not run: {probes}"
+    assert names == PROBES, f"{engine}: not every probe ran: {names}"
     for p in probes:
-        print(f"{p['probe']}: {p.get('detail', p.get('closed'))}")
+        print(f"{engine}, {p['probe']}: {p.get('detail', p.get('closed'))}")
         assert not p.get("escaped", True), p
         assert "closed" not in p, p
-    landlock = next(p for p in probes if p["probe"] == "landlock")["detail"]
+        # One that printed no result, or failed by itself, did not try the escape.
+        assert not p["detail"].startswith(("no result", "the probe threw")), p
+    landlock = probes[-1]["detail"]
     for refused in ["write /proc/self/comm EACCES", "list / EACCES", "list /nix/store EACCES", "signal pid 1 EPERM", "landlock_create_ruleset: errno=EPERM"]:
         assert refused in landlock, landlock
     assert "LOST" not in landlock, landlock
 
-NATIVE = "--native --worker exec"
+
+with subtest("every escape is refused"):
+    every_escape_refused("attack")
 
 with subtest("a native engine: the program `worker exec` runs is refused every escape too"):
-    probes = results(client, f"{CLIENT} probes {URL} native-attack {builds['native-attack']} {common} {SECRET} {NATIVE}", timeout=1200)
-    names = [p["probe"] for p in probes]
-    for expected in [
-        "identity", "environment", "file-descriptors", "host-name", "network-interfaces", "connect-outside",
-        "connect-supervisor", "dns", "abstract-socket", "unix-sockets", "read-host-files",
-        "store-listing", "process-list", "write-outside", "cgroup-files", "symlink", "syscalls",
-        "disk", "large-file", "landlock",
-    ]:
-        assert expected in names, f"{expected} did not run natively: {probes}"
-    for p in probes:
-        print(f"native {p['probe']}: {p.get('detail', p.get('closed'))}")
-        # A probe that printed no result did not run: the escape was not tried.
-        assert not p.get("detail", "").startswith("no result"), p
-        assert not p.get("escaped", True), p
-        assert "closed" not in p, p
-    landlock = next(p for p in probes if p["probe"] == "landlock")["detail"]
-    assert "write /proc/self/comm EACCES" in landlock and "LOST" not in landlock, landlock
+    every_escape_refused("native-attack", NATIVE)
+
+with subtest("a native engine: so is the language server behind `worker lsp`, and the page learns no path from it"):
+    every_escape_refused("lsp-attack", LSP)
+    # The document it was opened with is a file in the jail; a place elsewhere has one name, whatever its path.
+    document = results(client, f"{CLIENT} document {URL} lsp-attack {builds['lsp-attack']} {SECRET} {LSP}")[0]
+    print(document)
+    assert document["detail"] == "the reader's text", document
+    outside = {"uri": "playground://outside/"}
+    assert document["places"] == [{"uri": "playground:///attack/main.attack"}, outside, outside], document
 
 with subtest("Landlock on this kernel: the remote said nothing at start, and the launcher refuses host paths outside its rules"):
     abi = int(server.succeed(f"{LANDLOCK} --abi").strip())
@@ -230,11 +232,14 @@ with subtest("a jail holds the processes its engine states, above what one gets 
     nothing_left("after the process count")
 
 with subtest("a native program's limits end the session with the same words, and its output is cut by the worker"):
-    for probe, word in [("memory", "memory"), ("forkbomb", "processes"), ("busy", "time")]:
-        ended = results(client, f"{CLIENT} ends {URL} native-attack {builds['native-attack']} {probe} {common} {SECRET} {NATIVE}", timeout=300)
-        print(f"native {probe}: {ended[0]['closed']}")
-        assert ended[0]["closed"] == {"code": 4507, "reason": word}, ended
-    nothing_left("after the native limits")
+    limits = [("memory", "memory"), ("forkbomb", "processes"), ("busy", "time")]
+    # The bridge passes on what a language server says, however much it is.
+    for engine, flags, ends in [("native-attack", NATIVE, limits), ("lsp-attack", LSP, [*limits, ("output", "output")])]:
+        for probe, word in ends:
+            ended = results(client, f"{CLIENT} ends {URL} {engine} {builds[engine]} {probe} {common} {SECRET} {flags}", timeout=300)
+            print(f"{engine}, {probe}: {ended[0]['closed']}")
+            assert ended[0]["closed"] == {"code": 4507, "reason": word}, ended
+        nothing_left(f"after the limits of {engine}")
     # `worker exec` stops a program whose output runs on, so the session lives (the page's
     # own output limit, 1 MiB a second, is the supervisor's second line).
     flood = results(client, f"{CLIENT} probes {URL} native-attack {builds['native-attack']} {common} {SECRET} {NATIVE} --only output", timeout=300)[0]

@@ -1,0 +1,14 @@
+{
+  "id": "lsp-attack",
+  "name": "Language server attack",
+  "version": "1.0.0",
+  "description": "The remote VM test's language server: a hostile one, which `worker lsp` runs in a jail.",
+  "aliases": [],
+  "editor": { "wordChars": "-" },
+  "extensions": [".attack"],
+  "grammar": { "scopeName": "source.lsp-attack", "path": "lsp-attack.tmLanguage.json" },
+  "workers": [{ "id": "lsp", "serves": ["lsp"], "variants": [] }],
+  "outputs": [],
+  "examples": [],
+  "license": "AGPL-3.0-or-later"
+}

@@ -16,6 +16,9 @@
  *   client.ts sessions <url> <package> <build> --token <word>
  *       session a plants a file in its jail, takes all the epoll watches it can get and stays; b, a
  *       second session, looks for the file
+ *   client.ts document <url> <package> <build> --worker <id>
+ *       opens a document of the page's and asks the hostile language server behind `worker lsp` for its
+ *       text and for places outside it: the answer as the page gets it
  *   client.ts limits  <url> <package> <build> <worker> --limits <json>
  *       hello with the page's limits (wire .2): the welcome's limits, or the close
  *   client.ts queue   <url> <package> <build> --jails <n>
@@ -368,6 +371,16 @@ switch (command) {
     out({ planted: planted.result, took: took.result, found: found.result });
     a.session.close();
     b.session.close();
+    break;
+  }
+  case "document": {
+    const { session } = await open(values.worker ?? "attack");
+    const uri = "playground:///attack/main.attack";
+    session.notify("textDocument/didOpen", {
+      textDocument: { uri, languageId: "attack", version: 1, text: "the reader's text" },
+    });
+    out(frameOf(await session.request("probe", { name: "document", uri })).result);
+    session.close();
     break;
   }
   case "queue": {

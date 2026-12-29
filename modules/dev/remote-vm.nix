@@ -23,9 +23,10 @@
 # A jail holds the processes and threads its engine states, up to the operator's cap: the hostile
 # engine states 200, above what a jail gets that states nothing (128).
 #
-# A native engine (D99) joins them: `worker exec` runs the reader's code as a program, the
-# hostile worker's own probes in program mode, so everything the jail refuses a worker it
-# refuses a program the worker started; the limits end the session from there too.
+# Two native engines (D99) join them: `worker exec` runs the reader's code as a program, the
+# hostile worker's own probes in program mode, and `worker lsp` has the hostile worker itself as its
+# language server. So everything the jail refuses a worker it refuses what a worker started, and the
+# limits end the session from there too.
 #
 # The start refuses what the operator got wrong, and a machine where no jail starts, before it opens
 # a socket: a mount list entry that
@@ -51,10 +52,7 @@
       vmSource = lib.fileset.toSource {
         root = ../../.;
         fileset = lib.fileset.unions (
-          [
-            ../../package.json
-            (vm + "/native-hostile")
-          ]
+          [ ../../package.json ]
           ++ import ../_lib/import-closure.nix { inherit lib; } [
             (vm + "/client.ts")
             (vm + "/make-engine.ts")
@@ -112,10 +110,9 @@
               --closure ${closure}/store-paths
           '';
 
-      # A native engine (D99): `worker exec` runs the reader's code as a program, here a
-      # hostile one (hostile.cjs in program mode, the same probes), so the jail holds the
-      # worker and everything it starts. The command is the one `lib.mkLanguage`'s `remote`
-      # writes for an `exec` worker.
+      # The native engines (D99): the package in `source`, whose one worker is called as its way is, `exec`
+      # or `lsp`. The command is the one `lib.mkLanguage`'s `remote` writes for such a worker, with
+      # `arguments` last. The jail holds the worker and everything it starts.
       world = config.packages.remote-world;
       nativeClosure = pkgs.closureInfo {
         rootPaths = [
@@ -125,46 +122,60 @@
           world
         ];
       };
-      nativeAttackEngine =
-        pkgs.runCommand "native-attack-engine"
+      nativeEngine =
+        source: way: arguments:
+        pkgs.runCommand "native-${way}-attack-engine"
           {
             nativeBuildInputs = [ nodejs ];
           }
           ''
             mkdir $out
-            node ${vmSource}/packages/remote/vm/make-engine.ts ${vm + "/native-hostile"} $out \
-              --worker exec \
+            node ${vmSource}/packages/remote/vm/make-engine.ts ${source} $out \
+              --worker ${way} \
               --command '${
-                builtins.toJSON [
-                  "${nodejs}/bin/node"
-                  "${world}/packages/build/native-cli.ts"
-                  "worker"
-                  "exec"
-                  "{engine}"
-                  "exec"
-                  "--file"
-                  "probe.json"
-                  "--step"
-                  (
-                    "run="
-                    + builtins.toJSON [
-                      "${nodejs}/bin/node"
-                      "${hostile}/hostile.cjs"
-                      "program"
-                      "{file}"
-                    ]
-                  )
-                ]
+                builtins.toJSON (
+                  [
+                    "${nodejs}/bin/node"
+                    "${world}/packages/build/native-cli.ts"
+                    "worker"
+                    way
+                    "{engine}"
+                    way
+                  ]
+                  ++ arguments
+                )
               }' \
               --env '${builtins.toJSON { SYSCALL_PROBE = "${syscallProbe}/bin/syscall-probe"; }}' \
               --limits '{"busySeconds": 5}' \
               --closure ${nativeClosure}/store-paths
           '';
+      # The reader's code is a hostile program (hostile.cjs in program mode, the same probes).
+      programEngine = nativeEngine (vm + "/native-hostile") "exec" [
+        "--file"
+        "probe.json"
+        "--step"
+        (
+          "run="
+          + builtins.toJSON [
+            "${nodejs}/bin/node"
+            "${hostile}/hostile.cjs"
+            "program"
+            "{file}"
+          ]
+        )
+      ];
+      # The language server is hostile.
+      lspEngine = nativeEngine (vm + "/lsp-hostile") "lsp" [
+        "--"
+        "${nodejs}/bin/node"
+        "${hostile}/hostile.cjs"
+      ];
 
       engines = [
         hosted
         attackEngine
-        nativeAttackEngine
+        programEngine
+        lspEngine
       ];
 
       hosted = self.lib.mkRemoteEngines pkgs [
