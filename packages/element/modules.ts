@@ -225,6 +225,15 @@ export const MODULES = {
     entry: "view/items/view-state.ts",
     reach: "page",
   },
+  "view-cells": {
+    holds:
+      "the view of a state as memory cells (D271): registers as boxes, vectors and arrays as rows, a stack as places, and the drawing that a static copy has too",
+    by: ["a state item in a part of an output with the view `cells`"],
+    loads: "item",
+    needs: ["item-host", "arranged"],
+    entry: "view/items/view-cells.ts",
+    reach: "page",
+  },
   "view-sound": {
     holds:
       "the view of a sound item (D258): the reader of its WAV file, its player, the bar with Play, the slider and the time, and the texts of its cues",

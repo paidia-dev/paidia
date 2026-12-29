@@ -44,6 +44,7 @@
         "image/svg+xml",
         "image/png",
         "audio/wav",
+        "application/vnd.playground.trace+json",
         "application/vnd.playground.diagnostics+json",
         "text/plain",
         "application/vnd.links.steps+json"
@@ -56,6 +57,14 @@
             "audio/wav"
           ],
           "view": "wave"
+        },
+        {
+          "id": "diagram",
+          "title": "Diagram",
+          "kinds": [
+            "application/vnd.playground.trace+json"
+          ],
+          "view": "cells"
         }
       ]
     }

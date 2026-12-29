@@ -1223,6 +1223,20 @@ row, a `<details>` the reader opens without a script. `<paidia-output>` shows on
 does any output, and `editor="plain"` and `"none"` show no mark in the code. To style it: the parts
 `item-trace`, `trace-bar`, `trace-slider`, `trace-place` and `trace-body` ([styling.md](styling.md)).
 
+**Registers, arrays and the stack as a drawing.** A package can offer the steps of a program a second time, as memory cells: a box for
+each register or variable, a row of boxes for a vector or an array, the stack as places on each other, and an arrow at what
+something points at. What the program does not use is left out. The drawing is a part of the output (`pg.language` in the console says
+so), and you place it by its name, alone, in a tab or beside the list:
+
+```html
+<paidia-output for="p1" output="steps.diagram"></paidia-output>
+```
+
+For a package that offers no such part, and for a state of your own (`items`), write `view="cells"` on the `<paidia-output>`.
+
+The drawing and the list show the same step, wherever each of them stands on the page. On a phone the stack is below the rest. It
+takes the colours, the letters and the corners of the page's tokens. To style it: the parts `item-state` and `state-cell`.
+
 ## Sounds
 
 An output can be a sound: a tune the program made, a recording, spoken words. What is heard stands above it in words, and under that are

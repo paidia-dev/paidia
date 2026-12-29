@@ -46,6 +46,9 @@ describe("module report", () => {
       ["application/vnd.acme.x+json", ["view-frame"]],
     ] as const)
       expect(views(kind), kind).toEqual(modules);
+    const kinds = ["application/vnd.playground.trace+json"];
+    const outputs = [{ kinds, parts: [{ id: "diagram", kinds, view: "cells" }] }];
+    expect(moduleNames({ outputs, workers: [] } as never)).toContain("view-cells");
   });
 
   it("sizes them from a built directory, in a form a test reads", async () => {

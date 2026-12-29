@@ -2,12 +2,12 @@
  * The steps of a run (docs/plan.md D198): the λ-calculus template's Reduction output on the `full`
  * and `basic` rungs, whose code marks the step's range; the slider's keys and what a screen reader
  * is told; and a page's own `<paidia-output>` with a trace of tables, whose height does not drop
- * from step to step.
+ * from step to step. A part of the output draws the steps' states as memory cells (D271), of the `links` test package.
  *
  * Needs the built template (PLAYGROUND_PACKAGES, `hasPackage`).
  */
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, test } from "@playwright/test";
 import { FULL, hasPackage, openPage, servePage } from "./sites.ts";
 
 test.use({ actionTimeout: 15_000 });
@@ -258,4 +258,82 @@ test("a state in a trace: what changed is told by weight and by what it was, and
   expect((await new AxeBuilder({ page: p }).include("paidia-output").analyze()).violations).toEqual(
     [],
   );
+});
+
+test("a part with the view `cells` draws the same steps as memory cells, and shows the step that the list shows", {
+  tag: "@cross-browser",
+}, async ({ page: p }) => {
+  const url = `${FULL}/trace-cells.html`;
+  await servePage(
+    p,
+    url,
+    page(
+      '<paidia-playground id="p" language="links" base="/"><pre><code>states\nalpha</code></pre></paidia-playground><paidia-output id="w" for="p" output="run.diagram"></paidia-output>',
+    ),
+  );
+  await p.setViewportSize({ width: 1100, height: 900 });
+  await openPage(p, url);
+  const [el, w] = [p.locator("#p"), p.locator("#w")];
+  await el.getByRole("button", { name: /^Run/ }).click();
+  const [registers, memory, places] = [0, 2, 3].map((i) => w.getByRole("list").nth(i)) as [
+    Locator,
+    Locator,
+    Locator,
+  ];
+  await expect(registers).toBeVisible();
+  const boxes = (list: Locator, of = ".pg-cell-box") =>
+    list
+      .locator(of)
+      .evaluateAll((all) => all.map((one) => one.getBoundingClientRect().toJSON() as DOMRect));
+  const lefts = async (list: Locator) => (await boxes(list)).map(({ left }) => Math.round(left));
+
+  await test.step("a vector stands over its array, and half of one is half as long", async () => {
+    const [vectors, array] = [await lefts(registers), await lefts(memory)];
+    expect(vectors.slice(0, 8)).toEqual(array);
+    expect(vectors.slice(8)).toEqual(array.slice(0, 4));
+    expect(new Set((await boxes(memory)).map(({ top }) => top)).size).toBe(1);
+    await expect(w.getByText("1 more, not used")).toBeVisible();
+  });
+
+  await test.step("a step in one is the step of the other, and the floor of the stack stays", async () => {
+    // From the drawing's own top: the list above it grows.
+    const floor = async () => {
+      const top = (await w.boundingBox())?.y ?? 0;
+      return Math.round(((await boxes(places)).at(-1)?.bottom ?? 0) - top);
+    };
+    const before = await floor();
+    await el.getByRole("button", { name: "Next" }).click();
+    await expect(w.locator(".pg-trace-place")).toHaveText("Step 2 of 2 two");
+    await expect(w.getByRole("slider")).toHaveAttribute("aria-valuetext", "Step 2 of 2 two");
+    await expect(places.getByRole("strong")).toHaveText("8");
+    expect(await floor()).toBe(before);
+    // Under the seventh box, at which the pointer now points.
+    const mark = (await boxes(memory, ".pg-cell-marks"))[0] as DOMRect;
+    expect(Math.round(mark.left)).toBe((await lefts(memory))[6]);
+  });
+
+  await test.step("a cell leads to its place in the code, by the keyboard too", async () => {
+    await w.getByRole("button", { name: "Next" }).focus();
+    await p.keyboard.press("Tab");
+    const cell = w.getByRole("button", { name: "a+6" });
+    await expect(cell).toBeFocused();
+    await expect(cell).toHaveCSS("outline-width", "2px");
+    await expect(el.locator(".cm-content .pg-linked")).toHaveText("alpha");
+  });
+
+  await test.step("where eight do not fit they are two rows of four, and nothing is cut", async () => {
+    await p.setViewportSize({ width: 360, height: 900 });
+    const tops = async () => (await boxes(memory)).map(({ top }) => Math.round(top));
+    await expect.poll(async () => new Set(await tops()).size).toBe(2);
+    const [first, ...rest] = await tops();
+    expect(rest.slice(0, 4).map((top) => top === first)).toEqual([true, true, true, false]);
+    const over = await w
+      .locator(".pg-item-cells")
+      .evaluate((root) => [
+        root.scrollWidth - root.clientWidth,
+        root.scrollHeight - root.clientHeight,
+      ]);
+    expect(over).toEqual([0, 0]);
+    expect((await new AxeBuilder({ page: p }).include("#w").analyze()).violations).toEqual([]);
+  });
 });

@@ -26,7 +26,13 @@ describe("the item views' table", () => {
 
   it("draws a part's view with a row of its own, and any other kind with the usual one (D174)", () => {
     const views = ITEM_VIEWS.flatMap(({ kind, view }) => (view ? [{ kind, view }] : []));
-    for (const { kind, view } of views) expect(VIEW_DRAWS[view]).toContain(kind);
+    // A trace has no row: it hands the view on to the items of its steps.
+    const trace = "application/vnd.playground.trace+json";
+    const drawn = Object.entries(VIEW_DRAWS).flatMap(([view, kinds]) =>
+      kinds.filter((kind) => kind !== trace).map((kind) => ({ kind, view })),
+    );
+    expect(views).toEqual(expect.arrayContaining(drawn));
+    expect(views).toHaveLength(drawn.length);
     for (const { kind, view } of views)
       expect([builtInView(item(kind), view)?.view, builtInView(item(kind))?.view]).toEqual([
         view,

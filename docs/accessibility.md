@@ -100,11 +100,11 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 | 1.4.3 Contrast (Minimum) (AA) | met | Text reaches 4.5:1 on each ground it stands on, in the default look and each preset. [More](#143-contrast-minimum-aa) | T1, T25, T34, T35, T41, T45, T82, T92 |
 | 1.4.4 Resize Text (AA) | met | Text grows with the page's. At 200 % no word is cut. [More](#144-resize-text-aa) | T26, T85, T108 |
 | 1.4.5 Images of Text (AA) | met | A playground draws its own words as text. The words in a program's picture can be read on a narrow screen: `Full size` above it shows it as large as it was made. | T26 |
-| 1.4.10 Reflow (AA) | met | At 320 px the page does not scroll sideways: what is wide scrolls in its own box. [More](#1410-reflow-aa) | T8, T26, T50, T61, T80 |
+| 1.4.10 Reflow (AA) | met | At 320 px the page does not scroll sideways: what is wide scrolls in its own box. [More](#1410-reflow-aa) | T8, T26, T50, T61, T80, T127 |
 | 1.4.11 Non-text Contrast (AA) | met | The status icon, the focus ring, the borders of the editor's fields and the lines that mark a text reach 3:1. [More](#1411-non-text-contrast-aa) | T34, T35, T36, T87, T109 |
 | 1.4.12 Text Spacing (AA) | met | With the spacing the criterion asks for, no word is cut, 1000 and 320 px wide (tested in English). | T26 |
 | 1.4.13 Content on Hover or Focus (AA) | met | Escape closes the editor's tooltip, which stays while the pointer is on it, and the detail of a term in an output, which is drawn below the item or at the lower edge of its output. The pointer need not move. The tooltip of a button and of an area of a picture is the browser's own (`title`), which the criterion leaves to the browser. It repeats the name. | T33, T49, T97, T119 |
-| 2.1.1 Keyboard (A) | met | The controls, the editor, tabs, lists, terms and sliders work by key. A program that reads the pointer alone does not. [More](#211-keyboard-a) | T1, T3, T6, T9, T16, T26, T28, T33, T43, T45, T52, T56, T60, T61, T69, T71, T75, T81, T84, T89, T90, T91, T115, T118, T120, T121 |
+| 2.1.1 Keyboard (A) | met | The controls, the editor, tabs, lists, terms and sliders work by key. A program that reads the pointer alone does not. [More](#211-keyboard-a) | T1, T3, T6, T9, T16, T26, T28, T33, T43, T45, T52, T56, T60, T61, T69, T71, T75, T81, T84, T89, T90, T91, T115, T118, T120, T121, T127 |
 | 2.1.2 No Keyboard Trap (A) | met | Escape, then Tab, leaves the editor, and its description says so. [More](#212-no-keyboard-trap-a) | T1, T6, T10, T71, T81, T90 |
 | 2.1.4 Character Key Shortcuts (A) | met | No control takes a bare letter as its key: a letter typed in the code is text. A program that draws hears letters only while its canvas has the focus. | T7, T40, T71 |
 | 2.2.1 Timing Adjustable (A) | partly | A program that asks for a line waits ten minutes. Then its own time limit counts and a note says so, but the reader cannot extend it. | T39 |
@@ -127,7 +127,7 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 | 3.3.2 Labels or Instructions (A) | met | The code's field says its keys, and each input field has a label. | T1, T6, T20, T21 |
 | 3.3.3 Error Suggestion (AA) | met | The fixes that the language's server offers are listed at the cursor. | T32 |
 | 3.3.4 Error Prevention (Legal, Financial, Data) (AA) | met | Reset can be undone: the same button brings the reader's text back. | T16 |
-| 4.1.2 Name, Role, Value (A) | met | Controls, fields, tabs, terms and the parts of an output that link to the code have a name, a role and a state. [More](#412-name-role-value-a) | T5, T6, T28, T33, T43, T46, T56, T68, T69, T71, T73, T75, T76, T81, T115, T120, T121, T125 |
+| 4.1.2 Name, Role, Value (A) | met | Controls, fields, tabs, terms and the parts of an output that link to the code have a name, a role and a state. [More](#412-name-role-value-a) | T5, T6, T28, T33, T43, T46, T56, T68, T69, T71, T73, T75, T76, T81, T115, T120, T121, T125, T127 |
 | 4.1.3 Status Messages (AA) | partly | The start, end and failure of a run and the results of a press are said, and the focus stays. What is said of a growing output depends on the browser ([below](#known-limits)). [More](#413-status-messages-aa) | T2, T9, T14, T16, T18, T20, T53, T54, T60, T73, T75, T90, T102, T104, T119 |
 
 **Not on the list**, as a playground has none of it or it is the page's own: 1.2.2 to 1.2.5, 1.3.5,
@@ -167,6 +167,8 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 - **Inserted, deleted and marked lines** have a bar, in a comparison too. The first two have `+` and `-` too.
 - **A marked word** has a line below it, and a hidden word before it.
 - **What is linked to a pointed part** has a line too. So has the code that a phrase of the text points at.
+- **What changed in a program's state** is bold and has a bar, and what it was is struck out. Drawn as memory cells, a flag that is on has
+  an edge, and one that is off has none.
 - **The tracks of a sound** have their names beside their waves. What has been heard of them is filled, and what is ahead is an outline.
   A site can lay them on top of each other. Then a mark before each name has the track's colour, and the colours differ in lightness too.
 
@@ -197,6 +199,7 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 - The line at the place in a sound's wave has the colour of the text, and the wave as far as it has been heard that of the accent.
 - A track of a sound has its outline and its fill in one of five colours. They reach 3:1 in the default look and in each preset but one,
   the light Tokyo Night, where one is at 2.8:1. In rows, the default, a track's name stands beside its wave.
+- The edges of the boxes that a program's state is drawn as reach 3:1 too.
 - In forced colours each control has a border, and the words of each kind of item, a graph's too, stand out from their ground.
 
 ### 2.1.1 Keyboard (A)
@@ -288,6 +291,9 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
   reads that name at the pointer.
 - **The frame of a web page** is named by the page's title, else by the title of its output, as that of a package's renderer is.
 - **The steps of a run** are a native slider with a name and, once the reader settles, the words of its step as its value.
+- **A program's state** is a list for each group, also where it is drawn as memory cells: a cell is its name, its value, its note and what
+  it was. The numbers of the boxes in a row, and the places of a stack that are still free, are hidden from a screen reader. A pointer's
+  name is read after the cell that it points at.
 - **A sound** is a group named by what is heard, with a button and a slider in it. The slider's value says the time and the length once the
   reader settles, never at each second. Its wave is a group of the same name, with the same button and slider. The drawing is hidden from
   a screen reader, as the slider says what it shows.
@@ -442,6 +448,7 @@ A change to one of these changes the rows that name it. "Three" is Chromium, Fir
 | T112 | `tests/focus.spec.ts` | a foreign text on which the reader pressed Run runs again by the next key, however that ended (D185) | three |
 | T113 | `tests/focus.spec.ts` | Space presses Run again a while after the last character, and not between two words (D185) | three |
 | T114 | `tests/focus.spec.ts` | a key on Send agrees for the text that the question was raised for, and for no foreign one that came since (D158) | three |
+| T127 | `tests/trace.spec.ts` | a part with the view `cells` draws the same steps as memory cells, and shows the step that the list shows | three |
 | T115 | `tests/sound.spec.ts` | a press plays it, and what is heard is marked in its words and in the code | three |
 | T125 | `tests/sound.spec.ts` | its wave is a part of the output, and a second view of the one player | three |
 | T126 | `tests/sound.spec.ts` | its tracks have a wave each, in rows or as layers, under one line and one slider | three |

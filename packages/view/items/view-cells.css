@@ -1,0 +1,575 @@
+/*
+ * The state of a program as memory cells (docs/plan.md D271): adopted with its view's chunk, after `playground.css`
+ * and in its cascade layer. What is drawn is `packages/data/state-cells.ts`'s, which also picks the classes that say
+ * how wide a box is at least: `pg-cells-width-N`, `pg-cells-units-N`, `pg-cells-names-N`.
+ */
+@layer paidia {
+  .pg-item-cells {
+    /* A grey between light and dark, which stands out from the ground of every preset, with a little of the text's
+       colour. Opaque, since the edges of two boxes lie on each other. */
+    --_edge: color-mix(in oklab, currentColor 10%, oklch(0.6 0 0));
+    --_box: var(--pg-border-width, var(--pgd-border-width)) solid var(--_edge);
+    --_new: 3px solid var(--pg-accent, var(--pgd-accent));
+    --_small: max(0.8125em, 12px);
+    container: pg-cells / inline-size;
+    font-family: var(--pg-font, var(--pgd-font));
+    /* Boxes stand as code does, also on a page that is read from the right. */
+    direction: ltr;
+    & ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      font-family: var(--pg-font-mono, var(--pgd-font-mono));
+    }
+  }
+  .pg-cells,
+  .pg-cells-rest {
+    display: grid;
+    align-content: start;
+    gap: var(--pg-space-4, var(--pgd-space-4));
+    min-width: 0;
+  }
+  /* A row of boxes asks for the room here, which is less where a stack is beside it. */
+  .pg-cells-rest {
+    container-type: inline-size;
+  }
+  .pg-cells-stacks {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    align-content: flex-start;
+    gap: var(--pg-space-4, var(--pgd-space-4)) var(--pg-space-5, var(--pgd-space-5));
+    min-width: 0;
+  }
+  .pg-cells-group {
+    min-width: 0;
+  }
+  .pg-cells-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 1em;
+    margin: 0 0 var(--pg-space-1, var(--pgd-space-1));
+    font-weight: 500;
+    & > * {
+      unicode-bidi: plaintext;
+    }
+  }
+  .pg-cell-pale,
+  .pg-cell-was,
+  .pg-cell-note,
+  .pg-cells-section,
+  .pg-cells-frame-name {
+    color: var(--pg-muted, var(--pgd-muted));
+    font-size: var(--_small);
+    font-weight: 400;
+  }
+  .pg-cell-name {
+    font-size: max(0.875em, 12px);
+    overflow-wrap: anywhere;
+    & > .pg-cell-pale {
+      margin-inline-start: 0.6ch;
+      font-size: max(0.93em, 12px);
+    }
+  }
+  .pg-cell-value {
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  strong.pg-cell-value {
+    font-weight: 700;
+  }
+  .pg-cell-was {
+    overflow-wrap: anywhere;
+  }
+  .pg-cell-unused > .pg-cell-box .pg-cell-value {
+    color: var(--pg-muted, var(--pgd-muted));
+  }
+  .pg-cell-box {
+    position: relative;
+    box-sizing: border-box;
+    min-width: 0;
+    border: var(--_box);
+  }
+  /* What changed is told by its weight and by the bar at its start, not by the tint alone. */
+  .pg-cell-new {
+    background: var(--pg-pointed, var(--pgd-pointed));
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 0;
+      border-inline-start: var(--_new);
+    }
+  }
+  /* A pointer: an arrow before what it points at. */
+  .pg-cell-points::before {
+    content: "";
+    display: inline-block;
+    inline-size: 0.8em;
+    block-size: 0.5em;
+    margin-inline-end: 0.35em;
+    vertical-align: 0.08em;
+    background: currentColor;
+    clip-path: polygon(0 40%, 60% 40%, 60% 0, 100% 50%, 60% 100%, 60% 60%, 0 60%);
+    forced-color-adjust: none;
+  }
+  /* The names of the pointers at a box, after the tip of an arrow. */
+  .pg-cell-marks {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    column-gap: 0.6ch;
+    font-size: var(--_small);
+    font-weight: 600;
+    /* No lower than the letters of a font of code are, or they would stand out of the drawing. */
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    &::before {
+      content: "";
+      flex: none;
+      inline-size: 0.6em;
+      block-size: 0.75em;
+      background: currentColor;
+      clip-path: polygon(40% 100%, 40% 55%, 0 55%, 50% 0, 100% 55%, 60% 55%, 60% 100%);
+      forced-color-adjust: none;
+    }
+  }
+  .pg-cell-mark-new {
+    color: var(--pg-accent, var(--pgd-accent));
+  }
+
+  /* Boxes and rows in one group. */
+  .pg-cells-group > ul + ul {
+    margin-block-start: var(--pg-space-2, var(--pgd-space-2));
+  }
+
+  /* Registers and variables: a box each. */
+  .pg-cells-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(14.25ch, 100%), 1fr));
+    gap: var(--pg-space-2, var(--pgd-space-2));
+  }
+  .pg-cell {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    & > .pg-cell-box {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 0.2em 0.5em 0.3em 0.6em;
+      border-radius: var(--pg-radius-small, var(--pgd-radius-small));
+      overflow: hidden;
+    }
+  }
+  /* The boxes beside one with a pointer's name under it end where it ends. */
+  .pg-cells-grid:has(.pg-cell-marks) > .pg-cell:not(:has(> .pg-cell-marks)) {
+    padding-block-end: calc(1.4 * var(--_small));
+  }
+  .pg-cell-wide {
+    grid-column: span 2;
+  }
+  .pg-cell-line {
+    grid-column: 1 / -1;
+  }
+  .pg-cell-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1ch;
+    min-width: 0;
+  }
+  /* The flags of a register: one that is on is filled and has an edge. */
+  .pg-cell-flags {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1px 0.6ch;
+    /* As high as a value. */
+    min-block-size: 1lh;
+    /* The first word stands under the name. */
+    margin-inline-start: calc(-0.5ch - 1px);
+  }
+  /* One that is off has no edge, not even one that cannot be seen: forced colours would show it. */
+  .pg-cell-flag {
+    padding: 1px calc(0.5ch + 1px);
+    border-radius: 1em;
+    color: var(--pg-muted, var(--pgd-muted));
+    font-size: var(--_small);
+    line-height: 1.4;
+  }
+  .pg-cell-flag-on {
+    padding: 0 0.5ch;
+    border: 1px solid currentColor;
+    background: color-mix(in oklab, currentColor 12%, transparent);
+    color: inherit;
+    font-weight: 600;
+  }
+  .pg-cell-flag-new {
+    text-decoration: underline 2px var(--pg-accent, var(--pgd-accent));
+    text-underline-offset: 1px;
+  }
+  /* The name of a part of a group, and a line to where the part ends. */
+  .pg-cells-section {
+    display: flex;
+    align-items: center;
+    gap: 1ch;
+    margin: var(--pg-space-2, var(--pgd-space-2)) 0 var(--pg-space-1, var(--pgd-space-1));
+    font-family: var(--pg-font-mono, var(--pgd-font-mono));
+    &::after {
+      content: "";
+      flex: 1 1 2ch;
+      border-block-start: var(--pg-border-width, var(--pgd-border-width)) solid
+        var(--pg-border, var(--pgd-border));
+    }
+  }
+
+  /* A stack: places that lie on each other, the newest on top. */
+  .pg-cells-stacks > .pg-cells-group {
+    flex: 1 1 20em;
+    max-inline-size: 40em;
+    &:has(> .pg-cells-stack-plain) {
+      flex-basis: 9em;
+      max-inline-size: 16em;
+    }
+  }
+  .pg-cells-stack {
+    display: grid;
+    grid-template-columns: fit-content(35%) minmax(9ch, 1fr) auto fit-content(32%);
+  }
+  .pg-cells-place,
+  .pg-cells-frame {
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-column: 1 / -1;
+  }
+  .pg-cells-place {
+    & > .pg-cell-name {
+      grid-column: 1;
+      align-self: center;
+      padding-inline-end: 0.8ch;
+      text-align: end;
+      color: var(--pg-muted, var(--pgd-muted));
+      font-size: var(--_small);
+      /* One paler than its name would be too pale here. */
+      & > .pg-cell-pale {
+        margin: 0;
+        color: inherit;
+        font-size: inherit;
+      }
+    }
+    & > .pg-cell-box {
+      grid-column: 2;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      column-gap: 1ch;
+      min-block-size: 1.9em;
+      margin-block-end: -1px;
+      padding: 0.1em 0.7em;
+    }
+    & > .pg-cell-marks {
+      grid-column: 3;
+      align-self: center;
+      padding-inline-start: 0.6ch;
+      &::before {
+        inline-size: 0.95em;
+        block-size: 0.6em;
+        clip-path: polygon(100% 40%, 45% 40%, 45% 0, 0 50%, 45% 100%, 45% 60%, 100% 60%);
+      }
+    }
+  }
+  .pg-cells-frame > .pg-cells-stack {
+    grid-area: 1 / 1 / 2 / 4;
+    grid-template-columns: subgrid;
+  }
+  /* A part of the stack has its name beside it, and a line along it. */
+  .pg-cells-frame-name {
+    grid-area: 1 / 4;
+    margin-inline-start: 0.8ch;
+    margin-block: 3px 2px;
+    padding-inline-start: 0.7ch;
+    border-inline-start: 2px solid var(--_edge);
+    font-family: var(--pg-font-mono, var(--pgd-font-mono));
+    overflow-wrap: anywhere;
+  }
+  /* The one on top is at work. */
+  .pg-cells-frame-now > .pg-cells-frame-name {
+    border-color: currentColor;
+    color: inherit;
+    font-weight: 600;
+  }
+  .pg-cells-place-free > .pg-cell-box {
+    border-style: dashed;
+    border-color: color-mix(in oklab, currentColor 24%, var(--pg-surface, var(--pgd-surface)));
+  }
+
+  /* Vectors and arrays: rows of boxes that touch. */
+  .pg-cells-rows {
+    display: grid;
+    gap: var(--pg-space-2, var(--pgd-space-2));
+  }
+  .pg-cells-width-0 {
+    --_w: 4.4ch;
+  }
+  .pg-cells-width-1 {
+    --_w: 5.5ch;
+  }
+  .pg-cells-width-2 {
+    --_w: 7ch;
+  }
+  .pg-cells-width-3 {
+    --_w: 9ch;
+  }
+  .pg-cells-width-4 {
+    --_w: 12ch;
+  }
+  .pg-cells-width-5 {
+    --_w: 16ch;
+  }
+  .pg-cells-width-6 {
+    --_w: 22ch;
+  }
+  .pg-cells-width-7 {
+    --_w: 30ch;
+  }
+  .pg-cells-units-1 {
+    --_n: 1;
+  }
+  .pg-cells-units-2 {
+    --_n: 2;
+  }
+  .pg-cells-units-4 {
+    --_n: 4;
+  }
+  .pg-cells-units-8 {
+    --_n: 8;
+  }
+  .pg-cells-units-16 {
+    --_n: 16;
+  }
+  .pg-cells-units-32 {
+    --_n: 32;
+  }
+  .pg-cells-units-64 {
+    --_n: 64;
+  }
+  .pg-cells-lanes {
+    display: block;
+    max-inline-size: calc(var(--_n) * max(var(--_w) * 1.5, 9ch));
+    /* The edge of the last box, and of the last line. */
+    padding: 0 1px 1px 0;
+  }
+  .pg-cells-half {
+    display: flex;
+    flex-wrap: wrap;
+    & > * {
+      flex: 1 1 calc(var(--_s) * var(--_w));
+      min-width: min(calc(var(--_s) * var(--_w)), 100%);
+    }
+  }
+  .pg-cells-half-2 > * {
+    --_s: 1;
+  }
+  .pg-cells-half-4 > * {
+    --_s: 2;
+  }
+  .pg-cells-half-8 > * {
+    --_s: 4;
+  }
+  .pg-cells-half-16 > * {
+    --_s: 8;
+  }
+  .pg-cells-half-32 > * {
+    --_s: 16;
+  }
+  .pg-cells-half-64 > * {
+    --_s: 32;
+  }
+  .pg-cells-lane {
+    display: block;
+    /* The boxes share their edges. */
+    margin: 0 -1px -1px 0;
+    & > .pg-cell-box {
+      display: flex;
+      flex-direction: column;
+      min-block-size: 3em;
+      padding: 0.1em 0.5em 0.3em;
+      text-align: center;
+    }
+    /* Under boxes that touch, what changed is one line. */
+    & > .pg-cell-new::before {
+      inset: auto 0 0;
+      border-inline-start: 0;
+      border-block-end: var(--_new);
+    }
+    & .pg-cell-head {
+      gap: 0.5ch;
+      min-block-size: 1.3em;
+      line-height: 1.3;
+    }
+  }
+  /* A value that fills its boxes, with its note and what it was after it. */
+  .pg-cells-lane > .pg-cells-whole {
+    flex-flow: wrap;
+    justify-content: center;
+    align-content: center;
+    align-items: baseline;
+    column-gap: 0.8ch;
+  }
+  /* The names beside the rows, in a column as wide as the longest. */
+  .pg-cells-names > .pg-cells-row {
+    display: grid;
+    grid-template-columns: var(--_name) minmax(0, 1fr);
+    align-items: center;
+    & > .pg-cell-name > .pg-cell-pale {
+      display: block;
+      margin: 0;
+    }
+  }
+  .pg-cells-names-4 {
+    --_name: 5ch;
+  }
+  .pg-cells-names-6 {
+    --_name: 7ch;
+  }
+  .pg-cells-names-8 {
+    --_name: 8.5ch;
+  }
+  .pg-cells-names-10 {
+    --_name: 10ch;
+  }
+  .pg-cells-row > .pg-cell-name {
+    display: block;
+  }
+
+  /* The floor of a stack that is empty. */
+  .pg-cells-place-free:last-child > .pg-cell-box {
+    border-block-end: 3px solid var(--_edge);
+  }
+
+  /*
+   * A cell that links to the document (`links.ts`). Its outline and its ring are inside, since an item cuts what stands
+   * outside it. Those of a row lie over its boxes.
+   */
+  .pg-marked:is(.pg-cell, .pg-cells-place) > .pg-cell-box,
+  .pg-marked.pg-cells-row .pg-cell-box {
+    background: var(--pg-pointed, var(--pgd-pointed));
+  }
+  .pg-cells-row:is(.pg-linkable, .pg-marked) > .pg-cells-lanes {
+    position: relative;
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+  }
+  .pg-marked:is(.pg-cell, .pg-cells-place) > .pg-cell-box,
+  .pg-marked.pg-cells-row > .pg-cells-lanes::after {
+    outline: 1px dashed var(--pg-accent, var(--pgd-accent));
+    outline-offset: -1px;
+    z-index: 1;
+  }
+  .pg-linked:is(.pg-cell, .pg-cells-place) > .pg-cell-box,
+  .pg-linked.pg-cells-row > .pg-cells-lanes::after {
+    outline: 1px solid var(--pg-accent, var(--pgd-accent));
+    outline-offset: -1px;
+    z-index: 1;
+  }
+  .pg-linkable:is(:hover, .pg-linked):is(.pg-cell, .pg-cells-place) > .pg-cell-box,
+  .pg-linkable:is(:hover, .pg-linked).pg-cells-row .pg-cell-box {
+    background: var(--pg-linked, var(--pgd-linked));
+  }
+  .pg-linkable:is(.pg-cell, .pg-cells-place) > .pg-cell-box:focus-visible,
+  .pg-linkable.pg-cells-row > .pg-cells-lanes:focus-visible::after {
+    outline: 2px solid var(--pg-focus, var(--pgd-focus));
+    outline-offset: -2px;
+    z-index: 1;
+  }
+  .pg-linkable.pg-cells-row > .pg-cells-lanes:focus-visible {
+    outline: none;
+  }
+
+  /* The room of a pointer's name, under the boxes that have none now. */
+  .pg-cells-row-marked .pg-cells-lane > .pg-cell-box:last-child {
+    margin-block-end: calc(1.4 * var(--_small));
+  }
+
+  /* The floor. It is thicker, and takes no room from the text. */
+  .pg-cells-stack > .pg-cells-place:last-child > .pg-cell-box,
+  .pg-cells-frame:last-child > .pg-cells-stack > .pg-cells-place:last-child > .pg-cell-box {
+    min-block-size: calc(1.9em + 2px);
+    margin-block-end: 0;
+    padding-block-start: calc(0.1em + 1px);
+    border-block-end-width: 3px;
+  }
+  .pg-cells-frame:not(:last-child) > .pg-cells-stack > .pg-cells-place:last-child > .pg-cell-box {
+    min-block-size: 1.9em;
+    margin-block-end: -1px;
+    padding-block-start: 0.1em;
+    border-block-end-width: var(--pg-border-width, var(--pgd-border-width));
+  }
+
+  /* One column of boxes. */
+  @container (max-width: 19.5em) {
+    .pg-cell-wide {
+      grid-column: 1 / -1;
+    }
+  }
+  /* A long name takes too much of a phone's row. */
+  @container (max-width: 30em) {
+    .pg-cells-names:not(.pg-cells-names-4) > .pg-cells-row {
+      grid-template-columns: minmax(0, 1fr);
+      & > .pg-cell-name > .pg-cell-pale {
+        display: inline;
+        margin-inline-start: 0.6ch;
+      }
+    }
+  }
+  /* Too little room beside a place, as with text at twice its size: who points at it stands under its address, and the
+     name of a part above it. */
+  @container pg-cells (max-width: 19.5em) {
+    .pg-cells-stack {
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+    .pg-cells-frame > .pg-cells-stack {
+      grid-area: 2 / 1 / 3 / 3;
+    }
+    .pg-cells-frame-name {
+      grid-area: 1 / 1 / 2 / 3;
+      margin-inline-start: 0;
+    }
+    .pg-cells-place {
+      & > .pg-cell-box {
+        grid-row: 1 / 3;
+      }
+      & > .pg-cell-marks {
+        grid-area: 2 / 1;
+        flex-direction: row-reverse;
+        justify-content: flex-start;
+        padding-inline: 0 0.8ch;
+        &::before {
+          transform: scaleX(-1);
+        }
+      }
+    }
+    .pg-cells-place > .pg-cell-name:not(:has(~ .pg-cell-marks)) {
+      grid-row: 1 / 3;
+    }
+  }
+  /* On a phone the stack comes last, with its top where the eye is: it grows at the end of the drawing. */
+  @container pg-cells (max-width: 45.99em) {
+    .pg-cells-place-free:not(:last-child) {
+      display: none;
+    }
+  }
+  /* Room for two: the stack beside the rest, on a floor that stays where it is. */
+  @container pg-cells (min-width: 46em) {
+    .pg-cells:has(> .pg-cells-rest + .pg-cells-stacks) {
+      grid-template-columns: minmax(0, 1fr) minmax(22em, 0.75fr);
+      column-gap: var(--pg-space-6, var(--pgd-space-6));
+    }
+  }
+}

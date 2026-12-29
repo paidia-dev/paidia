@@ -666,7 +666,7 @@ The Solid wrapper draws nothing of its own: `<Playground>` is `<paidia-playgroun
 ## Responsive
 
 A playground works at every width, and you need no rule for it. The default look has no rule that depends on the viewport's width. Its media queries are
-`(pointer: coarse)`, reduced motion, forced colours and print. The toolbar and the wave of a sound ask for a width, each for its own.
+`(pointer: coarse)`, reduced motion, forced colours and print. The toolbar, the state of a program and the wave of a sound ask for a width, each for its own.
 
 - **The default toolbar keeps one row in every language,** so the code stays where it is when Stop comes. Where the words have too little room, the language's name
   is cut to no fewer than twelve letters, and goes from the screen without the room for that. Then Run and Check drop their size, and last the buttons' labels are cut. A button's name
@@ -678,7 +678,7 @@ A playground works at every width, and you need no rule for it. The default look
 - **With a coarse pointer** controls are at least 44px high, and code is at least 16px.
 
 **If you add a rule that depends on width, query the playground's container, not the viewport:** a playground sits in a column of any width. Make the element
-a container and lay it out with parts, as [above](#a-wider-or-higher-output). The default sets `container-type` only on the toolbar and on the wave of a sound, never on the element or `root`:
+a container and lay it out with parts, as [above](#a-wider-or-higher-output). The default sets `container-type` only on the toolbar, on the state of a program and on the wave of a sound, never on the element or `root`:
 containment would make a playground in an auto-sized flex or grid item collapse.
 
 ## Printing

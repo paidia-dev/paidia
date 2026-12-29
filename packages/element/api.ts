@@ -360,7 +360,11 @@ const itemParts = (): Member[] => [
   m("sound-time", "", "Where the sound is, and how long it lasts."),
   m("sound-text", "", "What is said in a sound."),
   m("sound-cue", "", "One part of what is said; it has `aria-current` while it is heard."),
-  m("item-state", "", "The state of a program: its groups of named values."),
+  m(
+    "item-state",
+    "",
+    "The state of a program: its groups of named values, as lists or, in a part of an output that shows them so, as memory cells.",
+  ),
   m("state-cell", "", "One value of a state, with its name, what it was before and its note."),
   m("item-goals", "", "The goals of a proof."),
   m("goal", "", "One goal: its hypotheses, a rule and its conclusion."),
@@ -1507,7 +1511,7 @@ Without the attribute it shows what the playground's first tab shows by default,
       },
       view: {
         default: "none",
-        text: `Draws what it shows in another way: \`wave\` shows a sound as its wave.
+        text: `Draws what it shows in another way: \`wave\` shows a sound as its wave, \`cells\` the state of a program as memory cells.
 
 It is for \`items\` or a \`snapshot\` that the page gives, and for an output whose package declares no part with that view. A part that has a view of its own is drawn in that. What the view does not draw is drawn as usual.`,
       },

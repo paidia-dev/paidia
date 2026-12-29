@@ -66,11 +66,14 @@ export interface ModuleReport {
 /** The modules of `modules.ts` that a playground of `manifest` loads, in load order. */
 export function moduleNames(manifest?: Deciding): string[] {
   const names = new Set<string>(PAGE);
-  for (const output of manifest?.outputs ?? [])
-    for (const kind of output.kinds) {
+  for (const { kinds, parts = [] } of manifest?.outputs ?? []) {
+    for (const kind of kinds) {
       const view = Object.hasOwn(VIEW_OF, kind) ? VIEW_OF[kind as KnownKind] : "view-frame";
       if (view) names.add(view);
     }
+    for (const { view } of parts)
+      if (view) names.add(`view-${view}` satisfies keyof typeof MODULES);
+  }
   if (manifest?.groups?.length) names.add("arranged");
   if (manifest?.workers.some((w) => w.serves.includes("lsp")))
     for (const name of ["lsp", "editor-lsp"]) names.add(name);

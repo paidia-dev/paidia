@@ -12,6 +12,8 @@
 // - for a first line `play`, only a sound (D258): half a second of a tone for each line, and a cue that
 //   says the line and names its place, the first one as long as two; with a line `tracks` it tells two (D269),
 //   the second without a name;
+// - for a first line `states`, only a trace of two states (D271): a vector over an array of eight, a pointer into it
+//   whose place is the second line, and a stack that gets a place;
 // - for a first line `areas`, only two pictures with areas (D268): a wide drawing with a part for each
 //   word of the lines, all their places its ranges, the first word's around the others, and an image of
 //   pixels with the third line's;
@@ -67,8 +69,46 @@ function pictures(lines) {
     },
   ];
 }
+function states(lines) {
+  var eight = [1, 2, 3, 4, 5, 6, 7, 8].join(".5 ") + ".5";
+  var step = function (title, at, places) {
+    return {
+      title: title,
+      items: [
+        {
+          kind: "application/vnd.playground.state+json",
+          data: {
+            groups: [
+              {
+                title: "Registers",
+                cells: [
+                  { name: "v0", value: eight, count: 8, size: 32 },
+                  { name: "v1", value: "0 0 0 0", count: 4, size: 16 },
+                  { name: "p", value: "a+" + at, to: { name: "a", index: at }, range: lineRange(1, lines[1]) },
+                  { name: "q", value: "0", unused: true },
+                ],
+              },
+              { title: "Memory", cells: [{ name: "a", value: eight, count: 8 }] },
+              { title: "Stack", layout: "stack", room: 2, cells: places },
+            ],
+          },
+        },
+      ],
+    };
+  };
+  var last = { name: "main", value: "7", section: "main" };
+  return [
+    {
+      kind: "application/vnd.playground.trace+json",
+      data: {
+        steps: [step("one", 1, [last]), step("two", 6, [{ value: "8", was: null, section: "f" }, last])],
+      },
+    },
+  ];
+}
 function items(text) {
   var lines = text.split("\n");
+  if (lines[0] === "states") return states(lines);
   if (lines[0] === "areas") return pictures(lines);
   if (lines[0] === "play")
     return [

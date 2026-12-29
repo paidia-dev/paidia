@@ -6,7 +6,7 @@
  * `tokens-gen.ts` writes them.
  */
 
-/** The classes of a copy's items; `pg-ansi-…` and `pg-severity-…` are whole families. */
+/** The classes of a copy's items; `pg-ansi-…`, `pg-severity-…` and `pg-cells-…` are whole families. */
 const DRAWN = new Set(
   (
     "sr item item-text item-ansi item-code mapped item-table item-diagnostics item-verdicts item-tree " +
@@ -14,12 +14,12 @@ const DRAWN = new Set(
     "diagnostic-code ok fail skip verdict verdict-message verdict-values note-line table-bar trace-place " +
     "step-place step-title step-head tree-leaf null item-state state-group state-long state-short state-stack state-title state-cells " +
     "state-cell state-changed state-name state-value state-was state-note " +
-    "item-sound item-wave sound-alt sound-text number whole prose"
+    "item-cells cell cells item-sound item-wave sound-alt sound-text number whole prose"
   )
     .split(" ")
     .map((name) => `pg-${name}`),
 );
-const drawn = (name: string) => DRAWN.has(name) || /^pg-(ansi|severity)-/.test(name);
+const drawn = (name: string) => DRAWN.has(name) || /^pg-(ansi|severity|cells?)-/.test(name);
 
 interface Block {
   readonly head: string;
