@@ -1167,7 +1167,9 @@
     font: inherit;
     white-space: inherit;
   }
-  .pg-item-frame:last-child .pg-item:last-child {
+  /* No space below the last. An item that others follow in a step, whose frames stand in the step's own, keeps its. */
+  .pg-item-frame:last-child
+    .pg-item:last-child:not(.pg-item-frame .pg-item-frame:not(:last-child) *) {
     margin-bottom: 0;
   }
   /* A part of a long text, whole lines of it (`blocksIn`, docs/plan.md D181). */

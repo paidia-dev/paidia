@@ -1214,19 +1214,17 @@
     }
     .pg-item-trace {
       white-space: normal;
+      font-family: var(--pg-font, var(--pgd-font));
+      font-size: inherit;
     }
     .pg-trace-place {
       margin: var(--pg-space-1, var(--pgd-space-1)) 0;
-      font-family: var(--pg-font, var(--pgd-font));
       font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
       font-variant-numeric: tabular-nums;
     }
     .pg-trace-place > .pg-step-title {
       margin-inline-start: var(--pg-space-2, var(--pgd-space-2));
       color: var(--pg-muted, var(--pgd-muted));
-    }
-    .pg-item-trace > .pg-note-line {
-      font-family: var(--pg-font, var(--pgd-font));
     }
     .pg-item-tree {
       list-style: none;

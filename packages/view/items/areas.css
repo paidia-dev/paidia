@@ -3,8 +3,9 @@
  * cascade layer. Nothing is seen of one until it is linked, marked or has the focus.
  */
 @layer paidia {
-  /* The line that holds them comes after the picture, which ends its item all the same: no space below the last. */
-  .pg-item-frame:last-child .pg-item:has(+ div > .pg-areas) {
+  /* The line that holds them comes after the picture, which ends its item all the same: no space below the last, as in `playground.css`. */
+  .pg-item-frame:last-child
+    .pg-item:has(+ div > .pg-areas):not(.pg-item-frame .pg-item-frame:not(:last-child) *) {
     margin-bottom: 0;
   }
   .pg-area {

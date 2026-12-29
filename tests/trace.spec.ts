@@ -147,6 +147,12 @@ test("a page's own trace: tables, the title as text, steps not sent, and a heigh
   await expect(out.locator(".pg-trace-body tbody tr")).toHaveCount(8);
   const tall = await after();
   expect(tall).toBeGreaterThan(first);
+  // Two items of a step stand as far apart as two of a pane, and have their size.
+  await expect(out.getByText("two items")).toHaveCSS("font-size", "14px");
+  const [table8, words] = await out
+    .locator(".pg-trace-body .pg-item")
+    .evaluateAll((items) => items.map((item) => item.getBoundingClientRect().toJSON() as DOMRect));
+  expect((words?.top ?? 0) - (table8?.bottom ?? 0)).toBeCloseTo(12, 0);
   await p.keyboard.press("ArrowRight");
   await expect(out.locator(".pg-trace-body tbody tr")).toHaveCount(1);
   await p.keyboard.press("Home");

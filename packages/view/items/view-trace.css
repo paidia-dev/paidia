@@ -4,12 +4,17 @@
  * forth moves nothing below.
  */
 @layer paidia {
+  /* It holds items, which bring the font and the size of code themselves: what is around them is the interface's. */
   .pg-item-trace {
     white-space: normal;
+    font-family: var(--pg-font, var(--pgd-font));
+    font-size: inherit;
+  }
+  .pg-trace-bar {
+    font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
   }
   .pg-trace-place {
     margin: var(--pg-space-1, var(--pgd-space-1)) 0;
-    font-family: var(--pg-font, var(--pgd-font));
     font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
     font-variant-numeric: tabular-nums;
   }
@@ -19,8 +24,5 @@
   }
   .pg-trace-body {
     box-sizing: border-box;
-  }
-  .pg-item-trace > .pg-note-line {
-    font-family: var(--pg-font, var(--pgd-font));
   }
 }
