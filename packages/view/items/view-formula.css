@@ -9,4 +9,9 @@
     padding-block: var(--pg-space-1, var(--pgd-space-1));
     white-space: normal;
   }
+  /* A mathematical font's letters are lower than those of code and of a page's text: at this size they are as high. */
+  .pg-item-formula > math {
+    font-family: var(--pg-font-math, var(--pgd-font-math));
+    font-size: 1.15em;
+  }
 }

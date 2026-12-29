@@ -9,7 +9,7 @@ export type Kind = "colour" | "length" | "number" | "font";
 
 /** The tokens a theme sets, by what their value is. Others (borders, shorthands, `flex`) are the page's. */
 export function kindOf(name: string): Kind | undefined {
-  if (/^(font|font-mono|tooltip-font)$/.test(name)) return "font";
+  if (/^(font|font-mono|font-math|tooltip-font)$/.test(name)) return "font";
   if (name === "line-height" || name === "indicator-width") return "number";
   if (
     /^(editor-border|editor-padding-.*|editor-gutters|tooltip-border|indicator-duration)$/.test(

@@ -452,6 +452,15 @@ test("a formula is laid out by the browser and named by its words, which stand i
       .first()
       .evaluate((e) => [e, ...e.querySelectorAll("*")].map((x) => x.getAttributeNames())),
   ).toEqual([["aria-label"], [], [], []]);
+  // In a font for mathematics, the site's where it names one.
+  const font = () =>
+    el
+      .locator("math")
+      .first()
+      .evaluate((e) => getComputedStyle(e).fontFamily);
+  expect(await font()).toMatch(/Math.*, math$/);
+  await el.evaluate((e) => e.style.setProperty("--pg-font-math", "Mine"));
+  expect(await font()).toBe("Mine");
   // A wide one scrolls in its box, by key too, and the page does not.
   const boxes = el.locator(".pg-item-formula");
   await expect(boxes.nth(1)).toHaveAttribute("tabindex", "0");

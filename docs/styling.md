@@ -52,6 +52,24 @@ white by itself, whichever reads better on your accent. A browser without `contr
 
 Your site loads the font itself, with an `@font-face` rule or a link, as for the rest of its pages.
 
+### A font for formulas
+
+A formula needs a font made for mathematics, which has brackets and roots of every height. Windows, macOS and iOS come with one, and most
+Linux desktops do. Android has none: there a formula is still laid out, with small brackets and sums. To give every
+reader the same, load one on your site and name it, such as [STIX Two Math](https://github.com/stipub/stixfonts), which is free:
+
+```css
+@font-face {
+  font-family: "Site Math";
+  src: url("/fonts/STIXTwoMath-Regular.woff2") format("woff2");
+}
+:root {
+  --pg-font-math: "Site Math", math; /* the formulas in an output */
+}
+```
+
+A browser loads the file only on a page that shows a formula.
+
 ### A wider or higher output
 
 A playground is as wide as the column it is in, and its output is below the code. Where there is room, put the output beside the code. This one gets

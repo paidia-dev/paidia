@@ -286,6 +286,12 @@ export const TOKENS: Token[] = [
     light: 'ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace',
     doc: "Code font.",
   },
+  {
+    name: "font-math",
+    // Apple's and Windows' own, then those that a Linux often has: more than Chromium's `math` looks for (D194).
+    light: '"STIX Two Math", "Cambria Math", "Latin Modern Math", "Noto Sans Math", math',
+    doc: "Font of formulas: one made for mathematics.",
+  },
   { name: "font-size-ui", light: "0.875em", doc: "Size of the toolbar, tabs and status." },
   { name: "font-size-code", light: "0.875em", doc: "Size of code and output text." },
   { name: "line-height", light: "1.5", doc: "Line height of code and output text." },
