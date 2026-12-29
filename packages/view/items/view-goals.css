@@ -6,8 +6,8 @@
   .pg-item-goals {
     font-family: var(--pg-font-mono, var(--pgd-font-mono));
   }
-  .pg-goal {
-    margin-block: 0 var(--pg-space-2, var(--pgd-space-2));
+  .pg-goal + .pg-goal {
+    margin-block-start: var(--pg-space-2, var(--pgd-space-2));
   }
   .pg-goal-title {
     margin: 0;

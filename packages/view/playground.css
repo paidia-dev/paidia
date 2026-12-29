@@ -1173,10 +1173,27 @@
     font: inherit;
     white-space: inherit;
   }
-  /* No space below the last. An item that others follow in a step, whose frames stand in the step's own, keeps its. */
-  .pg-item-frame:last-child
-    .pg-item:last-child:not(.pg-item-frame .pg-item-frame:not(:last-child) *) {
-    margin-bottom: 0;
+  /* A line about an item stands below it, with the space of an item to the next. */
+  .pg-item + .pg-note-line {
+    margin-bottom: var(--pg-space-3, var(--pgd-space-3));
+  }
+  .pg-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--pg-space-2, var(--pgd-space-2));
+    margin-bottom: var(--pg-space-3, var(--pgd-space-3));
+    font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
+  }
+  /*
+   * No space below the last thing of a pane or a step: an item with nothing after it that is seen, the line or the
+   * detail below it, its buttons.
+   */
+  .pg-item-frame:last-child > :last-child {
+    &.pg-actions,
+    &.pg-item-body > :is(:last-child, :has(+ :is(.pg-sr, .pg-tag-detail:empty):last-child)),
+    &.pg-item-body > .pg-picture > .pg-item {
+      margin-bottom: 0;
+    }
   }
   /* A part of a long text, whole lines of it (`blocksIn`, docs/plan.md D181). */
   .pg-block {
@@ -1222,13 +1239,6 @@
     display: block;
     width: 100%;
     border: 0;
-  }
-  .pg-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--pg-space-2, var(--pgd-space-2));
-    margin-bottom: var(--pg-space-3, var(--pgd-space-3));
-    font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
   }
 
   /* ANSI colours (protocol/ansi.ts): the 16 terminal colours, as tokens. */

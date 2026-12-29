@@ -1097,3 +1097,91 @@ test("a part compares with the same part of the pinned result; a group is shown,
   await expect(page.locator("#group .pg-compare")).toHaveCount(0);
   expect(warnings.filter((w) => w.includes("without comparing"))).toHaveLength(1);
 });
+
+test("an item is 12 px from the next and has nothing below it at the end, whatever it draws, and the words around it look alike", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const kind = (name: string, data: object) => ({
+    kind: `application/vnd.playground.${name}+json`,
+    data,
+  });
+  // A header that says 9000 by 9000 pixels, which no page gives its browser.
+  const base64 = "iVBORw0KGgoAAAANSUhEUgAAIygAACMoCAIAAADit+Xt";
+  const text = (data: string) => ({ kind: "text/plain", data });
+  const items = {
+    text: [text("one")],
+    none: [kind("goals", { goals: [] })],
+    unknown: [{ kind: "application/vnd.other.thing+json", data: {} }],
+    goals: [
+      kind("goals", {
+        goals: [
+          {
+            hypotheses: [{ names: ["n"], type: { text: "nat" } }],
+            conclusion: { text: "True" },
+          },
+        ],
+      }),
+    ],
+    graph: [kind("graph", { nodes: [{ id: "a", label: "a" }], edges: [] })],
+    image: [{ kind: "image/png", data: { base64, alt: "large" } }],
+    steps: [kind("trace", { steps: [{ items: [text("one")] }], more: true })],
+    actions: [{ ...text("one"), id: "a", actions: [{ id: "go", title: "Go" }] }],
+  };
+  const all = Object.entries(items).flatMap(([name, own]) => [
+    [name, own] as const,
+    [`${name}-among`, [text("one"), ...own, text("one")]] as const,
+  ]);
+  const url = `${FULL}/spacing-test.html`;
+  const panes = all.map(([id]) => `<paidia-output id="${id}"></paidia-output>`).join("");
+  await servePage(
+    page,
+    url,
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>spacing</title><script type="module" src="/element/define.js"></script></head><body><main>${panes}</main></body></html>`,
+  );
+  await openPage(page, url);
+  await page.evaluate((all) => {
+    for (const [id, items] of all)
+      (document.getElementById(id) as HTMLElement & { items: unknown }).items = items;
+  }, all);
+  /** The place of each line, drawing and button of a pane from its top, and how far its end is from the last. */
+  const seen = (id: string) =>
+    page.locator(`#${id} .pg-output`).evaluate((pane) => {
+      const { top, bottom } = pane.getBoundingClientRect();
+      const boxes = [...pane.querySelectorAll("pre, p, svg, button")]
+        .filter((e) => !e.closest(".pg-sr, .pg-dated") && e.getClientRects().length > 0)
+        .map((e) => e.getBoundingClientRect());
+      return {
+        at: boxes.map((box) => [box.top - top, box.bottom - top].map(Math.round)),
+        below: Math.round(bottom - Math.max(...boxes.map((box) => box.bottom))),
+      };
+    });
+  await expect(page.locator("#graph-among svg")).toBeVisible();
+  for (const name of Object.keys(items)) {
+    // One line is lower than the least pane: its end says nothing of what is below it.
+    const { at, below } = await seen(`${name}-among`);
+    expect(below, name).toBe((await seen("text-among")).below);
+    const [before, after] = [at[0], at.at(-1)] as [number[], number[]];
+    const own = at.slice(1, -1).flat();
+    expect(Math.min(...own) - (before[1] as number), name).toBe(12);
+    expect((after[0] as number) - Math.max(...own), name).toBe(12);
+  }
+  for (const name of ["goals", "graph", "steps", "actions"])
+    expect((await seen(name)).below, name).toBe((await seen("text-among")).below);
+  // The line about the steps and the buttons are as far from what they are about.
+  expect((await seen("steps")).at.at(-1)?.[0]).toBe(
+    ((await seen("steps")).at.at(-2)?.[1] ?? 0) + 12,
+  );
+  expect((await seen("actions")).at[1]?.[0]).toBe(((await seen("actions")).at[0]?.[1] ?? 0) + 12);
+  const looks = (selector: string) =>
+    page
+      .locator(selector)
+      .evaluateAll((all) =>
+        all.map((e) => [getComputedStyle(e).fontSize, getComputedStyle(e).fontFamily]),
+      );
+  const around = await page
+    .locator("#text .pg-output")
+    .evaluate((pane) => getComputedStyle(pane).fontFamily);
+  const words = await looks("paidia-output :is(.pg-note-line, .pg-actions > button)");
+  expect(words).toHaveLength(10);
+  expect(words).toEqual(words.map(() => ["14px", around]));
+});

@@ -925,6 +925,9 @@
       overflow-wrap: break-word;
       overflow-x: auto;
     }
+    .pg-item + .pg-note-line {
+      margin-bottom: var(--pg-space-3, var(--pgd-space-3));
+    }
     .pg-stderr,
     .pg-severity-error,
     .pg-fail {
@@ -1308,9 +1311,13 @@
     /* items:end */
   }
   /* biome-ignore-end lint/style/noDescendingSpecificity: as above */
-  /* What a copy has in another form than the pane. The last item has no space below it, there and here. */
-  .pg-static-output > .pg-item:last-child,
-  .pg-static-output > .pg-section > .pg-item:last-child {
+  /* What a copy has in another form than the pane. The last item, or the line below it, has no space below it, there and here. */
+  :is(.pg-static-output, .pg-static-output > .pg-section, .pg-static-output .pg-item-trace)
+    > :is(.pg-item, .pg-note-line):last-child {
+    margin-bottom: 0;
+  }
+  /* How many tests passed stands above its list. */
+  .pg-static-output .pg-note-line:has(+ .pg-item-verdicts) {
     margin-bottom: 0;
   }
   @media print {
@@ -1490,10 +1497,6 @@
     color: var(--pg-muted, var(--pgd-muted));
     font-family: var(--pg-font, var(--pgd-font));
     font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
-  }
-  /* The last item of the step has no space below it, as in the pane, where it is the last of its frame. */
-  .pg-static-output .pg-item-trace > .pg-item:is(:last-child, :has(+ .pg-note-line)) {
-    margin-bottom: 0;
   }
   .pg-static-output .pg-item-trace > details > ol {
     margin: 0;

@@ -25,4 +25,8 @@
   .pg-trace-body {
     box-sizing: border-box;
   }
+  /* About the run, not about the step's last item. */
+  .pg-trace-body + .pg-note-line {
+    margin-top: var(--pg-space-3, var(--pgd-space-3));
+  }
 }

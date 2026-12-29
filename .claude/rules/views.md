@@ -16,6 +16,9 @@ paths:
   text that grows in blocks with `blocksIn()`; subscribe to the model's `select()` slices. A view that a
   site may replace takes the host-mount shape `view(host, x, ctx) -> { update, destroy }`. No
   `style` attribute (the CSP) and no framework import (Biome fails it).
+- **A size is set once.** `--pg-font-size-ui` and `--pg-font-size-code` are in `em`, so where a line has one, a rule for a part
+  of it sets none: it would count twice (12.25 px for 14). An item has the font of code; one that holds words of the interface gets the
+  page's font itself (`playground.css`, `.pg-item:has(…)`). `tests/panes.spec.ts` holds both, and the space between items.
 - **No literal text in the view** (`packages/element`, `packages/view`): every word a reader or
   a screen reader meets is a key of `Messages` (`packages/data/messages.ts`, with a note for
   translators) said through the translator: `t("run")`. Biome plugins (`biome-plugins/`) fail a

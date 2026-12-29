@@ -188,6 +188,18 @@ test("the step controls and keys move the checked code on basic; the bar moves n
     await expect(nat).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(detail).toContainText("natural numbers");
+    // The next item is as far from the detail as from an item; one that says nothing has no place at the end.
+    const spaces = () =>
+      s.locator(".pg-output").evaluate((pane) => {
+        const boxes = (part: string) =>
+          Array.from(pane.querySelectorAll(part), (e) => e.getBoundingClientRect());
+        const [detail] = boxes(".pg-item-goals + .pg-tag-detail") as [DOMRect];
+        const texts = boxes(".pg-item-text") as [DOMRect];
+        const last = texts.at(-1) ?? detail;
+        const end = pane.getBoundingClientRect().bottom;
+        return [texts[0].top - detail.bottom, end - last.bottom].map(Math.round);
+      });
+    await expect.poll(spaces).toEqual([12, 12]);
     // WCAG 2.2 A and AA (axe-core, a test tool): the controls, the checked code, the goals, a
     // tag's detail. Before Go to definition: a linked range is a hover's, gone with the pointer.
     const { violations } = await new AxeBuilder({ page })

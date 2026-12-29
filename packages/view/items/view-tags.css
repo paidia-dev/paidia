@@ -15,7 +15,7 @@
     background: var(--pg-hover, var(--pgd-hover));
   }
   .pg-tag-detail {
-    margin: var(--pg-space-1, var(--pgd-space-1)) 0 0;
+    margin: 0 0 var(--pg-space-3, var(--pgd-space-3));
     padding: var(--pg-space-1, var(--pgd-space-1)) var(--pg-space-2, var(--pgd-space-2));
     border: var(--pg-border-width, var(--pgd-border-width)) solid
       var(--pg-border, var(--pgd-border));
