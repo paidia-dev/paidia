@@ -86,6 +86,136 @@ test("a vector is a row of halves, as long as its size says, and its register st
   expect(JSON.stringify(long).match(/pg-cells-half-64/g)).toHaveLength(3);
 });
 
+test("a list as its language writes it is a row: what was added or changed is new, and one without values stands there", () => {
+  const list = (value: string, count: number, was?: string | null) => ({
+    name: "l",
+    value,
+    count,
+    ...(was === undefined ? {} : { was }),
+  });
+  expect(
+    draw({
+      cells: [
+        list("[5, 2, 8]", 3, "[5, 3]"),
+        list(`("a, b", ['\\'', 2],)`, 2),
+        { ...list("{x = 1}", 1, null), note: "same as p" },
+        list("[]", 0, "[7]"),
+        // Not so many as it says.
+        list("[1, 2, …]", 2),
+      ],
+    }),
+  ).toBe(
+    [
+      "l {{[0: 5] [1: -3 !2]} {[2: !8] _}}",
+      `l {[0: "a, b"] [1: ['\\'', 2]]}`,
+      "l {{[0: !x = 1] _} _} same as p",
+      "l {{[0: -7] _} _}",
+      "l {[[1, 2, …]] _}",
+    ].join("\n"),
+  );
+});
+
+test("a dictionary, an object and a set have their keys where a list has its numbers, or nothing", () => {
+  const all = (value: string, count: number, was?: string) => ({
+    name: "o",
+    value,
+    count,
+    first: null,
+    ...(was === undefined ? {} : { was }),
+  });
+  expect(
+    draw({
+      cells: [
+        all("{'Ada': 36, 'Al, an': [4, 1]}", 2, "{'Al, an': [4], 'Ada': 36}"),
+        all("Point(x=1, y=0)", 2),
+        all('#<struct Point x=1, at=#<P @a="=>">>', 2),
+        all("{1, 2, 3}", 3, "{2, 1}"),
+        // From 1, as the language counts.
+        { name: "t", value: "{7, 8}", count: 2, first: 1, was: "{7, 9}" },
+        // Two lists are no list.
+        all("[1, 2] + [3]", 2),
+      ],
+    }),
+  ).toBe(
+    [
+      "o {['Ada' 36] ['Al, an' -[4] ![4, 1]]}",
+      "o Point {{[x 1] [y 0]} _}",
+      'o Point {[x 1] [at #<P @a="=>">]}',
+      "o {{[1] [2]} {[!3] _}}",
+      "t {{[1: 7] [2: -9 !8]} _}",
+      "o [[1, 2] + [3]]",
+    ].join("\n"),
+  );
+});
+
+test("a list in the name of its type, in Lisp's form, and what a step takes out of one", () => {
+  const all = (value: string, count: number, was?: string, first?: null) => ({
+    name: "o",
+    value,
+    count,
+    ...(was === undefined ? {} : { was }),
+    ...(first === undefined ? {} : { first }),
+  });
+  expect(
+    draw({
+      cells: [
+        all("deque([1, 2])", 2, "deque([0, 1, 2])"),
+        all("Counter({'a': 2})", 1, "Counter({'a': 2, 'b': 1})", null),
+        all("#<data Size width=2, height=3>", 2, undefined, null),
+        all("#<Set: {1, 2}>", 2, "#<Set: {1}>", null),
+        all("(1 (2 3))", 2),
+        all("[]", 0, "[7]"),
+        all("[]", 0),
+        // What a list held that was cut is not known.
+        all("[1]", 1, "[1, 2, …]"),
+      ],
+    }),
+  ).toBe(
+    [
+      "o deque {{[0: -0 !1] [1: -1 !2]} {[2: -2] _}}",
+      "o Counter {{['a' 2] ['b' -1]} _}",
+      "o Size {[width 2] [height 3]}",
+      "o Set {{[1] [!2]} _}",
+      "o {{[0: 1] [1: (2 3)]} _}",
+      "o {{[0: -7] _} _}",
+      "o {{[[]] _} _}",
+      "o {{[0: 1] _} _}",
+    ].join("\n"),
+  );
+});
+
+test("long texts have a width of their own, which leaves numbers as they are, but never in memory", () => {
+  const row = (name: string, value: string, count: number, size?: number) => ({
+    name,
+    value,
+    count,
+    ...(size && { size }),
+  });
+  const looks = (...cells: State["groups"][number]["cells"]) =>
+    JSON.stringify(drawCells({ groups: [{ cells }] }, String)).match(
+      /pg-cells-width-\d pg-cells-units-\d/g,
+    );
+  const texts = '["Hopper, Grace", "Ada"]';
+  expect(looks(row("a", "[1, 2, 3]", 3), row("b", "[100, 2]", 2), row("c", texts, 2))).toEqual([
+    "pg-cells-width-1 pg-cells-units-4",
+    "pg-cells-width-1 pg-cells-units-4",
+    "pg-cells-width-6 pg-cells-units-2",
+  ]);
+  // A single value among them begins where their boxes do.
+  const lists = (...cells: State["groups"][number]["cells"]) =>
+    JSON.stringify(drawCells({ groups: [{ cells }] }, String)).match(
+      /pg-cells-(?:grid|rows)[^"]*/g,
+    );
+  expect(lists(row("a", "[1, 2]", 2), { name: "n", value: "4" })).toEqual([
+    "pg-cells-rows pg-cells-names pg-cells-names-4",
+    "pg-cells-grid pg-cells-names pg-cells-names-4",
+  ]);
+  expect(lists({ name: "n", value: "4" })).toEqual(["pg-cells-grid"]);
+  expect(new Set(looks(row("xmm0", "1 2", 2, 16), row("a", "123456789 2 3 4", 4)))).toEqual(
+    new Set(["pg-cells-width-4 pg-cells-units-4"]),
+  );
+});
+
 test("a stack is places on each other, in parts, under the room that it will need", () => {
   expect(
     draw(

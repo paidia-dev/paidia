@@ -9,9 +9,9 @@
  *
  * - An address is short, `…fe50`, so that two of them are compared at a glance. One with a note is the note.
  * - A cell that is not used is left out of a grid. In a stack it keeps its place.
- * - All rows of a state have boxes of one width, and begin at one line, so that a register stands over the array it
- *   was loaded from. A row is halves of halves (`half`): where it does not fit it breaks in the middle, never five and
- *   three.
+ * - All rows of a state begin at one line, and have boxes of one width, so that a register stands over the array it
+ *   was loaded from. Only a list of long texts among a language's variables has a width of its own. A row is halves of
+ *   halves (`half`): where it does not fit it breaks in the middle, never five and three.
  * - How wide a box has to be is a class out of a list, since a page allows no `style`. It goes by the letters of the
  *   values and of the old ones.
  */
@@ -61,9 +61,11 @@ const ADDRESS = /^0x[\da-f]{6,}$/i;
 const short = (text: string): string => (ADDRESS.test(text) ? `…${text.slice(-4)}` : text);
 
 /** What a cell is called, and what is paler: `t0` and `(x5)`. A number before the words is not the name: `0x402000 price`. */
-function namesOf({ name = "" }: StateCell): { word: string; rest: string } {
+function namesOf(cell: StateCell): { word: string; rest: string } {
+  const { name = "" } = cell;
   const at = name.indexOf(" ");
-  const [first, more] = at < 0 ? [name, ""] : [name.slice(0, at), name.slice(at + 1)];
+  const [first, more] =
+    at < 0 ? [name, splitOf(cell)?.kind ?? ""] : [name.slice(0, at), name.slice(at + 1)];
   return HEX.test(first) ? { word: more, rest: short(first) } : { word: first, rest: more };
 }
 
@@ -174,24 +176,169 @@ const TEXT = 8;
 
 /** The next power of two. */
 const upTo2 = (n: number) => 2 ** Math.ceil(Math.log2(Math.max(1, n)));
-/** The values of a cell: one, unless it holds as many as it says. */
-function valuesOf({ value, count = 1 }: StateCell): string[] {
-  const values = value.split(" ");
-  return values.length === count ? values : [value];
+const CLOSES: Readonly<Record<string, string>> = { "[": "]", "(": ")", "{": "}" };
+/** How a list or an object begins, with the name of its kind: `[`, `(`, `Point(`, `Point {`, `#<Point `. */
+const OPENS = /^(?:#<(?:struct |data )?([\w:]*\w):?|([\w.:]*) ?[[({])/;
+/** Between the name and the value of a member. */
+const BINDS = /: | ?=>? ?/y;
+
+interface Member {
+  /** The key of a dictionary's entry, the name of an object's field. */
+  readonly key?: string | undefined;
+  readonly value: string;
+  /** Both, as they are written. */
+  readonly whole: string;
+}
+
+interface List {
+  readonly kind: string;
+  readonly members: readonly Member[];
+}
+
+/** What a list or an object holds that is written as a language has it: `[5, "a, b"]`, `Point(x=1, y=0)`. */
+function listed(text: string, between = ","): List | undefined {
+  const [open, object, list = ""] = OPENS.exec(text) ?? [];
+  if (open === undefined) return undefined;
+  const closing = [object === undefined ? CLOSES[open.at(-1) as string] : ">"];
+  const members: Member[] = [];
+  let from = open.length;
+  let bound: { key: string; at: number } | undefined;
+  let quote = "";
+  const end = (at: number) => {
+    const whole = text.slice(from, at).trim();
+    if (whole)
+      members.push({ key: bound?.key, value: text.slice(bound?.at ?? from, at).trim(), whole });
+    from = at + 1;
+    bound = undefined;
+  };
+  for (let i = open.length; i < text.length; i++) {
+    const sign = text[i] as string;
+    BINDS.lastIndex = i;
+    if (sign === "\\") i++;
+    else if (quote) quote = sign === quote ? "" : quote;
+    else if (/["'`]/.test(sign)) quote = sign;
+    else if (text.startsWith("#<", i)) closing.push(">");
+    else if (CLOSES[sign]) closing.push(CLOSES[sign]);
+    else if (sign === closing.at(-1) && !/[=-]>$/.test(text.slice(from, i + 1))) {
+      closing.pop();
+      if (closing.length > 0) continue;
+      end(i);
+      return i === text.length - 1 ? { kind: object ?? list, members } : undefined;
+    } else if (closing.length > 1) continue;
+    else if (sign === between) end(i);
+    else if (between === "," && !bound && BINDS.test(text)) {
+      bound = { key: text.slice(from, i).trim(), at: BINDS.lastIndex };
+      i = BINDS.lastIndex - 1;
+    }
+  }
+  return undefined;
+}
+
+/** The ways to read a list, of which the first is taken that finds as many values as the cell says. */
+const READS: readonly ((text: string) => List | undefined)[] = [
+  // In the name of its type: `deque([1, 2])`.
+  (text) => {
+    const { kind = "", members = [] } = listed(text) ?? {};
+    const [only] = members;
+    const inner =
+      kind && members.length === 1 && only && !only.key ? listed(only.whole) : undefined;
+    return inner && { kind, members: inner.members };
+  },
+  (text) => listed(text),
+  // As Lisp has it: `(1 2)`.
+  (text) => listed(text, " "),
+];
+
+interface Box {
+  /** The number of the value, or its key. */
+  readonly head: string;
+  /** Without one it is taken out in this step. */
+  readonly value?: string | undefined;
+  /** What it was, if there was one and it can be told. */
+  readonly old?: string | undefined;
+}
+/** What the boxes of a cell hold, if it holds as many values as it says. */
+interface Split {
+  /** The name of the object's kind, `Point`. */
+  readonly kind: string;
+  readonly boxes: readonly Box[];
+  readonly hasKeys: boolean;
+}
+
+function splitOf({ value, count, first = 0, ...cell }: StateCell): Split | undefined {
+  const was = cell.was ?? "";
+  if (count === undefined) return undefined;
+  const headOf = (i: number) => (first === null ? "" : `${first + i}`);
+  if (!OPENS.test(value)) {
+    const values = value.split(" ");
+    const olds = was.split(" ");
+    // Of values that were not split as many ways nothing says which is new.
+    const isAlike = olds.length === count;
+    return values.length === count
+      ? {
+          kind: "",
+          boxes: values.map((one, i) => ({
+            head: headOf(i),
+            value: one,
+            old: isAlike ? olds[i] : undefined,
+          })),
+          hasKeys: false,
+        }
+      : undefined;
+  }
+  const read = READS.find((one) => one(value)?.members.length === count);
+  const { kind = "", members = [] } = read?.(value) ?? {};
+  const before = read?.(was)?.members ?? [];
+  // A list that was cut does not say what else it held.
+  const isWhole = before.every(({ whole }) => whole !== "…");
+  if (!read || members.length + (isWhole ? before.length : 0) === 0) return undefined;
+  if (first !== null) {
+    const olds = isWhole ? before : before.slice(0, count);
+    return {
+      kind,
+      boxes: Array.from({ length: Math.max(count, olds.length) }, (_, i) => ({
+        head: headOf(i),
+        value: members[i]?.whole,
+        old: olds[i]?.whole,
+      })),
+      hasKeys: false,
+    };
+  }
+  const idOf = ({ key, whole }: Member) => key ?? whole;
+  const olds = new Map(before.map((one) => [idOf(one), one]));
+  const now = new Set(members.map(idOf));
+  const boxes = [
+    ...members.map((one) => ({ ...one, old: olds.get(idOf(one))?.value })),
+    ...before
+      .filter((one) => isWhole && !now.has(idOf(one)))
+      .map(({ key, value: old }) => ({ key, value: undefined, old })),
+  ];
+  return {
+    kind,
+    boxes: boxes.map(({ key = "", value: one, old }) => ({ head: key, value: one, old })),
+    hasKeys: boxes.some(({ key }) => key !== undefined),
+  };
 }
 const longest = (texts: readonly string[]) => Math.max(...texts.map((text) => text.length));
 
-/** How the rows of a state are drawn: the same for all of them. */
-interface Rows {
-  /** The classes for the width of the boxes and of the names. */
+/** How a row is drawn. */
+interface Row {
+  /** The classes for the width of its boxes. */
   readonly look: string;
   /** The least width of a box, in letters. */
   readonly width: number;
-  /** The boxes of the longest row. */
+  /** The boxes of the longest row that has the same width. */
   readonly units: number;
+}
+interface Rows {
+  /** The class for the width of the names, the same for all rows of a state. */
+  readonly names: string;
+  readonly of: (cell: StateCell) => Row;
   /** How many boxes one value of a cell takes, if its size says it. */
   readonly each: ReadonlyMap<StateCell, number>;
 }
+/** Up to this width, in letters, the rows of a language's variables have boxes of one width. */
+const NARROW = 7;
 
 /**
  * The cells of a grid that are rows, if it has a value that is split or sizes that differ: those, and the ones that have
@@ -208,74 +355,104 @@ function rowsIn(cells: readonly StateCell[]): ReadonlySet<StateCell> {
   );
 }
 
+/** The width of a cell's boxes in letters, and how many there are; none of a cell that is drawn whole. */
+function measured(cell: StateCell, own: number): { width: number; units: number } | undefined {
+  const split = splitOf(cell);
+  if (!split) return cell.size === undefined ? undefined : { width: 0, units: own };
+  const { boxes } = split;
+  const units = upTo2(boxes.length) * own;
+  if (boxes.length === 1 && cell.size !== undefined) return { width: 0, units };
+  const long = longest(boxes.flatMap(({ value = "", old = "" }) => [value, old]));
+  // The value, or its number or key with the old one beside it.
+  const head = longest(boxes.map((one) => one.head));
+  return { width: Math.max(long + 1.4, 0.82 * (head + long) + 1.9) / own, units };
+}
+
+function rowOfAll(all: readonly { width: number; units: number }[]): Row {
+  const width = Math.max(0, ...all.map((one) => one.width));
+  const at = WIDTHS.findIndex((one) => one >= width);
+  const lane = at < 0 ? WIDTHS.length - 1 : at;
+  const units = Math.min(LINE, Math.max(1, ...all.map((one) => one.units)));
+  return {
+    look: `pg-cells-width-${lane} pg-cells-units-${units}`,
+    width: WIDTHS[lane] as number,
+    units,
+  };
+}
+
 function rowsOf(groups: readonly Iterable<StateCell>[]): Rows {
   const each = new Map<StateCell, number>();
-  let units = 1;
-  let width = 0;
-  let name = 0;
   for (const group of groups) {
-    const cells = [...group];
-    const sizes = cells.flatMap((cell) =>
-      cell.size === undefined ? [] : [{ cell, own: cell.size / valuesOf(cell).length }],
+    const sizes = [...group].flatMap((cell) =>
+      cell.size === undefined
+        ? []
+        : [{ cell, own: cell.size / (splitOf(cell)?.boxes.length ?? 1) }],
     );
     const least = Math.min(...sizes.map(({ own }) => own));
     for (const { cell, own } of sizes) each.set(cell, Math.min(LINE, upTo2(own / least)));
-    for (const cell of cells) {
-      const { word, rest } = namesOf(cell);
-      name = Math.max(name, word.length, 0.8 * rest.length);
-      const values = valuesOf(cell);
-      if (values.length === 1 && cell.size === undefined) continue;
-      const own = each.get(cell) ?? 1;
-      units = Math.max(units, upTo2(values.length) * own);
-      if (values.length === 1) continue;
-      const olds = cell.was ? cell.was.split(" ") : [];
-      const long = longest(olds.length === values.length ? [...values, ...olds] : values);
-      // The value, or its number with the old one beside it.
-      const digits = String(values.length - 1).length;
-      width = Math.max(width, Math.max(long + 1.4, 0.82 * (digits + long) + 1.9) / own);
-    }
   }
-  const at = WIDTHS.findIndex((one) => one >= width);
+  const cells = groups.flatMap((group) => [...group]);
+  // A register stands over the memory that it was loaded from, so there all boxes have one width.
+  const isMemory = cells.some(({ size }) => size !== undefined);
+  const own = new Map<StateCell, Row>();
+  const shared: { width: number; units: number }[] = [];
+  let name = 0;
+  for (const cell of cells) {
+    const { word, rest } = namesOf(cell);
+    name = Math.max(name, word.length, 0.8 * rest.length);
+    const size = measured(cell, each.get(cell) ?? 1);
+    if (!size) continue;
+    if (isMemory || size.width <= NARROW) shared.push(size);
+    else own.set(cell, rowOfAll([size]));
+  }
+  const all = rowOfAll(shared);
   const beside = NAMES.find((letters) => letters >= name);
-  const lanes = at < 0 ? WIDTHS.length - 1 : at;
-  const line = Math.min(LINE, units);
   return {
-    look: `pg-cells-width-${lanes} pg-cells-units-${line}${beside ? ` pg-cells-names pg-cells-names-${beside}` : ""}`,
-    width: WIDTHS[lanes] as number,
-    units: line,
+    names: beside ? ` pg-cells-names pg-cells-names-${beside}` : "",
+    of: (cell) => own.get(cell) ?? all,
     each,
   };
 }
 
-function rowOf(cell: StateCell, { width, units, each }: Rows, marks: Marks): DrawnCell {
-  const values = valuesOf(cell);
-  const isSplit = values.length > 1;
+function rowOf(cell: StateCell, { of, each }: Rows, marks: Marks): DrawnCell {
+  const { look, width, units } = of(cell);
+  const split = splitOf(cell);
+  const boxes: readonly Box[] = split?.boxes ?? [{ head: "", value: cell.value }];
+  // What a row of values says besides stands under it.
+  const isBeside = cell.count === undefined;
+  const hasHeads = boxes.some(({ head }) => head !== "");
   const { text, note, was } = said(cell, false);
-  const olds = cell.was?.split(" ") ?? [];
   const flags = cell.flags?.length ? flagsOf(cell) : undefined;
   const mine = marks.get(cell);
   const none = el("span", "pg-cells-none", [], silent);
 
   const lane = (i: number): DrawnCell => {
-    if (i >= values.length) return none;
-    const now = isSplit ? (values[i] as string) : text;
-    // Beside values that were not split as many ways there is no old one to say.
-    const old = isSplit ? (olds.length === values.length ? (olds[i] as string) : "") : was;
-    const isNew = flags ? flags.isNew : cell.was !== undefined && (!isSplit || old !== now);
-    const here = mine?.filter(({ index }) => !isSplit || index === i);
+    const box = boxes[i];
+    if (!box) return none;
+    const isGone = box.value === undefined;
+    const now = split ? (box.value ?? "") : text;
+    const old = split ? (box.old ?? "") : was;
+    const isNew = flags ? flags.isNew : cell.was !== undefined && (!split || box.old !== now);
+    const here = mine?.filter(({ index }) => !split || index === i);
     return el("span", "pg-cells-lane", [
       el(
         "span",
-        `pg-cell-box${isNew ? " pg-cell-new" : ""}${isSplit ? "" : " pg-cells-whole"}`,
-        isSplit
+        `pg-cell-box${isNew ? " pg-cell-new" : ""}${isGone ? " pg-cell-gone" : ""}${hasHeads ? "" : " pg-cells-whole"}`,
+        split && hasHeads
           ? [
               el("span", "pg-cell-head", [
-                el("small", "pg-cell-pale", [String(i)], silent),
-                isNew && oldOf(old),
+                split.hasKeys
+                  ? el("span", "pg-cell-name", [box.head])
+                  : el("small", "pg-cell-pale", [box.head], silent),
+                isNew && !isGone && oldOf(old),
               ]),
-              wordsOf(now, isNew),
+              isGone ? oldOf(old) : wordsOf(now, isNew),
             ]
-          : (flags?.children ?? [wordsOf(now, isNew, cell.to), noteOf(note), oldOf(old)]),
+          : (flags?.children ?? [
+              !isGone && wordsOf(now, isNew, cell.to),
+              isBeside && noteOf(note),
+              isNew && oldOf(old),
+            ]),
       ),
       marksOf(here, "under"),
     ]);
@@ -290,18 +467,18 @@ function rowOf(cell: StateCell, { width, units, each }: Rows, marks: Marks): Dra
         ]);
 
   const own = each.get(cell) ?? 1;
-  const letters = text.length + (cell.to ? 2 : 0) + (note ? note.length + 1 : 0) + 2;
+  const letters = text.length + (cell.to ? 2 : 0) + (note && isBeside ? note.length + 1 : 0) + 2;
   const span =
-    isSplit || cell.size !== undefined
+    split || cell.size !== undefined
       ? own
       : Math.min(
           Math.max(units, TEXT),
           upTo2((flags ? 4 * (cell.flags?.length ?? 0) : letters) / width),
         );
   // The values of one line, and the boxes that they take.
-  const perLine = Math.min(upTo2(values.length), Math.max(1, LINE / span));
+  const perLine = Math.min(upTo2(boxes.length), Math.max(1, LINE / span));
   const lines: DrawnCell[] = [];
-  for (let from = 0; from < values.length; from += perLine) {
+  for (let from = 0; from < boxes.length; from += perLine) {
     let line = half(from, perLine, perLine * span);
     for (let taken = perLine * span; taken < units; taken *= 2)
       line = el("span", `pg-cells-half pg-cells-half-${2 * taken}`, [line, none]);
@@ -309,8 +486,12 @@ function rowOf(cell: StateCell, { width, units, each }: Rows, marks: Marks): Dra
   }
   return el(
     "li",
-    `pg-cells-row${mine ? " pg-cells-row-marked" : ""}${cell.unused ? " pg-cell-unused" : ""}`,
-    [nameOf(cell) || el("span", "pg-cell-name", []), el("span", "pg-cells-lanes", lines, control)],
+    `pg-cells-row ${look}${mine ? " pg-cells-row-marked" : ""}${cell.unused ? " pg-cell-unused" : ""}`,
+    [
+      nameOf(cell) || el("span", "pg-cell-name", []),
+      el("span", "pg-cells-lanes", lines, control),
+      !isBeside && noteOf(note),
+    ],
     { cell },
   );
 }
@@ -370,13 +551,14 @@ function gridOf(
       isRows
         ? el(
             "ul",
-            `pg-cells-rows ${rows.look}`,
+            `pg-cells-rows${rows.names}`,
             some.map((cell) => rowOf(cell, rows, marks)),
             items,
           )
         : el(
             "ul",
-            "pg-cells-grid",
+            // The boxes between rows begin where those of the rows do.
+            `pg-cells-grid${own.size > 0 ? rows.names : ""}`,
             some.map((cell) => boxOf(cell, marks)),
             items,
           ),

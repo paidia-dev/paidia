@@ -420,7 +420,7 @@ describe("the state of a program (D256)", () => {
       "xmm0: 1.0 2.0 3.0 4.0\nrsi: 0x402004\nflags: ZF\nr8: 0\n3\n",
     );
     for (const cell of [
-      { count: 1 },
+      { count: -1 },
       { count: MAX_STATE_CELLS + 1 },
       { size: 0 },
       { to: "rax" },

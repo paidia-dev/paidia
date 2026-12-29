@@ -43,8 +43,16 @@ const cell = object({
   note: optional(words),
   /** The part of the document it is about. */
   range: optional(range),
-  /** How many values `value` and `was` hold, with a space between each two: a vector, an array. */
-  count: optional(number({ integer: true, minimum: 2, maximum: MAX_STATE_CELLS })),
+  /**
+   * How many values `value` holds: a vector or an array, with one space between each two, or a list as the language
+   * writes it, `[5, 2, 8]`. `was` is written in the same way.
+   */
+  count: optional(number({ integer: true, minimum: 0, maximum: MAX_STATE_CELLS })),
+  /**
+   * The number of the first of them, where a language does not count from 0. `null` where they have no numbers: the
+   * values of a set, the entries of a dictionary, the fields of an object `Point(x=1, y=0)`.
+   */
+  first: optional(union([number({ integer: true }), literal(null)])),
   /** How large it is beside the others of its group, in any unit: 16 and 32 for registers of 128 and 256 bits. */
   size: optional(number({ integer: true, minimum: 1 })),
   /** It points at the first cell of this name in the state, or at one of the values there, counted from 0. */

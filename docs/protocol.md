@@ -2338,7 +2338,8 @@ drawing leaves out what the reader seldom needs, and the list has it. Any state 
 
 | Member | What it is | In the drawing |
 |---|---|---|
-| `count` | `value`, and `was` if it is given, are this many values with one space between each two, the first one first: `1.5 2.0 0.5 4.0` with `count: 4` | a row of boxes that touch, each with its number from 0 |
+| `count` | `value` holds this many values, the first one first: with one space between each two, `1.5 2.0 0.5 4.0`, or as a list in brackets, `[5, 2, 8, 1]`. `was` is written in the same way | a row of boxes that touch, each with its number from 0 |
+| `first` | the number of the first of these values, `1` in a language that counts from 1. `null` where they have none: a set `{1, 2}`, a dictionary `{'Ada': 36}`, an object `Point(x=1, y=0)` | that number; with `null` the key or the field in its place |
 | `size` | how large it is beside the others of its group, in any unit, such as 16 and 32 bytes | a row as long as that, so that the half of a register is half as long |
 | `to` | it points at the first cell of this `name` in the state, and with `index` at one value there, from 0 | an arrow before the value, and the name of this cell with an arrow at the other |
 | `flags` | the flags that `value` may name, such as `["ZF", "CF"]`; it names those that are on, with one space between each two | every flag, and those that are on stand out |
@@ -2354,6 +2355,12 @@ drawing leaves out what the reader seldom needs, and the list has it. Any state 
 - **A pointer is called by the first word of its name:** `t0` for `t0 (x5)`.
 - **A row or a box:** in a group with a value that is split, or with sizes that differ, the cells that have a `count` or a `size` are
   rows, and so is one whose name begins with an address, as memory. Every other cell is a box, as in a group without rows.
+- **A list is written as its language has it,** in `[ ]`, `( )` or `{ }` with a comma between each two values. A comma in
+  a value counts only outside brackets and quotes. Give a list its `count` also where that is 1 or 0, so that it stays a row.
+- **An object may have the name of its kind before the bracket:** `Point(x=1, y=0)`, `Point { x: 1, y: 0 }`, or Ruby's
+  `#<Point @x=1, @y=0>`. The drawing shows it paler beside the cell's name. Between a key and its value stands `: `, `=` or `=>`.
+  A list may be inside such a name, `deque([1, 2])`, and may have spaces between its values as in Lisp, `(1 2)`.
+- **What a step takes out of a list is seen once more,** crossed out in a box of its own: a value that `was` has and `value` has not.
 - **What does not fit is drawn whole:** a `value` that does not hold `count` values is one box, and a pointer at a name or an
   `index` that is not there marks nothing.
 

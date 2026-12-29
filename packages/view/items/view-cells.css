@@ -418,6 +418,13 @@
     align-items: baseline;
     column-gap: 0.8ch;
   }
+  /* A value that the step took out. */
+  .pg-cell-gone {
+    border-style: dashed;
+    & > .pg-cell-was {
+      font-size: inherit;
+    }
+  }
   /* The names beside the rows, in a column as wide as the longest. */
   .pg-cells-names > .pg-cells-row {
     display: grid;
@@ -427,6 +434,14 @@
       display: block;
       margin: 0;
     }
+    /* Under the boxes, also where the name is above them. */
+    & > .pg-cell-note {
+      grid-column: -2 / -1;
+    }
+  }
+  /* Single boxes between the rows begin where those of the rows do. */
+  .pg-cells-names.pg-cells-grid {
+    margin-inline-start: var(--_name);
   }
   .pg-cells-names-4 {
     --_name: 5ch;
@@ -520,6 +535,9 @@
   }
   /* A long name takes too much of a phone's row. */
   @container (max-width: 30em) {
+    .pg-cells-names.pg-cells-grid:not(.pg-cells-names-4) {
+      margin-inline-start: 0;
+    }
     .pg-cells-names:not(.pg-cells-names-4) > .pg-cells-row {
       grid-template-columns: minmax(0, 1fr);
       & > .pg-cell-name > .pg-cell-pale {

@@ -1650,14 +1650,18 @@ without being asked:
 ```
 
 List each kind of the output in the part, so that the message of a program that does not run stands there too. The state
-above can be drawn as it is. Seven optional members make it say more (protocol §5.3, "A state as memory cells"):
+above can be drawn as it is. Eight optional members make it say more (protocol §5.3, "A state as memory cells"):
 
 ```ts
-const registers: StateCell[] = [
+const cells: StateCell[] = [
   // It points at a place of the stack, by the name of that cell.
   { name: "rsp", value: "0x7ffe50", to: { name: "0x7ffe50" } },
   // Four numbers side by side, and half as large as a register of 32 bytes.
   { name: "xmm0", value: "1.5 2.0 0.5 4.0", count: 4, size: 16 },
+  // A list as its language writes it.
+  { name: "numbers", value: "[5, 2, 8]", count: 3 },
+  // Its values have no numbers, so the fields stand in their place.
+  { name: "p", value: "Point(x=1, y=0)", count: 2, first: null },
   // The flags that there are, and the one that is on.
   { name: "flags", value: "ZF", flags: ["ZF", "CF"] },
   // Left out of the drawing, which says how many are.
