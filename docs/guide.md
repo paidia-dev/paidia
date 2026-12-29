@@ -523,7 +523,7 @@ to the reader and before the answer.
 |---|---|
 | `METHOD`, `PROTOCOL_VERSION`, `ErrorCodes` | the names of the methods, with their limits; the version to answer at `initialize`; the codes of an error answer |
 | `ProduceParams`, `ItemsParams`, `ProgressParams`, `InspectParams`, `StepParams`, `StepResult`, `CheckingParams`, `ViewRangeParams`, … | the types of what each method carries (protocol §4, §5.2) |
-| `KINDS`, `GOALS_KIND`, `STATE_KIND`, `TRACE_KIND`, `CANVAS_KIND` | the kinds of items a page knows, and the names of four: the goals of a proof (`Goals`), the state of a program (`State`), the steps of a run (`Trace`), a canvas (`CanvasData`, which the page makes) |
+| `KINDS`, `GOALS_KIND`, `STATE_KIND`, `TRACE_KIND`, `SOUND_KIND`, `CANVAS_KIND` | the kinds of items a page knows, and the names of five: the goals of a proof (`Goals`), the state of a program (`State`), the steps of a run (`Trace`), a sound (`Sound`), a canvas (`CanvasData`, which the page makes) |
 | `checkItem(value)`, `validateItems(list)` | whether an item is one that a page shows, and what is wrong with it |
 | `parseAnsi(text)` | a terminal's text as runs with their style, as the page reads it |
 | `encodeFrame(message)`, `FrameDecoder` | LSP's framing over a pipe (`Content-Length: …`), for a server behind an adapter. The decoder throws a `FramingError` for bytes that are none |
@@ -567,14 +567,15 @@ of your own. Protocol §5.3 has the exact shape of each.
 | the results of tests | `application/vnd.playground.verdicts+json` ([Tests](#tests)) |
 | a picture | `image/svg+xml`, `image/png`, `image/jpeg`, `image/webp` ([Images](#images)) |
 | a formula | `application/mathml+xml` ([Formulas](#formulas)) |
+| a tune, a recording, spoken words | `audio/wav` ([Sounds](#sounds)) |
 | a web page | `text/html` ([Web pages](#web-pages)) |
 | a file to save | `application/vnd.playground.file+json` ([Files for the reader](#files-for-the-reader)) |
 | registers, a stack, variables | `application/vnd.playground.state+json` ([The steps of a run](#the-steps-of-a-run)) |
 | what a program did, step by step | `application/vnd.playground.trace+json` ([The steps of a run](#the-steps-of-a-run)) |
 | the goals of a proof | `application/vnd.playground.goals+json` ([Stepping and goals](#stepping-and-goals)) |
 
-- **Name each kind in the output's `kinds`** in `source.json`. Send a goals, state, image, formula, file or trace kind only
-  where `ctx.host.kinds` lists it: an older page may not know it.
+- **Name each kind in the output's `kinds`** in `source.json`. Send a goals, state, image, sound, formula, file or trace
+  kind only where `ctx.host.kinds` lists it: an older page may not know it.
 - **Say which part of the code a thing is about,** and the reader finds one from the other: `range` on a node of a tree
   or a graph, `mappings` on code, `ranges` beside a table's `rows`.
 - **Give an item whose kind is no text a `text`:** what it says, in plain text. A page that does not know the kind shows
@@ -1425,6 +1426,51 @@ The output shows its name, its size and a Download button (protocol §5.3).
 `ctx.file("results.csv", text)` sends one: text, an `ArrayBuffer` or a `Uint8Array`, at most 9 MiB. For a program in your
 language, offer what its own library has, such as a file that it writes to the working directory. Send a small part of the
 content as text too, for a reader who only reads. Check `ctx.host.kinds` as for an image.
+
+### Sounds
+
+A program that computes a tone, a score that is played, a word and how it is said: send it as a WAV file with words for
+what is heard (protocol §5.3). The page draws Play, a slider and the time, and nothing sounds before the reader's press.
+
+**Cues** tie the sound to the code and to words. This run plays a note for each letter from c to g that stands alone in
+the document, and the page marks the letter while its note sounds:
+
+```ts
+import { positionAt } from "@paidia/protocol";
+import { soundItem, wavFile } from "@paidia/worker";
+
+const RATE = 22_050; // samples a second
+const NOTE = 0.4; // seconds
+const HERTZ: Record<string, number> = { c: 261.6, d: 293.7, e: 329.6, f: 349.2, g: 392 };
+
+// In `produce` of `serve()`, for an output with "audio/wav" and "text/plain" in its `kinds`:
+tune({ document: { text } }) {
+  const notes = [...text.matchAll(/\b[c-g]\b/g)];
+  if (notes.length === 0) return "ok";
+  const samples = Float32Array.from({ length: notes.length * NOTE * RATE }, (_, i) => {
+    const at = i / RATE / NOTE;
+    const hertz = HERTZ[notes[Math.floor(at)]?.[0] ?? ""] ?? 0;
+    return 0.5 * Math.sin((2 * Math.PI * hertz * i) / RATE) * (1 - (at % 1));
+  });
+  const cues = notes.map((note, i) => ({
+    startMs: i * NOTE * 1000,
+    range: { start: positionAt(text, note.index), end: positionAt(text, note.index + 1) },
+  }));
+  const item = soundItem(wavFile(samples, RATE), `A tune of ${notes.length} notes`, cues);
+  return { status: "ok", items: [item] };
+},
+```
+
+- **A reader who does not hear it** has `alt` and the texts of the cues. For speech give each cue the words said in it
+  (`text`), with their spaces and line breaks: together they are the transcript. For a tune say in `alt` which one it is.
+- **What sounds together** is several cues at once: give them an `endMs`.
+- **A recording that is compressed** (MP3, Ogg) is for your worker to decode, with a library in it. The page takes
+  samples alone, up to 9 MiB: `soundItem` throws a `RangeError` for more, as `wavFile` does for a rate that no page
+  plays. Speech is well understood at 16,000 samples a second in one channel: that is almost five
+  minutes.
+- **A sound is made before it is heard.** There is no live sound from a program that runs. For another tempo make another
+  sound, from a [parameter](#parameters) of the output, say.
+- **An older page** plays none: check `ctx.host.kinds` as for an image.
 
 ### The steps of a run
 

@@ -20,7 +20,7 @@ it uses.
 | the same example in several languages | [Several playgrounds in tabs](#several-playgrounds-in-tabs) |
 | your own button, or the code in a form | [Buttons of your own](#buttons-of-your-own), [Code in a form](#code-in-a-form) |
 | a script that hears an edit, or the end of a run | [Events](#events-and-the-end-of-a-run) |
-| animations, web pages, the steps of a run, proofs | [Special outputs](#a-program-that-moves) |
+| animations, web pages, the steps of a run, sounds, proofs | [Special outputs](#a-program-that-moves) |
 | what stands on the page before the script | [The static view](#the-static-view) |
 | to turn something off | [What can be turned off](#what-can-be-turned-off) |
 
@@ -898,7 +898,7 @@ through Enter in a field of the form it submits ([sandbox.md](sandbox.md#program
 lose their place. The element keeps `disabled`, `aria-busy` and `aria-pressed` of your button as the act asks.
 
 **To save what an output holds,** place a download beside it. It saves a file that the program made, a figure,
-or a table as CSV, and several of them as one ZIP. `output` may also name a part or a group:
+a sound, or a table as CSV, and several of them as one ZIP. `output` may also name a part or a group:
 
 ```html
 <paidia-control for="p" name="download" output="run"></paidia-control>
@@ -1057,6 +1057,18 @@ static view and `paidia pages` draw the row and the first step, with the list of
 row, a `<details>` the reader opens without a script. `<paidia-output>` shows one where it is placed, as it
 does any output, and `editor="plain"` and `"none"` show no mark in the code. To style it: the parts
 `item-trace`, `trace-bar`, `trace-slider`, `trace-place` and `trace-body` ([styling.md](styling.md)).
+
+## Sounds
+
+An output can be a sound: a tune the program made, a recording, spoken words. What is heard stands above it in words, and under that are
+Play, a slider and the time. Nothing sounds before the reader presses Play, and one sound plays on a page at a time. Where the package
+says what is heard when, the words and the part of the code are marked while they are heard. A press on either goes there.
+
+You do nothing for it: a package that sends the kind (a language's author reads [guide.md](guide.md#sounds)) gets the player, which is
+loaded when the first sound is drawn. The page's policy needs no `media-src`. A page can show a sound of its own in `<paidia-output>`
+([examples.md](examples.md#a-recording-with-its-words)). The static view and `paidia pages` write what is heard and what is said. To
+style it: the parts `item-sound`, `sound-alt`, `sound-bar`, `sound-slider`, `sound-time`, `sound-text` and `sound-cue`
+([styling.md](styling.md)).
 
 ## Proof states
 

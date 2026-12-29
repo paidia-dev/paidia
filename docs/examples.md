@@ -18,6 +18,7 @@ your own. Each example says what its reader sees, what to change, and where the 
 | | slides whose code runs | [Slides for a lecture](#slides-for-a-lecture) |
 | | a sheet for the screen and for paper | [A worksheet to print](#a-worksheet-to-print) |
 | | what a machine does, a step at a time | [The steps of a run](#the-steps-of-a-run) |
+| | a recording whose words can be read along | [A recording with its words](#a-recording-with-its-words) |
 | | the students' work to be there tomorrow, or gone | [A page that remembers, and one that does not](#a-page-that-remembers-and-one-that-does-not) |
 | | the students to hand their program in | [Homework that is handed in](#homework-that-is-handed-in) |
 | the author of a library or a language | the code blocks of your documentation to run | [The fences of a documentation site](#the-fences-of-a-documentation-site) |
@@ -573,6 +574,45 @@ loop:   add a0, a0, t0
 language of your own can send the steps of anything, such as a sort.
 
 More: [playgrounds.md](playgrounds.md#the-steps-of-a-run).
+
+### A recording with its words
+
+A sentence of a language course, to be heard and read. The reader presses Play, and each word is marked while it is
+said. A press on a word goes to where it is said.
+
+```html
+<p>Listen, then say it yourself.</p>
+<paidia-output id="greeting"></paidia-output>
+<script type="module" src="recording.js"></script>
+```
+
+```js
+// recording.js
+const file = await fetch("/good-morning.wav");
+const bytes = new Uint8Array(await file.arrayBuffer());
+const base64 = btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(""));
+
+document.querySelector("#greeting").items = [
+  {
+    kind: "audio/wav",
+    data: {
+      base64,
+      alt: "A woman says good morning in Spanish.",
+      cues: [
+        { startMs: 0, text: "Buenos " },
+        { startMs: 450, text: "días, " },
+        { startMs: 1100, text: "señor." },
+      ],
+    },
+  },
+];
+```
+
+**For your own:** a cue says when it begins, in milliseconds, and what is said then. The texts stand one after the other,
+so each brings its own space, or a line break (`\n`). The file is a WAV file of at most 9 MiB, which every sound editor
+writes. Programs can make sounds too: a package that sends such an item marks the place in the code that is heard.
+
+More: [protocol.md](protocol.md#sounds), [guide.md](guide.md#sounds).
 
 ### A page that remembers, and one that does not
 

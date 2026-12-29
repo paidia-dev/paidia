@@ -11,6 +11,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { playgroundsPlugin } from "../packages/markdown/markdown-it.ts";
+import { wavFile } from "../packages/worker/index.ts";
 import markdownIt from "markdown-it";
 import { type Block, bundled, EXAMPLES, wholePage } from "./examples.ts";
 import { FULL, hasPackage, NONE, openPage, serveFile, servePage, shareLink } from "./sites.ts";
@@ -419,6 +420,22 @@ const HERE: Readonly<Record<string, (page: Page, name: string) => Promise<void>>
     await expect(page.locator(".cm-content .pg-linked")).toHaveText("two two");
     await page.getByRole("button", { name: "Back" }).click();
     await expect(place).toContainText("Step 1 of 7");
+  },
+
+  "A recording with its words": async (page, name) => {
+    // Three seconds of silence.
+    const wav = wavFile(new Float32Array(24_000), 8000);
+    await page.route("**/good-morning.wav", (route) =>
+      route.fulfill({ contentType: "audio/wav", body: Buffer.from(wav) }),
+    );
+    await openExample(page, name);
+    const greeting = page.getByRole("group", { name: "A woman says good morning in Spanish." });
+    const now = greeting.locator("[aria-current=true]");
+    await greeting.getByRole("button", { name: "Play" }).click();
+    await expect(now).toHaveText("señor.");
+    await expect(greeting.getByRole("button", { name: "Play" })).toBeVisible();
+    await greeting.getByText("días").click();
+    await expect(now).toHaveText("días,");
   },
 
   "A page that remembers, and one that does not": async (page, name) => {
