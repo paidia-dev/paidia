@@ -9,6 +9,7 @@ nothing to a playground of your own on one page. The rest is for looking things 
 | You want to | Read |
 |---|---|
 | have a first playground on your machine | [From a template to a playground](#from-a-template-to-a-playground) |
+| let the readers of a paper try its language | [A language from research](#a-language-from-research) |
 | see all the parts of a language on one screen | [What you build](#what-you-build) |
 | know what runs in a browser, and what does not | [§1](#1-choose-a-runtime) |
 | answer the editor, run programs, show results | [§2](#2-speak-the-protocol) |
@@ -100,6 +101,51 @@ dependency.
 
 The ready-made languages in [`paidia-dev/languages`](https://github.com/paidia-dev/languages) are larger examples.
 The `docs/guide.md` there lists them by the way that each reached the browser.
+
+## A language from research
+
+You have a prototype, and want the readers of a paper or the listeners of a talk to try it in their browser. A first demo
+needs little:
+
+1. **Get the prototype into the browser.** The build depends on what it is written in:
+
+   | Written in | Way to the browser | Template |
+   |---|---|---|
+   | TypeScript or JavaScript | as it is | `templates/typescript/` |
+   | OCaml | wasm_of_ocaml or js_of_ocaml | `templates/typescript/`, which calls the result |
+   | Haskell | GHC's WebAssembly backend | the same |
+   | Scala | Scala.js | the same |
+   | C or C++ | Emscripten | the same |
+   | Rust | `wasm32-unknown-unknown` | `templates/rust/` |
+   | anything else, or a prototype that starts other programs, such as a solver | a server of yours runs the command-line tool ([§7](#7-a-toolchain-that-runs-on-a-remote)) | `templates/native/` |
+
+2. **Begin with Run and the errors.** One function that runs a program and one that lists its errors make a playground.
+   [A small language, whole](#a-small-language-whole) is fifty lines of TypeScript and a short grammar. Hover, completion and
+   the rest can come later, or never.
+3. **Show what the paper is about.** Readers can run programs anywhere. What your language does with them is new:
+
+   | The paper is about | Show it as |
+   |---|---|
+   | what is inferred | types written between the code (inlay hints) and under the pointer (hover), [from the server](#answer-the-editor) |
+   | what is rejected, and why | [errors](#answer-the-editor) at their place in the code |
+   | a derivation, a syntax tree | a [tree](#what-an-output-can-show) whose nodes point into the code |
+   | a core language, a translation | [code](#what-an-output-can-show) in its own colours, each part tied to the one that it came from |
+   | an evaluation | [the steps of a run](#the-steps-of-a-run), forward and back |
+   | proof obligations, open goals | [goals](#stepping-and-goals) |
+   | a search with a bound or a seed | [a field](#input-and-options-before-run) that the reader sets before Run |
+
+4. **Take the programs of the paper as the package's examples.** The word `examples` in a playground's `toolbar` makes a menu
+   of them. `paidia check` runs each and compares what it prints, so the demo and the paper stay in step.
+5. **Hand it out.** Any static host serves the page, GitHub Pages too ([hosts.md](hosts.md)). For a paper's supplementary material
+   or its artifact, `paidia pack` writes page, language and Paidia into [one HTML file](offline.md#one-html-file), which opens
+   with a double click. It needs no installation and no server that somebody has to keep running. This does not work for a
+   language on a server.
+
+[A demo of a language from a paper](examples.md#a-demo-of-a-language-from-a-paper) is a page to copy.
+
+**For a blind review,** look for your name before you submit: in the page, in `source.json` (`name`, `description`,
+`license`), in the examples and in the licence texts that you ship. The packed file also names the authors of Paidia and of
+the tools in it, but not you.
 
 ## What you build
 

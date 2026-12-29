@@ -24,6 +24,10 @@ table, a picture, a tree or a graph.
 - **Languages.** More than sixty are ready: Python, JavaScript, C++, Haskell, OCaml, SQL, Rocq, Agda, Typst
   and others. [Their list](https://github.com/paidia-dev/languages#languages) says what each can do. You can
   [add your own](docs/guide.md).
+- **A language that you are designing.** The readers of your paper can try it in their browser: with its types and
+  errors in the editor, its derivations or its steps as outputs, and the paper's programs in a menu. [Little is
+  needed for a first demo](docs/guide.md#a-language-from-research), and it can be one HTML file that opens without a
+  server.
 - **Your site.** Any page that may load a script: plain HTML, a static site generator, or an app with React,
   Preact, Vue, Svelte, Solid or Angular. Astro has an integration.
 - **What you need.** A web server or static host for your pages, and Node.js on the machine that builds the
@@ -96,6 +100,7 @@ programs run in, are served from it.
 | make a course or a documentation site, or any new site with Astro | [docs/course.md](docs/course.md) | [fences.md](docs/fences.md), [generators.md](docs/generators.md) |
 | find out why a playground does not work | [docs/troubleshooting.md](docs/troubleshooting.md) | [hosts.md](docs/hosts.md) |
 | make a language playable | [docs/guide.md](docs/guide.md) | [protocol.md](docs/protocol.md), the templates in [`templates/`](templates/) (`nix flake init -t github:paidia-dev/paidia`) |
+| let the readers of a paper try its language | [docs/guide.md](docs/guide.md#a-language-from-research) | [offline.md](docs/offline.md) for one file that needs no server |
 | host playgrounds, or run languages on a server | [docs/hosts.md](docs/hosts.md), [docs/remote.md](docs/remote.md) | [sandbox.md](docs/sandbox.md) |
 | change Paidia itself | [CONTRIBUTING.md](CONTRIBUTING.md) | [docs/architecture.md](docs/architecture.md), and [AGENTS.md](AGENTS.md) for a coding agent |
 

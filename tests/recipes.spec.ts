@@ -576,6 +576,20 @@ const HERE: Readonly<Record<string, (page: Page, name: string) => Promise<void>>
     await runs(page, "λy. y");
   },
 
+  "A demo of a language from a paper": async (page, name) => {
+    test.skip(!hasPackage("lambda-template"), "the template is not in the e2e directory");
+    await openExample(page, name, { as: { "lambda-template": "lambda-template" } });
+    await page.locator(".cm-content").click();
+    const core = page.locator("paidia-output");
+    await expect(core).toContainText("λ 0");
+    await runs(page.locator("paidia-playground"), "λ");
+    await page.getByRole("tab", { name: "Reduction" }).click();
+    await expect(page.locator(".pg-trace-place")).toContainText("Step 1 of");
+    await page.getByRole("button", { name: /^Examples/ }).click();
+    await page.getByRole("menuitem", { name: "Identity" }).click();
+    await expect(page.locator(".cm-content")).not.toContainText("two id");
+  },
+
   "Questions to a database": async (page, name) => {
     await openExample(page, name);
     await expect(page.locator(".cm-content")).not.toContainText("CREATE TABLE");

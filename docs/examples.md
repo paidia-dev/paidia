@@ -27,6 +27,7 @@ your own. Each example says what its reader sees, what to change, and where the 
 | | results in the page before anything runs | [Results that are there without a script](#results-that-are-there-without-a-script) |
 | | what a compiler makes of a program | [What a compiler makes of a program](#what-a-compiler-makes-of-a-program) |
 | | your own language in the browser | [A small language of your own](#a-small-language-of-your-own) |
+| a researcher in programming languages | readers of your paper to try its language, also from one file | [A demo of a language from a paper](#a-demo-of-a-language-from-a-paper) |
 | a logician, a mathematician | a proof with its goals | [A proof, step by step](#a-proof-step-by-step) |
 | somebody with data | questions to a table | [Questions to a database](#questions-to-a-database) |
 | | a program that reads the reader's own file | [The reader's own file](#the-readers-own-file) |
@@ -892,6 +893,51 @@ npx paidia site public/paidia --base /paidia/ ../my-language/dist node_modules/@
 build for WebAssembly, or [a server](#a-language-on-your-server).
 
 More: [guide.md](guide.md).
+
+### A demo of a language from a paper
+
+Your readers try the language without installing it. They choose one of the paper's programs from the menu, change it, and
+run it or go through its evaluation a step at a time. Beside the code stands what your elaborator makes of it, and it follows
+as they type.
+
+```html
+<link rel="stylesheet" href="/demo.css">
+<h1>Trying out the λ-calculus</h1>
+<div class="demo">
+  <paidia-playground id="term" language="lambda-template" tabs="run trace" toolbar="examples run stop reset" start="focus">
+    <pre><code>id = \x. x;
+two = \f. \x. f (f x);
+two id</code></pre>
+  </paidia-playground>
+  <section aria-labelledby="core">
+    <h2 id="core">Without names</h2>
+    <paidia-output for="term" output="debruijn"></paidia-output>
+  </section>
+</div>
+```
+
+```css
+/* demo.css */
+.demo {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+.demo > * {
+  margin: 0;
+}
+```
+
+**For your own:** the λ-calculus of the template stands in for your language, and `run`, `trace` and `debruijn` for the outputs
+that your package declares. The menu lists the package's examples that need nothing beside
+their code.
+
+To put the demo beside the paper, write the page [as one file](#one-file-for-a-disk). It opens with a double click, and needs
+neither a server nor a network.
+
+More: [guide.md](guide.md#a-language-from-research) says how little a first demo needs, and what to look at before a blind
+review.
 
 ## Data and the web
 

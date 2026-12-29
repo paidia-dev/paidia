@@ -28,6 +28,7 @@ Which pages a task needs, in this order:
 | a site built with Nix | languages/docs/nix.md (`nix flake init -t github:paidia-dev/languages` starts one), building.md |
 | no build, or no script on the page | cdn.md, framed-embed.md |
 | a page opened as a file, one HTML file, no network, a browser extension or a desktop app | offline.md |
+| a demo of an experimental language, for a paper, an artifact or a talk | the skill new-language, guide.md ("A language from research"), offline.md |
 | which languages there are, and what each can do | languages/docs/languages.md |
 | a page to copy for a certain use | examples.md |
 | a new language | the skill new-language, guide.md, protocol.md |
@@ -35,7 +36,7 @@ Which pages a task needs, in this order:
 ## Putting playgrounds on a site
 
 - [docs/sites.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/sites.md): start here. Installing with npm, Nix or a CDN, a first playground, the settings of a site, and the list of these pages
-- [docs/examples.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/examples.md): whole pages to copy, by use: an article, an exercise, a notebook, a proof, a database, an app and more
+- [docs/examples.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/examples.md): whole pages to copy, by use: an article, an exercise, a notebook, a proof, a demo of a research language, a database, an app and more
 - [docs/troubleshooting.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/troubleshooting.md): a playground that stays empty or does not run: what the page and the console show, the cause, the fix
 - [docs/course.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/course.md): a site in Markdown with Astro, also a course or a documentation site, on GitHub Pages too: one configuration that builds, an exercise, tabs, outputs made by the build
 - [docs/playgrounds.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/playgrounds.md): what a playground can do, feature by feature, each with an example: outputs, inputs, exercises, notebooks, files, steps, sharing
