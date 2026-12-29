@@ -62,21 +62,42 @@ describe("svgTitle", () => {
 describe("svgSize (D236)", () => {
   it("is what a browser reads of the root: its width and height, or the viewBox's proportions", () => {
     const box = 'viewBox="0 0 800.5 100"';
+    const view = [0, 0, 800.5, 100];
     for (const [root, size] of [
       [
         `<?xml version="1.0"?><!-- c --><svg xmlns="x" ${box}><rect width="3"/></svg>`,
-        { box: [800.5, 100] },
+        { box: [800.5, 100], view },
       ],
-      [`<svg width="100%" viewBox='-4,-4, 640,480'>`, { box: [640, 480] }],
-      [`<svg height="100%" stroke-width="3" line-height="2" ${box}>`, { box: [800.5, 100] }],
-      [`<svg width="30" height="20" ${box}>`, { width: 30, box: [30, 20] }],
-      [`<svg width="6in" height="72pt">`, { width: 576, box: [576, 96] }],
-      [`<svg width='1601' ${box}>`, { width: 1601, box: [800.5, 100] }],
-      [`<svg width="100%" height="50px" ${box}>`, { width: 400.25, box: [800.5, 100] }],
+      [
+        `<svg width="100%" viewBox='-4,-4, 640,480'>`,
+        { box: [640, 480], view: [-4, -4, 640, 480] },
+      ],
+      [`<svg height="100%" stroke-width="3" line-height="2" ${box}>`, { box: [800.5, 100], view }],
+      [`<svg width="6in" height="72pt">`, { width: 576, box: [576, 96], view: [0, 0, 576, 96] }],
+      [`<svg width='1601' ${box}>`, { width: 1601, box: [800.5, 100], view }],
+      [`<svg width="100%" height="50px" ${box}>`, { width: 400.25, box: [800.5, 100], view }],
+      [
+        `<svg width="30" height="20" viewBox="-5 0 10 20">`,
+        { width: 30, box: [30, 20], view: [-5, 0, 10, 20] },
+      ],
+      // Nobody could say where the parts of such a drawing lie (D268).
+      [
+        `<svg width="30" height="20" viewBox="0 0 10 20" preserveAspectRatio="none">`,
+        { width: 30, box: [30, 20] },
+      ],
+      [
+        `<svg width="30" height="20" viewBox="0 0 10 20" preserveAspectRatio="xMidYMid meet">`,
+        { width: 30, box: [30, 20], view: [0, 0, 10, 20] },
+      ],
+      [
+        `<svg width="30" height="20" viewBox="0 0 9 6" preserveAspectRatio="none">`,
+        { width: 30, box: [30, 20], view: [0, 0, 9, 6] },
+      ],
       ["<svg>", undefined],
       ['<svg width="30">', undefined],
       ['<svg width="0" height="20">', undefined],
       ['<svg viewBox="0 0 x 1">', undefined],
+      ['<svg viewBox="0 0 1">', undefined],
       ["", undefined],
     ] as const)
       expect(svgSize(root), root).toEqual(size);

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, test } from "vitest";
+import { MAX_AREA_RANGES, MAX_AREAS } from "./areas.ts";
 import {
   checkItem,
   checkRunInputs,
@@ -327,6 +328,28 @@ describe("raster images (D168)", () => {
   });
 });
 
+test("the areas of a picture (D268)", () => {
+  const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 3 } };
+  const area = { box: [0, -1.5, 20, 10], ranges: [range], label: "a" };
+  const svg = (...areas: object[]) => ({ kind: "image/svg+xml", data: "<svg/>", areas });
+  const wrong = (bad: object) => checkItem(svg(area, { ...area, ...bad }));
+  // What a later version adds to an area says nothing to this one.
+  expect(ok(svg(area, { ...area, circle: 5 }))).toBe(true);
+  expect(ok({ kind: TRACE_KIND, data: { steps: [{ items: [svg(area)] }] } })).toBe(true);
+  expect(checkItem({ ...svg(area), kind: "text/plain" })).toMatch(/^areas: only a picture/);
+  expect(wrong({ box: [0, 0, 20] })).toBe("areas[1].box: expected an array of 4");
+  expect(wrong({ box: [0, 0, Number.NaN, 1] })).toMatch(/^areas\[1\]\.box\[2\]/);
+  expect(wrong({ box: [0, 0, 1, -1] })).toMatch(/^areas\[1\]\.box\[3\]/);
+  expect(wrong({ ranges: [] })).toBe("areas[1]: an area has at least one range");
+  expect(wrong({ label: "" })).toMatch(/^areas\[1\]\.label/);
+  expect(checkItem(svg(...Array.from({ length: MAX_AREAS + 1 }, () => area)))).toMatch(
+    /^areas: more than/,
+  );
+  const full = { ...area, ranges: Array.from({ length: MAX_AREA_RANGES / 4 }, () => range) };
+  expect(ok(svg(full, full, full, full))).toBe(true);
+  expect(checkItem(svg(full, full, full, full, area))).toMatch(/^areas: more than 20000 ranges/);
+});
+
 describe("a file for the reader (D194)", () => {
   const file = (data: object) =>
     checkItem({ kind: "application/vnd.playground.file+json", data: { name: "a.csv", ...data } });
@@ -466,13 +489,13 @@ describe("the steps of a run (D198)", () => {
     ).toBe("string");
   });
 
-  it("takes of an item the kind, the data, the text and the source alone, and no trace within one", () => {
+  it("takes of an item the kind, the data, the text, the source and the areas alone, and no trace within one", () => {
     for (const member of ["id", "op", "ref", "actions", "tags"])
       expect(
         trace({ steps: [{ items: [{ ...text, [member]: member === "actions" ? [] : "a" }] }] }),
         member,
       ).toBe(
-        `data.steps[0].items[0]: a step's item has no ${member}: it is a kind, its data, its text and its source`,
+        `data.steps[0].items[0]: a step's item has no ${member}: it is a kind, its data, its text, its source and its areas`,
       );
     expect(trace({ steps: [{ items: [{ kind: TRACE, data: { steps: [{ items: [] }] } }] }] })).toBe(
       "data.steps[0].items[0]: a step holds no trace",

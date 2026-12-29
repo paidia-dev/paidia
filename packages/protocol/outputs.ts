@@ -27,6 +27,7 @@
  *   playground/checking  notification  → host    ranges still being checked (host feature `checking`)
  *   $/cancelRequest      notification  LSP's own, on produce, action, step and inspect
  */
+import { areas, type PictureArea } from "./areas.ts";
 import { base64File } from "./base64-file.ts";
 import { CANVAS_KIND, canvasData } from "./canvas-item.ts";
 import { featureList, isLocaleTag, localeTag, MAX_FEATURES, RUN_INPUT_LIMITS } from "./features.ts";
@@ -205,6 +206,7 @@ export interface StepItem {
   data: unknown;
   text?: string | undefined;
   source?: Range | undefined;
+  areas?: PictureArea[] | undefined;
 }
 
 /** The data of a trace item (D198). */
@@ -213,12 +215,12 @@ export interface Trace {
   more?: true | undefined;
 }
 
-/** What a step's item has besides its kind, data, text and source: nothing that names it, changes it or answers it. */
+/** What a step's item has besides its kind, data, text, source and areas: nothing that names it, changes it or answers it. */
 const STEP_ITEM_REFUSES = ["id", "op", "ref", "actions", "tags"] as const;
 
 /**
- * An item of a step (D198): a kind, its data, its text and the part of the document it is about, held to every
- * check the item has alone (`checkItem`). It takes no `id`, `op`, `ref`, `actions` or `tags`, which
+ * An item of a step (D198): a kind, its data, its text, the part of the document it is about and a picture's areas,
+ * held to every check the item has alone (`checkItem`). It takes no `id`, `op`, `ref`, `actions` or `tags`, which
  * belong to an output's items, and is no trace and no file (a file is saved at the reader's press, and a
  * step's items are not the output's).
  */
@@ -228,11 +230,12 @@ const stepItem: Schema<StepItem> = refine(
     data: unknown(),
     text: optional(string()),
     source: optional(range),
+    areas: optional(areas),
   }),
   (it) => {
     const member = STEP_ITEM_REFUSES.find((name) => Object.hasOwn(it, name));
     if (member !== undefined)
-      return `a step's item has no ${member}: it is a kind, its data, its text and its source`;
+      return `a step's item has no ${member}: it is a kind, its data, its text, its source and its areas`;
     if (it.kind === TRACE_KIND) return "a step holds no trace";
     if (it.kind === "application/vnd.playground.file+json")
       return "a step holds no file: a file is saved from an output's own items";
@@ -620,6 +623,8 @@ export const item = object({
   source: optional(range),
   /** Spans of a `text/plain` or code item's text the reader can point at (D95, `goals.ts`). */
   tags: optional(tags),
+  /** Parts of a picture that show a part of the document (D268, `areas.ts`). */
+  areas: optional(areas),
 });
 export type Item = Infer<typeof item>;
 
@@ -648,6 +653,8 @@ export function checkItem(value: unknown): Item | string {
     const wrong = checkTags(texts);
     if (wrong !== undefined) return wrong;
   }
+  if (it.areas !== undefined && !it.kind.startsWith("image/"))
+    return "areas: only a picture (SVG, PNG, JPEG or WebP) has areas";
   if ((it.id === undefined || it.id === "") && texts.some((t) => (t.tags?.length ?? 0) > 0))
     return "tags: the item needs an id, not empty, which inspect names it by";
   return it;

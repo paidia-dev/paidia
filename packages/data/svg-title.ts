@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * What an `image/svg+xml` item says of itself: its words, the image's text alternative (docs/plan.md
- * D185), and its size (D236), which its place has before the browser has read it.
+ * D185), and its size (D236), which its place has before the browser has read it, with the units that its
+ * areas are given in (D268).
  */
+import type { Box } from "./areas.ts";
 import { oneLine } from "./one-line.ts";
 
 /** How much of an SVG is searched for its title. */
@@ -65,12 +67,17 @@ export function svgTitle(svg: string): string {
 /** A tag from its name to its end, quoted values whole. */
 const ROOT = /<svg(?:[^<>"']|"[^"]*"|'[^']*')*>/y;
 
+/** In a root whose drawing does not stand in the middle of a box of other proportions, as large as fits. */
+const MOVED = /\spreserveAspectRatio\s*=\s*["'](?!\s*xMidYMid(?:\s+meet)?\s*["'])/;
+
 /** What an SVG's root says of its size. */
 export interface SvgSize {
   /** Its width in CSS pixels; none of one that gives no size, or a share of its place: it is as wide as that. */
   readonly width?: number;
   /** The width and height it is drawn in, whose proportions it keeps. */
   readonly box: readonly [width: number, height: number];
+  /** What it shows, in the units it is drawn in: the `viewBox`, or its size. None where its root moves the drawing. */
+  readonly view?: Box;
 }
 
 /** CSS pixels in each unit; a length without one is in pixels, and an `em` is of the SVG's own text. */
@@ -98,13 +105,23 @@ export function svgSize(svg: string): SvgSize | undefined {
     const pixels = Number(value) * (UNITS[unit] ?? Number.NaN);
     return pixels > 0 && Number.isFinite(pixels) ? pixels : undefined;
   };
-  const [, x, y] =
-    /\sviewBox\s*=\s*["']\s*(?:[^\s,"']+[\s,]+){2}([\d.]+)[\s,]+([\d.]+)\s*["']/.exec(root) ?? [];
-  const box = Number(x) > 0 && Number(y) > 0 ? ([Number(x), Number(y)] as const) : undefined;
+  const [x = 0, y = 0, across = 0, down = 0, ...more] = (
+    /\sviewBox\s*=\s*["']([^"']*)["']/.exec(root)?.[1] ?? ""
+  )
+    .trim()
+    .split(/[\s,]+/)
+    .map(Number);
+  const drawn = across > 0 && down > 0 && Number.isFinite(x + y + across + down) && !more.length;
   const wide = length("width");
   const high = length("height");
-  if (wide && high) return { width: wide, box: [wide, high] };
-  if (!box) return undefined;
-  const width = wide ?? (high && (high * box[0]) / box[1]);
-  return width ? { width, box } : { box };
+  if (wide && high) {
+    const size = { width: wide, box: [wide, high] } as const;
+    if (!drawn) return { ...size, view: [0, 0, wide, high] };
+    const alike = Math.abs((wide * down) / (high * across) - 1) < 0.01;
+    return alike || !MOVED.test(root) ? { ...size, view: [x, y, across, down] } : size;
+  }
+  if (!drawn) return undefined;
+  const size = { box: [across, down], view: [x, y, across, down] } as const;
+  const width = wide ?? (high && (high * across) / down);
+  return width ? { width, ...size } : size;
 }

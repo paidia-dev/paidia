@@ -1922,6 +1922,8 @@ interface Item {
   actions?: { id: string; title: string; args?: unknown }[];
   source?: Range;          // the part of the document it came from
   tags?: { id: string; from: number; to: number }[];   // text/plain and code items: "Tags", below
+  // pictures (`image/…`): "Areas of a picture", below
+  areas?: { box: [number, number, number, number]; ranges: Range[]; label: string }[];
 }
 ```
 
@@ -1951,13 +1953,14 @@ The host validates every item, and treats every string as text, never as markup.
 
 #### Links between an output and the code
 
-An item's `source`, a mapping's `to`, the `range` of a tree or graph node, of a state's cell or of a sound's cue, and a table's `ranges` link the output to
-the document. While the pointer is on that part of the output (or it has focus), the editor marks the range, and
+An item's `source`, a mapping's `to`, the `range` of a tree or graph node, of a state's cell or of a sound's cue, and the `ranges` of a table or of
+a picture's area link the output to the document. While the pointer is on that part of the output (or it has focus), the editor marks the range, and
 a click scrolls to it.
 
-Where the ranges of several mappings, tree nodes and graph nodes hold the same position, only the smallest links
-(a later one on a tie), in both directions: hovering the output marks the document, and a position in the
-document marks the output. A mapping or node never links for the ranges of its ancestors.
+Where the ranges of several mappings, nodes, rows or areas hold the same position, each of them links: a position in
+the document marks them all, and pointing at one also marks every other whose range overlaps its own, such as the nodes
+around it. In the editor, pointing at a node marks its own range alone; pointing at text that several mappings hold
+marks the range of each.
 
 #### A text in place of a kind
 
@@ -2105,6 +2108,42 @@ page's colours.
 - **For a host that does not list the kind** in `kinds` (§4.1), give the item a `text`, or send that host
   `text/plain`.
 
+#### Areas of a picture
+
+A picture, SVG or pixels, is an image to the host, which reads none of its shapes. Its item can say which part of it
+shows what of the document, such as the nodes of a diagram:
+
+```ts
+areas?: {
+  box: [x: number, y: number, width: number, height: number];
+  ranges: Range[];   // the places in the document that it shows, at least one
+  label: string;     // what is there, in a few words
+}[];
+```
+
+The host marks the `ranges` in the editor while the reader is on the area, and a press goes to the first. It marks the
+area while the pointer or the cursor in the editor is in one of its ranges, or while another item links to one, such as
+a sound at a cue. So a package need not draw its picture again to show where the cursor is. After an edit the cursor marks
+no area until the next run.
+
+- **`box`** is in the units that the picture is drawn in, with `y` downwards. In an SVG these are the units of its
+  `viewBox`, whose first two numbers are its left and its top. Without a `viewBox` they are CSS pixels, and the root needs
+  a `width` and a `height`. Where these have other proportions than the `viewBox`, the drawing has to stand in the middle,
+  as it does without a `preserveAspectRatio`: with another there are no areas. In an image of pixels they are the units of
+  the item's `width` and `height`, else the pixels of the file.
+- **Outside the picture** an area is cut off, and one that lies nowhere in it is not there. The kit reports that as a
+  mistake, and a picture whose areas have no place.
+- **Where two overlap,** the smaller is on top.
+- **`ranges`** hold every place that speaks of the part: a node's own line and each edge that names it. An area is marked
+  with whatever overlaps them, so give a group the range of its name, not of all that is in it.
+- **`label`,** not empty, names the area to a screen reader, which reads at most its first 300 characters. The kit
+  reports one of spaces and marks alone.
+- **The order** of the list is the one in which the arrow keys go from area to area.
+- **At most 5,000 areas,** each with at most 5,000 ranges (`MAX_AREAS`), and 20,000 ranges in all (`MAX_AREA_RANGES`).
+
+A copy, a static page and an older host show the picture without them. A later version may add members, such as another
+shape than the box, and a host ignores those that it does not know.
+
 #### Formulas
 
 `mathml` is one `<math>` in MathML Core, well-formed XML of at most 65,536 characters (`MAX_FORMULA_LENGTH`),
@@ -2222,7 +2261,7 @@ a program's registers, a derivation. The reader goes through the steps with a sl
   shown, as it marks an item's `source`, and no longer once the code is edited. Where the editor cannot mark
   (`editor="plain"`, which is a text field, and `"none"`), the range is not shown.
 - **`items`** are at most 16 (`MAX_STEP_ITEMS`) items of any kind but a trace and a file, a package's own kind
-  too. Each has `kind`, `data` and perhaps `text` and `source`, and none of `id`, `op`, `ref`, `actions` or
+  too. Each has `kind`, `data` and perhaps `text`, `source` and `areas`, and none of `id`, `op`, `ref`, `actions` or
   `tags`. Each is held to the checks that it has alone, a table to its limits, a formula to its list: a step
   with one that breaks them refuses the whole item.
 
@@ -2521,6 +2560,7 @@ none. Each later addition adds its row.
 | formulas | the kind `application/mathml+xml` (§5.3) | the kind by `kinds` (§4.1) | as for the images of pixels | sends none |
 | files for the reader | the kind `application/vnd.playground.file+json` (§5.3) | the kind by `kinds` (§4.1) | as for the images of pixels | sends none |
 | sounds | the kind `audio/wav` (§5.3) | the kind by `kinds` (§4.1) | as for the images of pixels | sends none |
+| areas of a picture | `areas?` on an SVG, PNG, JPEG or WebP item, a step's too (§5.3) | declared | shows the picture without them | sends none |
 | the state of a program | the kind `application/vnd.playground.state+json` (§5.3) | the kind by `kinds` (§4.1) | as for the images of pixels | sends none |
 | the steps of a run | the kind `application/vnd.playground.trace+json` (§5.3) | the kind by `kinds` (§4.1) | as for the images of pixels | sends none |
 | a canvas | the request `playground/canvas` and the notification `playground/canvasState`, worker to host, the notification `playground/canvasEvents`, host to worker, all during a produce (§5.2.2); `self.playground.canvas(request)` and `self.playground.picture(request, bitmap)` (§3.1); the kind `application/vnd.playground.canvas+json` (§5.3) | host feature `canvas`; the kind by `kinds` (§4.1) | names none: the package draws a still picture. Lists no such kind, so is sent none | asks for none |

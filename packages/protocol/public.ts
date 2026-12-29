@@ -13,6 +13,7 @@
  * A type that a public signature names is listed here, whichever module declares it.
  */
 export { parseAnsi, type Run } from "./ansi.ts";
+export { MAX_AREA_RANGES, MAX_AREAS, type PictureArea } from "./areas.ts";
 export {
   CANVAS_KIND,
   type CanvasData,
