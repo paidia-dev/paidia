@@ -52,7 +52,7 @@ const view: ItemViewFactory = (host, _first, ctx): ItemView => {
     note?.remove();
     note = item.text
       ? h("pre", { class: "pg-item-text", part: "item-text" })
-      : h("p", { class: "pg-item-unknown" });
+      : h("p", { class: "pg-note-line pg-item-unknown" });
     setText(note, item.text || words);
     set(note, "lang", item.text ? item.lang : undefined);
     box.append(note);

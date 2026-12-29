@@ -189,6 +189,8 @@ for (const [rung, shown] of [
     }[rung];
     await expect(line).toBeVisible();
     expect(Math.abs((await top(line)) - before)).toBeLessThanOrEqual(1);
+    // As large as the code it stands over.
+    await expect(toggle).toHaveCSS("font-size", "14px");
     // WCAG 2.5.8 (D227).
     expect((await toggle.boundingBox())?.height).toBeGreaterThanOrEqual(24);
     await expect(toggle).toHaveAttribute("aria-expanded", "false");

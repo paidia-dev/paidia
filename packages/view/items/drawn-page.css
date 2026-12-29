@@ -11,7 +11,6 @@
     gap: var(--pg-space-1, var(--pgd-space-1)) var(--pg-space-3, var(--pgd-space-3));
     padding-block-end: var(--pg-space-2, var(--pgd-space-2));
     white-space: normal;
-    font-family: var(--pg-font, var(--pgd-font));
     font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
   }
   .pg-page-row[hidden],

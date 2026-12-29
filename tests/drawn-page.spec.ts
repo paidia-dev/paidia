@@ -298,6 +298,12 @@ test("a page with a viewport tag has a slider for its width, by key and by point
     `<meta name="viewport" content="width=device-width"><style>${css}</style><p>text</p>`,
   );
   await expect(slider).toBeVisible();
+  // Its words are the interface's, in an item in the letters of code.
+  const looks = (selector: string) =>
+    page
+      .locator(`#p ${selector}`)
+      .evaluate((e) => [getComputedStyle(e).fontSize, getComputedStyle(e).fontFamily]);
+  expect(await looks(".pg-page-width")).toEqual(await looks(".pg-run"));
   const room = await page.locator("#p .pg-item-custom").evaluate((box) => box.clientWidth);
   await expect(slider).toHaveAttribute("aria-valuetext", `${room} px`);
   expect(await says()).toEqual(['"wide"', room]);

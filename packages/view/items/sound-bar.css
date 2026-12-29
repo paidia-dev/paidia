@@ -6,10 +6,10 @@
   .pg-item-sound {
     white-space: normal;
     font-family: var(--pg-font, var(--pgd-font));
+    font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
   }
   .pg-sound-time {
     flex: none;
-    font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
     font-variant-numeric: tabular-nums;
   }
 }

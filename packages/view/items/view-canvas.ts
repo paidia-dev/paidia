@@ -77,7 +77,7 @@ function show(box: HTMLElement, taken: TakenCanvas, alt: () => string, ctx: Item
   function fail(): void {
     if (closed) return;
     close();
-    const note = h("p", { class: "pg-item-unknown" });
+    const note = h("p", { class: "pg-note-line pg-item-unknown" });
     setText(note, ctx.translator()("couldNotDraw", { message: alt() }));
     box.replaceChildren(note);
   }

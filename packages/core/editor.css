@@ -315,7 +315,6 @@
 .cm-editor .pg-prelude-toggle,
 .cm-editor .pg-prelude-reserve {
   font: inherit;
-  font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
   color: var(--pg-muted, var(--pgd-muted));
   background: none;
   border: none;

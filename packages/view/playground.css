@@ -1161,6 +1161,12 @@
     overflow-wrap: break-word;
     overflow-x: auto;
   }
+  /* An item that says something in the interface's words, or has a row of controls: their letters and size are the
+     interface's, which a line inside one in the letters of code could not get back. */
+  .pg-item:has(> :is(.pg-note-line, .pg-page-row)) {
+    font-family: var(--pg-font, var(--pgd-font));
+    font-size: inherit;
+  }
   /* The text of an item that nothing here draws (D211), as any other text. */
   .pg-item-custom > .pg-item-text {
     margin: 0;
@@ -1222,6 +1228,7 @@
     flex-wrap: wrap;
     gap: var(--pg-space-2, var(--pgd-space-2));
     margin-bottom: var(--pg-space-3, var(--pgd-space-3));
+    font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
   }
 
   /* ANSI colours (protocol/ansi.ts): the 16 terminal colours, as tokens. */

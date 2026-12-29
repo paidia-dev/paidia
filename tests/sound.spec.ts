@@ -385,6 +385,9 @@ test("its tracks have a wave each, in rows or as layers, under one line and one 
   // The second has no name: a row to see, and none to read out.
   await expect(names).toHaveText(["Voice"]);
   await expect(slider(w)).toHaveCount(1);
+  // As large as the words of its button.
+  await expect(names.first()).toHaveCSS("font-size", "14px");
+  await expect(w.locator(".pg-sound-time")).toHaveCSS("font-size", "14px");
   const look = (value: string) =>
     w.evaluate((w: HTMLElement, value) => w.style.setProperty("--pg-wave-tracks", value), value);
   /** The top and the bottom of each wave, the louder first, and of each name's row: tenths of the whole drawing. */

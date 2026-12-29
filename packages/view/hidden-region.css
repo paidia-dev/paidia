@@ -21,7 +21,6 @@
     background: none;
     color: var(--pg-muted, var(--pgd-muted));
     font: inherit;
-    font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
     cursor: pointer;
   }
   .pg .pg-prelude-toggle:hover {
