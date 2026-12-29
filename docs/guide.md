@@ -869,6 +869,9 @@ Whoever uses your package now has two ways to set them, and you write nothing fo
 - **The page** sets them with the element's property `args`, `{ run: { depth: 10 } }`, from a slider or once for all.
 - **The reader** gets a field for each, by its type, on a playground that has the attribute `inputs`.
 
+**Do several outputs show one run?** Declare the parameter alike on each. The reader then sets it once, under any of
+them, as they give a standard input once.
+
 The TypeScript and the Rust template declare one, the most steps that a reduction may take.
 
 ### Input during a run

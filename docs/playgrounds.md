@@ -486,6 +486,8 @@ in the page: one that passes there passes for the reader.
 - **`argv`** is the arguments, and the text of their field until the reader types in it.
 - **`<template data-stdin>`** is the standard input, and the text of its field. In Markdown it is a fence
   marked `stdin`. A script's option, the element's property and each component's prop have the name `stdin`.
+- **What several outputs take alike, the reader gives once.** An input typed under Output is there under Registers and
+  Memory too.
 - **A value that the page changes later** reaches a field that the reader left alone. The reader's input is
   kept and shared with the code. The arguments never are.
 - **From a script,** `element.inputs` is `true` for the attribute alone, `false` for none, and else the list

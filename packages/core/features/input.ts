@@ -5,6 +5,9 @@
  * them to the model for every run of that output. The model sends only what the output
  * declares, and a value a call of `run()` names itself wins over the field's.
  *
+ * What several outputs take alike the reader gives once, under any of them: the input, the arguments, and an option
+ * or a parameter that they declare alike (`optionKey`, `paramKey`). Such outputs show one program, or one run of it.
+ *
  * A field the reader left alone has the page's value as it is now, so `update()` reaches it; one they
  * typed in or chose from has theirs, while `inputs` asks for its kind (D220). It is a derived slice: the
  * feature keeps only what the reader gave. Where each value comes from:
@@ -26,6 +29,8 @@ import {
   hasFields,
   type Manifest,
   type OutputDecl,
+  type OutputOption,
+  type OutputParam,
   paramProblem,
   type ParamValue,
   paramValues,
@@ -43,9 +48,9 @@ type Field = InputKind | "params";
 /** What `feature("input")` gives. */
 export interface InputApi {
   /**
-   * Sets fields of an output as the reader does; the fields and storage follow. `undefined` gives a
-   * field the page's own value again. Of `params` only those named change, each to a value that the
-   * output declares.
+   * Sets fields of an output as the reader does, and with them the same fields of the other outputs that take
+   * them alike; the fields and storage follow. `undefined` gives a field the page's own value again. Of `params`
+   * only those named change, each to a value that the output declares.
    */
   set(output: string, values: { [K in InputKind | "params"]?: InputValues[K] | undefined }): void;
   /** What a program keeps beside its code: the `stdin`, options and parameters the reader gave, never `argv`. */
@@ -127,7 +132,7 @@ export const canAsk = (
   );
 };
 
-/** What the reader gave an output; a field they left alone is not there, nor a parameter. */
+/** What the reader gave an output; a field they left alone is not there. */
 type Given = Partial<Pick<InputValues, Field>>;
 
 const KINDS = ["stdin", "argv", "options"] as const satisfies readonly InputKind[];
@@ -135,18 +140,57 @@ const KINDS = ["stdin", "argv", "options"] as const satisfies readonly InputKind
 /** Of `values` those that are a value of a parameter that the output declares. */
 const paramsOf = (decl: OutputDecl, values: unknown): Record<string, ParamValue> =>
   Object.fromEntries(
-    (decl.params ?? []).flatMap((param) => {
+    (ownValue(decl, "params") ?? []).flatMap((param) => {
       const value = ownValue(Object(values) as Record<string, unknown>, param.id);
       return paramProblem(param, value) === undefined ? [[param.id, value as ParamValue]] : [];
     }),
   );
 
+/** Of `values` those that are a value of an option that the output declares. */
+const optionsOf = (decl: OutputDecl, values: unknown): Record<string, string> =>
+  Object.fromEntries(
+    (ownValue(decl, "options") ?? []).flatMap(({ id, values: choices }) => {
+      const value = ownValue(Object(values) as Record<string, unknown>, id);
+      return choices.some((choice) => choice.id === value) ? [[id, value as string]] : [];
+    }),
+  );
+
+/** One name for the options and one for the parameters that outputs declare alike, whatever their titles. */
+const optionKey = ({ id, values, default: first = values[0]?.id }: OutputOption): string =>
+  JSON.stringify(["option", id, first, values.map((value) => value.id)]);
+const paramKey = ({ id, type, default: first, minimum, maximum, maxLength }: OutputParam): string =>
+  JSON.stringify(["param", id, type, first, minimum, maximum, maxLength]);
+
+/** What the reader typed and chose, by the input and not by the output: outputs that take it alike share it. */
+type Held = ReadonlyMap<string, ParamValue>;
+
+/** The options and the parameters of an output, each with its key: its own, as above. */
+const choicesOf = (decl: OutputDecl): [id: string, key: string][] =>
+  (ownValue(decl, "options") ?? []).map((option) => [option.id, optionKey(option)]);
+const paramsIn = (decl: OutputDecl): [id: string, key: string][] =>
+  (ownValue(decl, "params") ?? []).map((param) => [param.id, paramKey(param)]);
+
+/** Of what is held, what goes to this output. */
+function givenTo(held: Held, decl: OutputDecl): Given {
+  const of = (list: readonly [id: string, key: string][]): Record<string, ParamValue> =>
+    Object.fromEntries(
+      list.flatMap(([id, key]) => {
+        const value = held.get(key);
+        return value === undefined ? [] : [[id, value]];
+      }),
+    );
+  return {
+    ...of((ownValue(decl, "takes") ?? []).map((kind) => [kind, kind])),
+    options: optionsOf(decl, of(choicesOf(decl))),
+    params: of(paramsIn(decl)),
+  };
+}
+
 export const input = coreFeature({
   name: "input",
   install: (host: FeatureHost, core: CorePort): InputApi => {
     const model = host.model;
-    /** What the reader typed and chose, by output. */
-    let given: ReadonlyMap<string, Given> = new Map();
+    let held: Held = new Map();
 
     /** The fields that the page shows. */
     const shown = (): readonly InputKind[] => {
@@ -154,7 +198,11 @@ export const input = coreFeature({
       return inputs === true ? KINDS : inputs || [];
     };
     // What a run is told and a result weighed by: the reader's, while the page shows the fields.
-    core.params((output) => (shown().includes("options") ? given.get(output)?.params : undefined));
+    core.params((output) => {
+      const decl = shown().includes("options") && model.outputs.find((o) => o.id === output);
+      const params = decl ? givenTo(held, decl).params : undefined;
+      return params && Object.keys(params).length > 0 ? params : undefined;
+    });
 
     /** Each output's fields: the page's values as the options are now, and what the reader gave over them. */
     const fields = (): Record<string, InputValues> => {
@@ -170,7 +218,7 @@ export const input = coreFeature({
       const asks = pkg !== undefined && canAsk(pkg.manifest, pkg.variant, away);
       return Object.fromEntries(
         model.outputs.filter(hasFields).map((decl) => {
-          const reader = given.get(decl.id) ?? {};
+          const reader = givenTo(held, decl);
           /** The reader's, while the page shows the field. */
           const typed = <K extends Field>(field: K): InputValues[K] | undefined =>
             kinds.includes(field === "params" ? "options" : field)
@@ -205,10 +253,10 @@ export const input = coreFeature({
           JSON.stringify([stdin, argv, options]),
         ]),
       );
-    const give = (next: ReadonlyMap<string, Given>, reset = false): void => {
+    const give = (next: Held, reset = false): void => {
       const before = sent();
       core.changeParams(() => {
-        given = next;
+        held = next;
       });
       slice.set({});
       for (const [id, now] of sent()) if (before.get(id) !== now) core.renew(id, reset);
@@ -217,57 +265,68 @@ export const input = coreFeature({
     const set: InputApi["set"] = (output, values) => {
       const decl = model.outputs.find((o) => o.id === output);
       if (!decl || !hasFields(decl)) return;
-      const was = given.get(output) ?? {};
-      const now: Given = { ...was };
-      for (const field of [...KINDS, "params"] as const) {
-        if (!Object.hasOwn(values, field)) continue;
-        // One parameter at a time: the others still follow the page.
-        const value =
-          field === "params" && values.params
-            ? { ...was.params, ...paramsOf(decl, values.params) }
-            : values[field];
-        if (value === undefined) delete now[field];
-        else Object.assign(now, { [field]: value });
+      const next = new Map(held);
+      const hold = (key: string, value: ParamValue | undefined) => {
+        if (value === undefined) next.delete(key);
+        else next.set(key, value);
+      };
+      for (const kind of decl.takes ?? [])
+        if (Object.hasOwn(values, kind)) hold(kind, values[kind]);
+      if (Object.hasOwn(values, "options")) {
+        const chosen = optionsOf(decl, values.options);
+        for (const [id, key] of choicesOf(decl)) hold(key, chosen[id]);
       }
-      give(new Map(given).set(output, now));
+      if (Object.hasOwn(values, "params")) {
+        const told = paramsOf(decl, values.params);
+        // One parameter at a time: the others still follow the page.
+        for (const [id, key] of paramsIn(decl))
+          if (!values.params || Object.hasOwn(told, id)) hold(key, told[id]);
+      }
+      give(next);
       // Storage keeps the reader's input as it keeps an edit of the code.
       host.emit("playground-input", { output });
     };
 
     const carried = (): ProgramInput | undefined => {
       const { stdin: page = "" } = host.options();
+      const left = new Map(held);
+      // The arguments stay on the page, and a field that says what the page's does follows the page.
+      left.delete("argv");
+      if (left.get("stdin") === page) left.delete("stdin");
       const kept: ProgramInput = {};
-      for (const [id, entered] of given) {
-        const stdin = ownValue(entered, "stdin");
-        const options = ownValue(entered, "options");
-        const params = ownValue(entered, "params");
-        const some = <T extends object>(held: T | undefined): held is T =>
-          held !== undefined && Object.keys(held).length > 0;
+      // Each once, under the first output that takes it.
+      for (const decl of model.outputs) {
+        const { stdin, options = {}, params = {} } = givenTo(left, decl);
         const entry: ProgramInput[string] = {
-          // A field that says what the page's does follows the page.
-          ...(stdin === undefined || stdin === page ? {} : { stdin }),
-          ...(some(options) ? { options } : {}),
-          ...(some(params) ? { params } : {}),
+          ...(stdin === undefined ? {} : { stdin }),
+          ...(Object.keys(options).length > 0 ? { options } : {}),
+          ...(Object.keys(params).length > 0 ? { params } : {}),
         };
-        if (Object.keys(entry).length > 0) kept[id] = entry;
+        if (Object.keys(entry).length > 0) kept[decl.id] = entry;
+        for (const key of decl.takes ?? []) left.delete(key);
+        for (const [, key] of [...choicesOf(decl), ...paramsIn(decl)]) left.delete(key);
       }
       return Object.keys(kept).length > 0 ? kept : undefined;
     };
 
     const take = (raw: unknown): void => {
       const found = cleanInput(raw);
-      const next = new Map<string, Given>();
-      for (const decl of model.outputs.filter(hasFields)) {
+      const next = new Map<string, ParamValue>();
+      /** The first that says it: an older version kept what each output had, which may differ. */
+      const hold = (key: string, value: ParamValue | undefined) => {
+        if (value !== undefined && !next.has(key)) next.set(key, value);
+      };
+      for (const decl of model.outputs) {
         const entry = found && ownValue(found, decl.id);
         if (!entry) continue;
-        const stdin = decl.takes?.includes("stdin") ? ownValue(entry, "stdin") : undefined;
-        const options: Record<string, string> = {};
+        if (decl.takes?.includes("stdin")) hold("stdin", ownValue(entry, "stdin"));
         // Only what the output declares, as the model would send it.
-        for (const [id, value] of Object.entries(ownValue(entry, "options") ?? {}))
-          if (decl.options?.find((o) => o.id === id)?.values.some((x) => x.id === value))
-            options[id] = value;
-        const params = paramsOf(decl, ownValue(entry, "params"));
-        next.set(decl.id, { ...(stdin === undefined ? {} : { stdin }), options, params });
+        const [options, params] = [
+          optionsOf(decl, ownValue(entry, "options")),
+          paramsOf(decl, ownValue(entry, "params")),
+        ];
+        for (const [id, key] of choicesOf(decl)) hold(key, options[id]);
+        for (const [id, key] of paramsIn(decl)) hold(key, params[id]);
       }
       give(next);
     };
@@ -288,11 +347,11 @@ export const input = coreFeature({
     // The page's text again: the page's `argv` and `stdin`, nothing typed. What was typed comes
     // back with `undoReset()` (D171), in the fields as they are asked for then.
     host.onReset(() => {
-      const was = given;
+      const was = held;
       const before = JSON.stringify(fields());
       give(new Map(), true);
       if (JSON.stringify(fields()) === before) return;
-      return () => give(new Map([...given, ...was]));
+      return () => give(new Map([...held, ...was]));
     });
 
     return { set, carried, take };

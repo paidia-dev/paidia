@@ -478,7 +478,7 @@ export interface StepsKeys {
 /** What an output can ask the reader for up front (D91). */
 export type InputKind = "stdin" | "argv" | "options";
 
-/** What the reader gave one output up front (D91): the text of each field. */
+/** What one output is given up front (D91): the text of each field. Outputs that take the same have what the reader gave any of them. */
 export interface InputValues {
   /** The fields the page asked for (its `inputs`): the view draws these, as far as the output declares them. */
   readonly kinds: readonly InputKind[];

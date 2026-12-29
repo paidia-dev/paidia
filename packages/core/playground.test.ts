@@ -612,7 +612,8 @@ describe("the model: running", () => {
     const m = manifest({
       outputs: [
         { id: "run", title: "Output", triggers: ["run"], params: [depth, trace] },
-        { id: "lines", title: "Lines", triggers: ["change"], params: [depth] },
+        // Another default, so another parameter than the one of Output.
+        { id: "lines", title: "Lines", triggers: ["change"], params: [{ ...depth, default: 4 }] },
       ] as OutputDecl[],
     });
     vi.useFakeTimers();
@@ -630,7 +631,7 @@ describe("the model: running", () => {
     await pg.run("run");
     // What the default says already is nothing new: the result stands, and nothing is produced again.
     fields.set("run", { params: { trace: false } });
-    fields.set("lines", { params: { depth: 5 } });
+    fields.set("lines", { params: { depth: 4 } });
     expect(pg.state.stale).toEqual([]);
     // Nor is a value that the parameter does not take.
     fields.set("run", { params: { depth: 10 } });
@@ -661,6 +662,43 @@ describe("the model: running", () => {
     pg.update({ inputs: ["stdin"] });
     await pg.run("run");
     expect(sent()).toContainEqual(["run", { depth: 3 }]);
+  });
+
+  it("asks once for what several outputs take alike (D255)", async () => {
+    const mode = (first: string) => ({
+      id: "mode",
+      title: "Mode",
+      values: ["fast", "slow"].map((id) => ({ id, title: id })),
+      default: first,
+    });
+    const limit = { id: "limit", title: "Limit", type: "integer", default: 60 };
+    const like = { takes: ["stdin", "argv"], options: [mode("fast")], params: [limit] };
+    const m = manifest({
+      outputs: [
+        { id: "run", title: "Output", triggers: ["run"], ...like },
+        { id: "registers", title: "Registers", triggers: ["run"], ...like },
+        // The same program, made in another way: its option begins elsewhere.
+        { id: "listing", title: "Listing", triggers: ["run"], options: [mode("slow")] },
+      ] as OutputDecl[],
+    });
+    const { pg } = rig({ inputs: true }, m);
+    await pg.activate();
+    const fields = await pg.feature("input");
+    const all = () => pg.snapshot.input;
+    const given = { stdin: "3 4", options: { mode: "slow" }, params: { limit: 5 } };
+    fields.set("registers", { ...given, argv: "-v" });
+    expect(all()["run"]).toMatchObject({ ...given, argv: "-v" });
+    expect(all()["listing"]).toMatchObject({ stdin: "", options: {} });
+    fields.set("listing", { options: { mode: "fast" } });
+    expect(all()["run"]?.options).toEqual({ mode: "slow" });
+    // Kept once, and of a program that an older version kept the first that says it.
+    const kept = { run: given, listing: { options: { mode: "fast" } } };
+    expect(fields.carried()).toEqual(kept);
+    fields.take({ run: { stdin: "5" }, registers: { stdin: "6", params: { limit: 7 } } });
+    expect(all()["registers"]).toMatchObject({ stdin: "5", params: { limit: 7 }, options: {} });
+    expect(all()["run"]).toMatchObject({ stdin: "5", params: { limit: 7 } });
+    fields.set("run", { stdin: undefined });
+    expect(all()["registers"]?.stdin).toBe("");
   });
 
   it("gives the session the page's locale (D81)", async () => {
@@ -3994,8 +4032,8 @@ describe("the model: the remote's consent (D93)", () => {
         }) as Partial<EditorAdapter> as EditorAdapter,
     });
     const input = await pg.feature("input");
+    // What is typed is for both outputs.
     input.set("run", { stdin: "typed", options: { mode: "b" } });
-    input.set("lines", { stdin: "typed too" });
     await pg.run(undefined, { by: mintAutorun(), stdin: "page input", argv: [] });
     expect(engine.produced).toHaveLength(1);
     expect(engine.produced[0]).toMatchObject({ output: "run", stdin: "page input", argv: [] });
