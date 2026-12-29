@@ -88,6 +88,8 @@
   }
   .pg-item-wave {
     container-type: inline-size;
+    /* It fits its place, and its slider goes a little beyond it (below). */
+    overflow: visible;
   }
   /*
    * The thumb is not drawn, and keeps a box that a finger can take: Safari on an iPhone drags from the thumb alone. Its

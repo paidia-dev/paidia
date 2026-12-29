@@ -437,6 +437,26 @@ test("its tracks have a wave each, in rows or as layers, under one line and one 
   await look("none");
   await expect.poll(async () => (await drawn()).waves).toEqual([[0, 10]]);
   await expect(names).toHaveCount(0);
+
+  // In a narrow place the wave has its whole width, and the thumb goes half beyond it: no part of it is cut.
+  await page.setViewportSize({ width: 390, height: 700 });
+  const [item, thumb] = [w.locator(".pg-item-wave"), slider(w)];
+  await expect
+    .poll(async () => (await thumb.boundingBox())?.x)
+    .toBe(((await item.boundingBox())?.x ?? 0) - 8);
+  const box = (await thumb.boundingBox()) as {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  };
+  for (const x of [box.x + 2, box.x + box.width - 2])
+    expect(
+      await w.evaluate(
+        (w, [x, y]) => w.shadowRoot?.elementFromPoint(x as number, y as number)?.matches("input"),
+        [x, box.y + box.height / 2],
+      ),
+    ).toBe(true);
 });
 
 test("Stop ends the sound of a run that goes on", async ({ page }) => {

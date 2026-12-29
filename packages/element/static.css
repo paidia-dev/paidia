@@ -1322,6 +1322,8 @@
     }
     .pg-item-wave {
       container-type: inline-size;
+
+      overflow: visible;
     }
     /* items:end */
   }
