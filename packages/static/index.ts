@@ -77,7 +77,7 @@ import {
 } from "../data/notes.ts";
 import { templateJson } from "./template-json.ts";
 import { type OutputSnapshot, validateSnapshot } from "../data/snapshot.ts";
-import { type DeclaredOutputs, outputCopies } from "../data/static-outputs.ts";
+import { type DeclaredOutputs, outputCopies, tabsRoom } from "../data/static-outputs.ts";
 
 export type { DeclaredOutputs } from "../data/static-outputs.ts";
 export type { ShownPart } from "../data/attributes.ts";
@@ -187,7 +187,8 @@ export interface StaticOptions extends Omit<ItemsHtmlOptions, "words"> {
   files?: readonly PageFile[];
   /**
    * What a language's package declares of its outputs (its manifest), so that the copy of `outputs`
-   * is the one the element shows first: a group's, or a part's that `tabs` names (D174). Titles in
+   * is the one the element shows first: a group's, or a part's that `tabs` names (D174), and so that there
+   * is room for the tabs from the start, also where they take two rows on a phone (D80). Titles in
    * the page's language are the caller's to give (`data/titles.ts`, D205).
    */
   declared?: (language: string) => DeclaredOutputs | undefined;
@@ -462,17 +463,13 @@ export function renderStatic(input: StaticInput, options: StaticOptions = {}): s
     const checked = validateSnapshot(raw);
     if (checked.snapshot) snapshots.push(checked.snapshot);
   }
+  const declared = options.declared?.(input.language);
+  const wanted = tabs === undefined ? undefined : String(tabs);
   const outputs =
     snapshots.length === 0
       ? ""
       : `<template data-outputs>${templateJson(snapshots)}</template>` +
-        (bare
-          ? ""
-          : outputCopies(snapshots, {
-              ...options,
-              declared: options.declared?.(input.language),
-              tabs: tabs === undefined ? undefined : String(tabs),
-            }));
+        (bare ? "" : outputCopies(snapshots, { ...options, declared, tabs: wanted }));
 
   const toolbar = String(options.attributes?.["toolbar"] ?? "run");
   const run =
@@ -489,6 +486,7 @@ export function renderStatic(input: StaticInput, options: StaticOptions = {}): s
     fixedBlock("after") +
     noteList(said) +
     templates +
+    (bare || !declared ? "" : tabsRoom(declared, wanted, parts.tests !== undefined)) +
     outputs +
     "</paidia-playground>"
   );

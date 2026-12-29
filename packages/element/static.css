@@ -406,7 +406,7 @@
     /*
      * The place of the tabs and the empty pane, which a playground draws unless its attributes say it
      * has none; a copy of an output, drawn below, has its own. One row of tabs: how many outputs the
-     * package has, and whether their tabs wrap, is not known here. The row is as tall as a tab: a
+     * package has, and whether their tabs wrap, only a build can say (`.pg-tabs-room`). The row is as tall as a tab: a
      * control, or its line of text and 2 px. `1lh` is of the element that reads the property.
      */
     paidia-playground:not(:state(mounted)):not([chrome="none"]):not([tabs="none"]):not(
@@ -434,6 +434,12 @@
           var(--pg-border-width, var(--pgd-border-width)) no-repeat;
         font-family: var(--pg-font, var(--pgd-font));
         font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
+      }
+      /* Below the tabs by their titles, which draw their own lines: the pane alone. */
+      &:has(> .pg-tabs-room)::after {
+        height: calc(var(--_out) - var(--_tabs) - var(--pg-border-width, var(--pgd-border-width)));
+        border-top: 0;
+        background: none;
       }
     }
     /*
@@ -1319,7 +1325,7 @@
    * The room of a button that the view draws, or of a word beside it, in its own size and words: a row that wraps on a
    * phone does so from the start. In a generated text, so that no reset, no copy and no page without this sheet shows it.
    */
-  .pg-static-output .pg-room {
+  :is(.pg-static-output, .pg-tabs-room) .pg-room {
     display: inline-flex;
     align-items: center;
     visibility: hidden;
@@ -1333,6 +1339,47 @@
   }
   .pg-static-output .pg-item-file > .pg-room {
     font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
+  }
+  /* The tabs by their titles, which a build wrote: a row, or as many as they will take (`.pg-tabs` in playground.css). */
+  .pg-tabs-room {
+    display: none;
+  }
+  @media screen and (scripting: enabled) {
+    paidia-playground:not(:state(mounted), [chrome="none"], [tabs="none"]):has(> .pg-tabs-room) {
+      > .pg-tabs-room {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--pg-space-4, var(--pgd-space-4));
+        padding: 0 var(--_px);
+        border-block: var(--_line);
+        font-family: var(--pg-font, var(--pgd-font));
+        font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
+      }
+      .pg-tabs-room > .pg-room {
+        box-sizing: border-box;
+        min-height: var(--_tab);
+        padding-bottom: 2px;
+        margin-bottom: calc(-1 * var(--pg-border-width, var(--pgd-border-width)));
+      }
+      @media (pointer: coarse) {
+        > .pg-tabs-room {
+          gap: 0;
+          padding-inline: calc(var(--_px) - var(--pg-space-2, var(--pgd-space-2)));
+        }
+        .pg-tabs-room > .pg-room {
+          min-width: 44px;
+          padding-inline: var(--pg-space-2, var(--pgd-space-2));
+        }
+      }
+      /* The row that is kept without it is not there: above the copy of an output, and above the empty pane. */
+      > .pg-static-output {
+        --_frame: calc(2 * var(--_s3));
+        border-top: 0;
+        &::before {
+          content: none;
+        }
+      }
+    }
   }
   .pg-static-output .pg-room-button {
     min-height: var(--_ctl);

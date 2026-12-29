@@ -37,6 +37,7 @@ async function playgroundsDir(): Promise<string> {
           ...{ id: "run", title: "Output", triggers: ["run"], kinds: ["text/plain"] },
           options: [{ id: "mode", title: "Mode", values: [{ id: "upper", title: "Upper case" }] }],
         },
+        { id: "loud", title: "A < B", triggers: ["run"], kinds: ["text/plain"] },
       ],
     }),
   );
@@ -495,6 +496,10 @@ describe("the three pipelines", () => {
     expect(one).not.toContain("\\d+");
     expect(one).not.toMatch(/src="http|scope=|evil|style=/);
     expect(one).toContain("<template data-setup>echo &lt;setup&gt;</template>");
+    // The tabs by their titles, for which the sheet keeps room (D80).
+    expect(one).toContain(
+      '<div class="pg-tabs-room"><span class="pg-room" data-pg-room="Output"></span><span class="pg-room" data-pg-room="A &lt; B"></span></div></paidia-playground>',
+    );
     // The second: no script, its own flags, no setup.
     expect(two).not.toContain("<script");
     expect(two).toContain(

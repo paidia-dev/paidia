@@ -582,7 +582,7 @@ argument's. It leaves out what a fence may not say.
 | `notes: { comment: "//" }` | reads the code's notes as the word `notes` does, and the `@note:` lines of the parts in `shown`. The text is the language's line comment. A directive that it cannot follow, an empty comment or a `diff` input is a `TypeError`. Nothing of the first argument turns notes on |
 | `words.prelude`, `words.setup` | name the folded prelude, and one with a setup in it, before the element's script and without one |
 | `runButton` | draws a Run before the element's script, with the label `words.run`. It is on by itself with the attribute `load="click"`. Give `false` for a language with nothing to run |
-| `declared` | the package's manifest, for one that shows a group of outputs first |
+| `declared` | gives the manifest of the language that it is called with. The tabs then have their room from the start, and the output that the playground shows first is the one drawn, a group too |
 
 ### Items as HTML
 

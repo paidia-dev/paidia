@@ -7,8 +7,15 @@
  */
 import type { Manifest } from "../protocol/manifest.ts";
 import type { Item } from "../protocol/outputs.ts";
-import { arrange, defaultTabs, nameOf, namesIn, tabsOf } from "../protocol/parts.ts";
-import { escapeText, type ItemsHtmlOptions, itemsToHtml } from "./items-html.ts";
+import {
+  arrange,
+  defaultTabs,
+  nameOf,
+  namesIn,
+  type OutputTab,
+  tabsOf,
+} from "../protocol/parts.ts";
+import { escapeText, type ItemsHtmlOptions, itemsToHtml, roomOf } from "./items-html.ts";
 
 /** What a package's manifest says of its outputs. */
 export type DeclaredOutputs = Pick<Manifest, "outputs" | "groups">;
@@ -33,12 +40,29 @@ const asDeclared = (outputs: readonly ComputedOutput[]): DeclaredOutputs => ({
   outputs: outputs.map(({ output }) => ({ id: output, title: output, triggers: [], kinds: [] })),
 });
 
-/** The name of the tab an element with these `tabs` shows first, if it has any. */
-function firstTab(declared: DeclaredOutputs, tabs = ""): string | undefined {
+/** The tabs of an element whose attribute `tabs` says this; without tests none that answers them, unless it is named (D193). */
+function tabsFor(declared: DeclaredOutputs, tabs = "", tested = true): OutputTab[] {
   const words = namesIn(tabs);
-  if (words.length === 1 && words[0] === "none") return undefined;
-  const all = words.length === 0 || (words.length === 1 && words[0] === "all");
-  return tabsOf(declared, all ? defaultTabs(declared) : words)[0]?.id;
+  if (words.length === 1 && words[0] === "none") return [];
+  if (words.length > 1 || (words.length === 1 && words[0] !== "all"))
+    return tabsOf(declared, words);
+  const all = { ...declared, outputs: declared.outputs.filter((o) => tested || !o.tests) };
+  return tabsOf(all, defaultTabs(all));
+}
+
+/**
+ * The room of the tabs, by their titles: on a phone they may take a second row, and the page below would move
+ * (D80). One tab or none takes the row that the sheet keeps for every playground.
+ */
+export function tabsRoom(
+  declared: DeclaredOutputs,
+  tabs: string | undefined,
+  tested: boolean,
+): string {
+  const all = tabsFor(declared, tabs, tested);
+  return all.length < 2
+    ? ""
+    : `<div class="pg-tabs-room">${all.map(({ title }) => roomOf(title)).join("")}</div>`;
 }
 
 /**
@@ -56,7 +80,7 @@ export function outputCopies(
     const safe = name.replace(/[^a-z0-9.-]/g, "");
     return has?.(safe) ? "" : `<div slot="output-${safe}" class="pg-static-output">${html}</div>`;
   };
-  const first = firstTab(declared, tabs);
+  const first = tabsFor(declared, tabs)[0]?.id;
   const { shown } = arrange(declared, first === undefined ? [] : [first]);
   const sections = shown.flatMap((one) => {
     const items = outputs.find((o) => o.output === one.output)?.items ?? [];

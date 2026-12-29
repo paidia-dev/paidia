@@ -130,6 +130,7 @@ describe("renderStatic", () => {
               title: `The ${id}`,
               triggers: ["run" as const],
               kinds: ["text/plain"],
+              ...(id === "check" ? { tests: true as const } : {}),
             })),
             groups: [{ id: "result", title: "Result", shows: ["run", "check"] }],
           }
@@ -146,6 +147,16 @@ describe("renderStatic", () => {
       "output-check",
     ]);
     expect(slots({})).toEqual(["output-run", "output-check"]);
+    // The room of the tabs is of those that the site shows: none for one, for none and for a bare editor (D80).
+    const rooms = (attributes: Record<string, string>) =>
+      [
+        ...renderStatic({ language: "echo", code: "a" }, { declared, attributes }).matchAll(
+          /data-pg-room="([^"]+)"/g,
+        ),
+      ].map((m) => m[1]);
+    expect(rooms({ tabs: "check run" })).toEqual(["The run", "The check"]);
+    for (const attributes of [{}, { tabs: "none" }, { tabs: "check run", chrome: "none" }])
+      expect(rooms(attributes)).toEqual([]);
   });
 
   test("writes an exercise's hints and solution, and nothing for a blank one (D172)", () => {

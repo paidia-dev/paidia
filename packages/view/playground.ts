@@ -784,7 +784,18 @@ export function mountPlayground(
     set(copyLine, "hidden", !copy);
     // One that the page names is alone there, and has no tab.
     const alone = Array.isArray(options.tabs) && options.tabs.length === 1;
-    if (shown.held) copyTabs.replaceChildren(alone ? copyName : copyTab);
+    if (shown.held) {
+      // By the titles that a build wrote (`tabsRoom`) they take as many rows as the tabs will.
+      const room = options.host?.querySelectorAll(":scope > .pg-tabs-room > [data-pg-room]") ?? [];
+      const titles = [...room].map((one) => one.getAttribute("data-pg-room") ?? "");
+      copyTabs.replaceChildren(
+        ...(titles.length > 0
+          ? titles.map((title) =>
+              h("span", buttonNames("tab"), h("span", { class: "pg-ghost" }, title)),
+            )
+          : [alone ? copyName : copyTab]),
+      );
+    }
     drawPane();
   }
 

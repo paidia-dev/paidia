@@ -1475,7 +1475,7 @@ test.describe("a playground is as tall before its script as once mounted (D80)",
   test("code wider than the box on every rung, an item that is a line feed, two outputs, a labelled line, a long table with a file and a formula, the steps of a run", {
     tag: "@cross-browser",
   }, async ({ browser }) => {
-    const ids = [...LONG, "feed", "two", "bar", "tabs", "marked", "items", "trace"];
+    const ids = [...LONG, "feed", "two", "bar", "tabs", "marked", "items", "rows", "trace"];
     ids.push("prelude");
     same(await heights(browser, 800), ids);
   });
@@ -1504,12 +1504,12 @@ test.describe("a playground is as tall before its script as once mounted (D80)",
     ]);
   });
 
-  test("the toolbar in a narrow column, and the rows of a long table and of a file", {
+  test("the toolbar in a narrow column, the rows of a long table and of a file, and tabs that wrap", {
     tag: "@cross-browser",
   }, async ({ browser }) => {
-    // Narrower, the five tabs of `items` take a second row, which the copy does not know of (D80).
-    same(await heights(browser, 330), ["items"]);
-    for (const width of [300, 240]) same(await heights(browser, width), [...LONG, "bar"]);
+    // The five tabs of the last two take a second row, for which a build that knows them leaves room (D80).
+    for (const width of [300, 240])
+      same(await heights(browser, width), [...LONG, "bar", "items", "rows"]);
   });
 
   test("under a preset: its ground, text, radius and code font in every phase (D83)", {

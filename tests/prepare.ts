@@ -1306,7 +1306,12 @@ await writeFile(
         ],
         attributes: { id: "items" },
       },
-      { base: "/" },
+      { base: "/", declared: () => declares.echo },
+    ),
+    // Nothing computed: the tabs alone, by what the package declares.
+    renderStatic(
+      { language: "echo", code: 'echo "rows"', attributes: { id: "rows" } },
+      { base: "/", declared: () => declares.echo },
     ),
     // A folded prelude, whose toggle comes with the editor.
     renderStatic(

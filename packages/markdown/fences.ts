@@ -275,8 +275,8 @@ export interface Language {
   wraps: boolean;
   /** `data-pg-numbers="none"` for the manifest's `editor.lineNumbers: false`: the static view keeps no place for them (D259). */
   numbers: { "data-pg-numbers"?: "none" };
-  /** What the manifest declares of its outputs, by which the component's `args` are checked. */
-  declares: Pick<Manifest, "id" | "outputs">;
+  /** What the manifest declares of its outputs: the component's `args` are checked by it, and the tabs have room by it. */
+  declares: Pick<Manifest, "id" | "outputs" | "groups">;
 }
 
 /** The languages of a directory, by id and by alias. */
@@ -315,6 +315,7 @@ export function load(dir: string): Languages {
       editor?: { comments?: { line?: string }; lineNumbers?: boolean; wrap?: boolean };
       document?: { terminator?: string };
       outputs?: Manifest["outputs"];
+      groups?: Manifest["groups"];
     };
     const grammar = JSON.parse(
       readFileSync(join(dir, entry.path, manifest.grammar.path), "utf8"),
@@ -329,7 +330,7 @@ export function load(dir: string): Languages {
       wraps: manifest.editor?.wrap === true,
       numbers:
         manifest.editor?.lineNumbers === false ? ({ "data-pg-numbers": "none" } as const) : {},
-      declares: { id: entry.id, outputs: manifest.outputs ?? [] },
+      declares: { id: entry.id, outputs: manifest.outputs ?? [], groups: manifest.groups ?? [] },
     };
   });
   // Build time, in Node: every grammar is translated, whatever compiled forms its package has (D121).
@@ -757,6 +758,7 @@ export class Fences {
       },
       {
         base,
+        declared: () => language.declares,
         highlight: (_, text) => language.highlighter.tokenize(language.grammar, text),
         attributes: {
           ...fromSite,
