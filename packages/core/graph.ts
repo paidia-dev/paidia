@@ -287,7 +287,12 @@ export async function layoutGraph(data: GraphData): Promise<Layout | undefined> 
       String(i),
     );
   });
-  dagre.layout(g);
+  // In a tree the children stand in the order of their edges, as in `f x`, and no two lines cross. In any other graph
+  // dagre looks for the order with the fewest crossings, which may be the reverse.
+  const isForest =
+    new Set(drawn.map(([, to]) => to)).size === drawn.length &&
+    drawn.every(([from, to]) => (levels[from] ?? 0) < (levels[to] ?? 0));
+  dagre.layout(g, { disableOptimalOrderHeuristic: isForest });
   const nodes: LaidOutNode[] = data.nodes.map((n, i) => {
     const laid = g.node(key(i));
     return {

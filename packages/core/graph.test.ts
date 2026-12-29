@@ -43,6 +43,28 @@ describe("graph layout", () => {
     expect(layout.height).toBeGreaterThan(0);
   });
 
+  it("keeps the order of the edges in a tree, and crosses no lines in another graph", async () => {
+    const across = async (data: Data) =>
+      (await laidOut(data)).nodes.toSorted((a, b) => a.x - b.x).map(({ id }) => id);
+    // (f (g y)) x: the longer branch does not come last.
+    const leaves = (ids: string[]) => ids.filter((id) => ["1", "4", "2"].includes(id));
+    const tree = graph(5, [
+      [0, 1],
+      [0, 3],
+      [3, 4],
+      [0, 2],
+    ]);
+    expect(leaves(await across(tree))).toEqual(["1", "4", "2"]);
+    const crossed = graph(4, [
+      [0, 3],
+      [1, 2],
+      [1, 3],
+    ]);
+    const x = new Map((await laidOut(crossed)).nodes.map(({ id, x }) => [id, x] as const));
+    const sign = (a: string, b: string) => Math.sign((x.get(a) ?? 0) - (x.get(b) ?? 0));
+    expect(sign("0", "1")).toBe(sign("3", "2"));
+  });
+
   it("keeps a rank-skipping edge and a self-loop inside the box, the loop out of its node", async () => {
     const label = "0.5";
     const layout = await laidOut({

@@ -2059,6 +2059,8 @@ item is refused. `JSON.stringify` in a worker in Chromium fails past about 1,000
 - `strong: true` on a node or an edge makes it stand out: the path that was found, the state that a machine is
   in. A host draws it with a wider line and bold words.
 - `directed: false` is for edges that join two nodes and lead from neither to the other: they have no arrows.
+- In a graph that is a tree, the nodes below a node stand from left to right in the order of its edges. So send the
+  edges of a syntax tree in the order of the text. In any other graph the host chooses an order in which few lines cross.
 - A host draws a graph while its nodes, its edges and the levels that its edges cross are at most 5000, all
   together. A tree of 1000 nodes counts about 3000, whatever its shape. It shows a larger one as a list of its
   nodes and what their edges go to, so send the part that matters.
