@@ -115,7 +115,9 @@ describe("itemsToHtml", () => {
   test("a file is its name, cleaned, and nothing to press: the page that draws the item saves it", () => {
     const data = { name: "../<b>\u202e.csv", base64: "YQ==" };
     expect(itemsToHtml([{ kind: "application/vnd.playground.file+json", data }])).toBe(
-      '<p class="pg-item pg-item-file"><bdi>_b_.csv</bdi></p>',
+      '<p class="pg-item pg-item-file"><bdi>_b_.csv</bdi>' +
+        '<span class="pg-room" data-pg-room="000 kB"></span>' +
+        '<span class="pg-room pg-room-button" data-pg-room="Download"></span></p>',
     );
   });
 
@@ -131,8 +133,11 @@ describe("itemsToHtml", () => {
       kind: "application/vnd.playground.table+json",
       data: { columns: ["n"], rows: Array.from({ length }, (_, i) => [i]) },
     });
-    const html = itemsToHtml([table(101)], { words: { tableRows: "<{from}–{to}/{total}>" } });
-    expect(html).toMatch(/^<p class="pg-table-bar">&lt;1–100\/101&gt;<\/p><table /);
+    const words = { tableRows: "<{from}–{to}/{total}>", tablePrevious: '"' };
+    const html = itemsToHtml([table(101)], { words });
+    expect(html).toMatch(
+      /^<p class="pg-table-bar">&lt;1–100\/101&gt;<span [^>]*data-pg-room="&quot;">/,
+    );
     expect(html.match(/<tr>/g)).toHaveLength(101);
     expect(itemsToHtml([table(100)])).toMatch(/^<table /);
   });

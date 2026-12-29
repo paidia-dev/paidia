@@ -1504,7 +1504,11 @@ test.describe("a playground is as tall before its script as once mounted (D80)",
     ]);
   });
 
-  test("the toolbar in a narrow column", { tag: "@cross-browser" }, async ({ browser }) => {
+  test("the toolbar in a narrow column, and the rows of a long table and of a file", {
+    tag: "@cross-browser",
+  }, async ({ browser }) => {
+    // Narrower, the five tabs of `items` take a second row, which the copy does not know of (D80).
+    same(await heights(browser, 330), ["items"]);
     for (const width of [300, 240]) same(await heights(browser, width), [...LONG, "bar"]);
   });
 

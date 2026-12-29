@@ -1315,11 +1315,28 @@
   .pg-static-output .pg-table-bar {
     margin-top: 0;
   }
-  /* The place of its button, in the button's size: a control's height goes by the letters around it. */
-  .pg-static-output .pg-item-file::after {
-    height: var(--_ctl);
+  /*
+   * The room of a button that the view draws, or of a word beside it, in its own size and words: a row that wraps on a
+   * phone does so from the start. In a generated text, so that no reset, no copy and no page without this sheet shows it.
+   */
+  .pg-static-output .pg-room {
+    display: inline-flex;
+    align-items: center;
+    visibility: hidden;
+    white-space: nowrap;
+    &::before {
+      content: attr(data-pg-room);
+    }
+    @media print, (scripting: none) {
+      display: none;
+    }
+  }
+  .pg-static-output .pg-item-file > .pg-room {
     font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
-    content: "";
+  }
+  .pg-static-output .pg-room-button {
+    min-height: var(--_ctl);
+    padding-inline: var(--pg-space-3, var(--pgd-space-3));
   }
   /* A sound (D258): the room of its bar, between what is heard and what is said. */
   .pg-static-output .pg-sound-alt {

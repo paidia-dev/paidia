@@ -199,6 +199,13 @@ export interface ItemWords {
   imageTooLarge: string;
   /** Above the first 100 rows of a longer table: `{from}`, `{to}` and `{total}` are numbers; English by default. */
   tableRows: string;
+  /**
+   * The buttons that the page draws beside those rows and beside a file: the copy keeps their room and shows none of
+   * them. English by default.
+   */
+  tablePrevious: string;
+  tableNext: string;
+  download: string;
   /** Before each step of a trace: `{n}` is its place, `{total}` how many steps there are; English by default. */
   traceStep: string;
   /** After the last step of a trace of a run that has more steps than it holds; English by default. */
@@ -240,6 +247,12 @@ export interface ItemsHtmlOptions {
  */
 const preText = (html: string): string => (html.startsWith("\n") ? `\n${html}` : html);
 
+/** The room of a word that the page's script draws there, or of a button that says it: neither seen nor read out. */
+export const roomOf = (word: string, look = ""): string =>
+  `<span class="pg-room${look}" data-pg-room="${escapeAttribute(word)}"></span>`;
+/** The look of a button's room. */
+const BUTTON = " pg-room-button";
+
 /** How many steps of a trace the static copy lists: a page holds the same data as JSON, so it need not hold it twice (D198). */
 const TRACE_STEPS = 100;
 
@@ -260,6 +273,9 @@ const ENGLISH: ItemWords = {
   errorStream: "Error output:",
   imageTooLarge: "",
   tableRows: "Rows {from}–{to} of {total}",
+  tablePrevious: "Previous rows",
+  tableNext: "Next rows",
+  download: "Download",
   traceStep: "Step {n} of {total}",
   traceMore: "The run has more steps than these.",
   traceShown: "Showing the first {count} of {total} steps.",
@@ -373,7 +389,7 @@ function itemHtml(
         shown.length < rows.length
           ? `<p class="pg-table-bar">${escapeText(
               words.tableRows.replace("{from}", from).replace("{to}", to).replace("{total}", total),
-            )}</p>`
+            )}${roomOf(words.tablePrevious, BUTTON)}${roomOf(words.tableNext, BUTTON)}</p>`
           : "";
       return `${pages}<table class="pg-item pg-item-table"${lang}><thead><tr>${columns
         .map((c, i) => `<th scope="col"${attribute(classes.head(i))}>${escapeText(c)}</th>`)
@@ -524,7 +540,8 @@ function itemHtml(
     }
     case "application/vnd.playground.file+json": {
       const { name } = item.data as KindData<"application/vnd.playground.file+json">;
-      return `<p class="pg-item pg-item-file"><bdi>${escapeText(fileName(name))}</bdi></p>`;
+      // Its size is told as wide as most are.
+      return `<p class="pg-item pg-item-file"><bdi>${escapeText(fileName(name))}</bdi>${roomOf("000 kB")}${roomOf(words.download, BUTTON)}</p>`;
     }
     case "application/vnd.playground.canvas+json": {
       const { alt } = item.data as KindData<"application/vnd.playground.canvas+json">;
