@@ -3,7 +3,7 @@
  * HTML for a page with no script (docs/plan.md D86): an output's items, and
  * code with its marks. Pure strings, no DOM.
  *
- * Only text and ANSI (as classes), code, tables, diagnostics, verdicts and
+ * Only text and ANSI (as classes), code, tables, diagnostics, verdicts, states and
  * trees are drawn: kinds whose HTML is made of escaped text and fixed tags.
  * `text/html` and SVG need a renderer frame (D13), so they, and a package's
  * own kinds, draw the item's `text` (D211), or nothing without one; a graph and goals draw as the text `itemsToText` gives (a goal's
@@ -27,6 +27,7 @@ import {
   tallyOf,
   type Tree,
 } from "../protocol/outputs.ts";
+import type { State, StateCell } from "../protocol/state.ts";
 import type { LineMark, WordMark } from "./fence.ts";
 import { fileName } from "./file-name.ts";
 import { type FormulaNode, planFormulas } from "./formula.ts";
@@ -294,6 +295,19 @@ const formulaHtml = ({ name, attributes, children }: FormulaNode, words = ""): s
     .map((child) => (typeof child === "string" ? escapeText(child) : formulaHtml(child)))
     .join("")}</${name}>`;
 
+/** A value of a program's state, as the pane draws it (`view-state.ts`). */
+const stateHtml = ({ name, value, was, note }: StateCell): string => {
+  const [tag, changed] = was === undefined ? ["span", ""] : ["strong", " pg-state-changed"];
+  return `<li class="pg-state-cell${changed}">${[
+    name && `<span class="pg-state-name">${escapeText(name)}</span>`,
+    `<${tag} class="pg-state-value">${escapeText(value)}</${tag}>`,
+    note && `<span class="pg-state-note">${escapeText(note)}</span>`,
+    was && `<del class="pg-state-was">${escapeText(was)}</del>`,
+  ]
+    .filter(Boolean)
+    .join(" ")}</li>`;
+};
+
 /** One checked item as HTML ("" for a kind not drawn). */
 function itemHtml(
   item: Item,
@@ -425,6 +439,15 @@ function itemHtml(
         typeof formula === "object" ? formulaHtml(formula, oneLine(alt)) : escapeText(alt)
       }</div>`;
     }
+    case "application/vnd.playground.state+json":
+      return `<div class="pg-item pg-item-state">${(item.data as State).groups
+        .map(
+          ({ title, layout, cells }) =>
+            `<div class="pg-state-group${layout === "stack" ? " pg-state-stack" : ""}">${
+              title ? `<p class="pg-state-title">${escapeText(title)}</p>` : ""
+            }<ul class="pg-state-cells">${cells.map(stateHtml).join("")}</ul></div>`,
+        )
+        .join("")}</div>`;
     case "application/vnd.playground.trace+json": {
       // As the pane draws it: the bar's row, the first step, where the steps end. The row is a
       // `<details>` that holds the steps (the first of them, up to `TRACE_STEPS`), so that they read

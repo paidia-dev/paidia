@@ -1890,6 +1890,7 @@ The host validates every item, and treats every string as text, never as markup.
 | `application/vnd.playground.diagnostics+json` | LSP `Diagnostic[]` | [errors and warnings](#diagnostics), linked to the editor |
 | `application/vnd.playground.verdicts+json` | `{ name, ok, skipped?, message?, expected?, got? }[]` | [the results of tests](#verdicts) |
 | `application/vnd.playground.goals+json` | `{ goals: { name?, hypotheses, conclusion }[] }` | [the goals of a proof](#goals) |
+| `application/vnd.playground.state+json` | `{ groups: { title?, layout?, cells }[] }` | [the state of a program](#the-state-of-a-program): registers and a stack, variables |
 | `image/svg+xml` | `string` | [a drawing](#svg) |
 | `image/png`, `image/jpeg`, `image/webp` | `{ base64, alt, width?, height? }` | [an image of pixels](#images-of-pixels) |
 | `application/mathml+xml` | `{ mathml, alt }` | [a formula](#formulas) |
@@ -1901,7 +1902,7 @@ The host validates every item, and treats every string as text, never as markup.
 
 #### Links between an output and the code
 
-An item's `source`, a mapping's `to`, a tree or graph node's `range` and a table's `ranges` link the output to
+An item's `source`, a mapping's `to`, the `range` of a tree or graph node or of a state's cell, and a table's `ranges` link the output to
 the document. While the pointer is on that part of the output (or it has focus), the editor marks the range, and
 a click scrolls to it.
 
@@ -2086,6 +2087,39 @@ media type beside it. A host cleans the name. It takes the last part of a path, 
 invisible characters, replaces what a file system refuses, and cuts at 80 characters. The kit reports a name
 that a host would change.
 
+#### The state of a program
+
+Named values in groups: the registers of a processor and its stack, the environment and the store of an abstract
+machine, the variables of a loop.
+
+```ts
+{
+  groups: {
+    title?: string;
+    layout?: "grid" | "stack";  // in columns, the default; or one on the other, the first on top
+    cells: {
+      name?: string;            // a register, a variable, an address
+      value: string;            // as it is to be read: `6`, `0x401023`, `<closure>`
+      was?: string | null;      // it has just changed: the value before, null where there was none
+      note?: string;            // what the value is, in a few words: `fact+15`, `0x6`
+      range?: Range;            // the part of the document that it is about
+    }[];
+  }[];
+}
+```
+
+In TypeScript a group is a `StateGroup` and a cell a `StateCell`, both of `@paidia/protocol`.
+
+The host draws the groups beside each other where there is room. A cell with `was` stands out, with the value before
+struck out after it. A cell with a `range` is a [link](#links-between-an-output-and-the-code) to the document.
+
+An item holds at most 32 groups and a group 1,000 cells (`MAX_STATE_GROUPS`, `MAX_STATE_CELLS`). A title, a name and a
+note have at most 256 characters (`MAX_STATE_NAME_LENGTH`), a value 4,096 (`MAX_STATE_VALUE_LENGTH`). Show the top of a
+deep stack, and say in a last cell how many places are left out.
+
+In a [trace](#the-steps-of-a-run) each step holds the whole state. `stateChanges(groups, before)` of `@paidia/worker`
+fills in `was`, from the groups of the step before.
+
 #### The steps of a run
 
 A program that has run can send what it did, step by step: a loop's variables, a term reduced a rule at a time,
@@ -2177,6 +2211,7 @@ Then:
 | graph | `a -> b label` for each edge (the first line of the nodes' labels, or ids; the edge's label on one line), then the label of each node that no edge touches or whose label has several lines |
 | verdicts | `ok name`, `FAIL name: message: expected 4, got 0` and `SKIP name: reason`, without what the verdict has not |
 | diagnostics | `line:col severity: message`, from 1, severity `error`, `warning`, `info` or `hint` |
+| state | for each group its title on a line, then a line `name: value (note), was before` for each cell, or `, new` at its end, without what the cell has not |
 | goals | for each goal, its name on a line if it has one, a line `names : type` for each hypothesis, `====`, the conclusion; a blank line between goals. Tags print as nothing. |
 | an image, a file, a canvas, a web page, a kind of your own or one the host does not know | its `text` as a line or lines, or nothing without one |
 
@@ -2388,6 +2423,7 @@ none. Each later addition adds its row.
 | images of pixels | the kinds `image/png`, `image/jpeg` and `image/webp` (§5.3) | the kinds by `kinds` (§4.1) | lists none of them, so is sent none | sends none |
 | formulas | the kind `application/mathml+xml` (§5.3) | the kind by `kinds` (§4.1) | as for the images of pixels | sends none |
 | files for the reader | the kind `application/vnd.playground.file+json` (§5.3) | the kind by `kinds` (§4.1) | as for the images of pixels | sends none |
+| the state of a program | the kind `application/vnd.playground.state+json` (§5.3) | the kind by `kinds` (§4.1) | as for the images of pixels | sends none |
 | the steps of a run | the kind `application/vnd.playground.trace+json` (§5.3) | the kind by `kinds` (§4.1) | as for the images of pixels | sends none |
 | a canvas | the request `playground/canvas` and the notification `playground/canvasState`, worker to host, the notification `playground/canvasEvents`, host to worker, all during a produce (§5.2.2); `self.playground.canvas(request)` and `self.playground.picture(request, bitmap)` (§3.1); the kind `application/vnd.playground.canvas+json` (§5.3) | host feature `canvas`; the kind by `kinds` (§4.1) | names none: the package draws a still picture. Lists no such kind, so is sent none | asks for none |
 | places of a table's rows | `ranges?` of the table kind (§5.3) | declared | shows the table without links | sends none |

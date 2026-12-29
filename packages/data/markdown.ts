@@ -19,12 +19,14 @@
  *   PNG, JPEG, WebP   a line with its text alternative (never the image: it has no address)
  *   file              a line with its name (never its content)
  *   formula           its words
+ *   state             each group's title in bold, then a list of its values (D256)
  *   trace             each step as a bold line (its place and title), then its items as blocks (D198)
  *   SVG, HTML, others the item's `text` as a fenced block, else a line naming the kind (no markup is copied)
  */
 import type { Diagnostic, Item, KindData, Tree } from "../protocol/outputs.ts";
 import { applyItems } from "../protocol/items.ts";
 import { itemsToText, reasons, treeRows } from "../protocol/items-text.ts";
+import { type State, stateLine } from "../protocol/state.ts";
 import { tableCell } from "../protocol/table-cell.ts";
 import { fileName } from "./file-name.ts";
 import type { ImageKind } from "./images.ts";
@@ -127,6 +129,13 @@ function one(item: Item): string {
     }
     case "application/mathml+xml":
       return inline((item.data as KindData<"application/mathml+xml">).alt);
+    case "application/vnd.playground.state+json":
+      return (item.data as State).groups
+        .flatMap(({ title, cells }) => [
+          ...(title ? [`**${inline(title)}**`] : []),
+          ...(cells.length > 0 ? [cells.map((c) => `- ${inline(stateLine(c))}`).join("\n")] : []),
+        ])
+        .join("\n\n");
     case "application/vnd.playground.trace+json": {
       const { steps, more } = item.data as KindData<"application/vnd.playground.trace+json">;
       return [

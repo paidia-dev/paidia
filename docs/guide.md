@@ -523,7 +523,7 @@ to the reader and before the answer.
 |---|---|
 | `METHOD`, `PROTOCOL_VERSION`, `ErrorCodes` | the names of the methods, with their limits; the version to answer at `initialize`; the codes of an error answer |
 | `ProduceParams`, `ItemsParams`, `ProgressParams`, `InspectParams`, `StepParams`, `StepResult`, `CheckingParams`, `ViewRangeParams`, … | the types of what each method carries (protocol §4, §5.2) |
-| `KINDS`, `GOALS_KIND`, `TRACE_KIND`, `CANVAS_KIND` | the kinds of items a page knows, and the names of three: the goals of a proof (`Goals`), the steps of a run (`Trace`), a canvas (`CanvasData`, which the page makes) |
+| `KINDS`, `GOALS_KIND`, `STATE_KIND`, `TRACE_KIND`, `CANVAS_KIND` | the kinds of items a page knows, and the names of four: the goals of a proof (`Goals`), the state of a program (`State`), the steps of a run (`Trace`), a canvas (`CanvasData`, which the page makes) |
 | `checkItem(value)`, `validateItems(list)` | whether an item is one that a page shows, and what is wrong with it |
 | `parseAnsi(text)` | a terminal's text as runs with their style, as the page reads it |
 | `encodeFrame(message)`, `FrameDecoder` | LSP's framing over a pipe (`Content-Length: …`), for a server behind an adapter. The decoder throws a `FramingError` for bytes that are none |
@@ -569,10 +569,11 @@ of your own. Protocol §5.3 has the exact shape of each.
 | a formula | `application/mathml+xml` ([Formulas](#formulas)) |
 | a web page | `text/html` ([Web pages](#web-pages)) |
 | a file to save | `application/vnd.playground.file+json` ([Files for the reader](#files-for-the-reader)) |
+| registers, a stack, variables | `application/vnd.playground.state+json` ([The steps of a run](#the-steps-of-a-run)) |
 | what a program did, step by step | `application/vnd.playground.trace+json` ([The steps of a run](#the-steps-of-a-run)) |
 | the goals of a proof | `application/vnd.playground.goals+json` ([Stepping and goals](#stepping-and-goals)) |
 
-- **Name each kind in the output's `kinds`** in `source.json`. Send a goals, image, formula, file or trace kind only
+- **Name each kind in the output's `kinds`** in `source.json`. Send a goals, state, image, formula, file or trace kind only
   where `ctx.host.kinds` lists it: an older page may not know it.
 - **Say which part of the code a thing is about,** and the reader finds one from the other: `range` on a node of a tree
   or a graph, `mappings` on code, `ranges` beside a table's `rows`.
@@ -1435,19 +1436,43 @@ term reduced a rule at a time, the registers of a program in assembly, a derivat
 To copy: the output `trace` of `templates/typescript/src/server.ts`. It collects the steps of a reduction and ends with
 `traceItem(steps, more)`.
 
-- **What to put in a step** is what the reader looks at: a table of the variables or registers (`columns: ["name",
-  "value"]`, a row for each), a code item for a term or a stack, or a text. Send the whole state in each step, not what
-  changed. The items are of any kind but a trace and a file.
+- **What to put in a step** is what the reader looks at: the variables, or the registers and the stack, as a state item
+  (below), a code item for a term, or a text. Send the whole of it in each step, not only what changed. The items are of
+  any kind but a trace and a file.
 - **`range`** is a position in the reader's document, such as the line being run. The editor marks it while the step is
   shown. A step without one marks nothing.
 - **At most 1,000 steps,** 16 items each, 4 MiB of JSON between them. Choose which to keep: the start of a run, or every
   n-th. Set `more: true` where the run has others, and the page says that more steps were not sent.
   `traceItem(steps, more?)` of `@paidia/worker` keeps what fits, and sets `more` itself when it leaves steps out.
 - **Where the steps come from:** a tracing hook (`sys.settrace`, an interpreter's step function, an emulator's loop).
-  One table of variables or registers per step, and the range of the line from the program's line table, make the usual
-  trace.
+  One state per step, and the range of the line from the program's line table, make the usual trace.
 - **Beside it,** send the final output as text too, name `text/plain` in the output's `kinds`, and check
   `ctx.host.kinds` as for an image. A copy as text gives each step in turn, so a trace reads in full without the slider.
+
+**A state** (`application/vnd.playground.state+json`, protocol §5.3) is named values in groups. The page draws a group in
+columns, or as a stack with its top above. What the last step changed stands out, with the value before.
+`stateChanges(groups, before)` of `@paidia/worker` finds that:
+
+```ts
+import { STATE_KIND, type StateGroup } from "@paidia/protocol";
+import { stateChanges, type TraceStep, traceItem } from "@paidia/worker";
+
+const steps: TraceStep[] = [];
+let before: StateGroup[] | undefined;
+for (const { line, registers, stack } of run(program)) {
+  const groups: StateGroup[] = [
+    { title: "Registers", cells: registers.map(([name, value]) => ({ name, value: `${value}` })) },
+    { title: "Stack", layout: "stack", cells: stack.map((value) => ({ value: `${value}` })) },
+  ];
+  const data = { groups: stateChanges(groups, before) };
+  steps.push({ range: rangeOf(line), items: [{ kind: STATE_KIND, data }] });
+  before = groups;
+}
+return { status: "ok", items: [traceItem(steps)] };
+```
+
+A cell can also say what its value is (`note`), such as the function that an address lies in, and link to the code
+(`range`).
 
 This is not stepping (`playground/step`, below), which has the language server check a proof sentence by sentence.
 

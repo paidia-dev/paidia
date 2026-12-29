@@ -21,6 +21,13 @@ import {
 import { validateItems } from "./items.ts";
 import { itemsToText } from "./items-text.ts";
 import { is, validate } from "./schema.ts";
+import {
+  MAX_STATE_CELLS,
+  MAX_STATE_GROUPS,
+  MAX_STATE_NAME_LENGTH,
+  MAX_STATE_VALUE_LENGTH,
+  STATE_KIND,
+} from "./state.ts";
 
 const ok = (v: unknown) => typeof checkItem(v) !== "string";
 
@@ -333,6 +340,42 @@ describe("a file for the reader (D194)", () => {
     );
     for (const name of ["", "x".repeat(256), 3])
       expect(typeof file({ base64: "", name })).toBe("string");
+  });
+});
+
+describe("the state of a program (D256)", () => {
+  const state = (...cells: object[]) =>
+    checkItem({ kind: STATE_KIND, data: { groups: [{ title: "Registers", cells }] } });
+
+  it("is groups of values, each with what it was, a note and a range, and prints a line for each", () => {
+    const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 3 } };
+    const item = state(
+      { name: "rax", value: "6", was: "3", note: "0x6", range },
+      { value: "a\nb", was: null },
+      { name: "rdi", value: "0" },
+    );
+    expect(typeof item).toBe("object");
+    expect(itemsToText([item as Item])).toBe("Registers\nrax: 6 (0x6), was 3\na b, new\nrdi: 0\n");
+    const stack = { layout: "stack", cells: [{ value: "1" }] };
+    expect(typeof checkItem({ kind: STATE_KIND, data: { groups: [stack] } })).toBe("object");
+  });
+
+  it("refuses a value that is no text, another layout, and more than a host takes", () => {
+    for (const cell of [{}, { value: 6 }, { value: "6", was: 3 }, { value: "6", range: {} }])
+      expect(typeof state(cell), JSON.stringify(cell)).toBe("string");
+    const cells = Array.from({ length: MAX_STATE_CELLS + 1 }, () => ({ value: "" }));
+    expect(typeof state(...cells)).toBe("string");
+    expect(typeof state(...cells.slice(1))).toBe("object");
+    expect(typeof state({ value: "x".repeat(MAX_STATE_VALUE_LENGTH + 1) })).toBe("string");
+    for (const name of ["name", "note"])
+      expect(typeof state({ value: "", [name]: "x".repeat(MAX_STATE_NAME_LENGTH + 1) })).toBe(
+        "string",
+      );
+    const groups = (length: number, group: object) =>
+      typeof checkItem({ kind: STATE_KIND, data: { groups: Array.from({ length }, () => group) } });
+    expect(groups(1, { layout: "row", cells: [] })).toBe("string");
+    expect(groups(MAX_STATE_GROUPS, { cells: [] })).toBe("object");
+    expect(groups(MAX_STATE_GROUPS + 1, { cells: [] })).toBe("string");
   });
 });
 

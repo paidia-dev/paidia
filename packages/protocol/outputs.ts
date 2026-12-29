@@ -32,6 +32,7 @@ import { featureList, isLocaleTag, localeTag, MAX_FEATURES, RUN_INPUT_LIMITS } f
 import { freeze, member } from "./freeze.ts";
 import { checkTags, GOALS_KIND, goals, tags, taggedTexts } from "./goals.ts";
 import { FRAMEWORK_KIND_PREFIX, MAX_VENDOR_KIND_LENGTH, MEDIA_TYPE, VENDOR_KIND } from "./kinds.ts";
+import { position, type Range, range } from "./range.ts";
 import {
   array,
   boolean,
@@ -54,17 +55,12 @@ import {
   union,
   unknown,
 } from "./schema.ts";
+import { STATE_KIND, state } from "./state.ts";
 
 /** The protocol's version: a breaking change takes `playground/v2/…`. */
 export const PROTOCOL_VERSION = 1;
 
-// LSP's shapes, the few the protocol carries.
-export const position = object({
-  line: number({ integer: true, minimum: 0 }),
-  character: number({ integer: true, minimum: 0 }),
-});
-export const range = object({ start: position, end: position });
-export type Range = Infer<typeof range>;
+export { position, type Range, range };
 
 export const diagnostic = object({
   range,
@@ -373,6 +369,8 @@ export const KINDS = Object.freeze({
         ok && skipped !== undefined ? "a skipped test has not passed: its ok is false" : undefined,
     ),
   ),
+  /** The state of a program (D256): named values in groups, each with what it was before (`state.ts`). */
+  [STATE_KIND]: state,
   /** The steps of a run, each with the items to show of it (D198). */
   [TRACE_KIND]: trace,
   /**

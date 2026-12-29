@@ -8,6 +8,7 @@ import { parseAnsi } from "./ansi.ts";
 import type { Goals } from "./goals.ts";
 import { applyItems } from "./items.ts";
 import type { Diagnostic, Item, KindData, Tree } from "./outputs.ts";
+import { type State, stateLine } from "./state.ts";
 import { tableCell } from "./table-cell.ts";
 
 /**
@@ -109,6 +110,12 @@ function printed(item: Item): string {
           ].join(""),
         )
         .join("\n");
+    case "application/vnd.playground.state+json":
+      // Each group's title on a line, then a line for each of its cells.
+      return (item.data as State).groups
+        .flatMap(({ title, cells }) => [...(title ? [title] : []), ...cells.map(stateLine)])
+        .map(line)
+        .join("");
     case "application/vnd.playground.trace+json": {
       // A line for each step, then its items.
       const { steps, more } = item.data as KindData<"application/vnd.playground.trace+json">;

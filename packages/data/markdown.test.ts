@@ -56,6 +56,15 @@ describe("items as Markdown (D65)", () => {
         { kind: `${KIND}file+json`, data: { name: "out/a_b.csv", base64: "" } },
         { kind: "application/mathml+xml", data: { mathml: "<math/>", alt: "x_1 squared" } },
         {
+          kind: `${KIND}state+json`,
+          data: {
+            groups: [
+              { title: "Registers*", cells: [{ name: "x_1", value: "6", was: "3", note: "0x6" }] },
+              { layout: "stack", cells: [{ value: "3", was: null }, { value: "4" }] },
+            ],
+          },
+        },
+        {
           kind: "application/vnd.playground.trace+json",
           data: {
             steps: [{ title: "i*2", items: [{ kind: "text/plain", data: "a" }] }, { items: [] }],
@@ -81,6 +90,7 @@ describe("items as Markdown (D65)", () => {
         "*(an image)*",
         "*(a file: a\\_b.csv)*",
         "x\\_1 squared",
+        "**Registers\\***\n\n- x\\_1: 6 (0x6), was 3\n\n- 3, new\n- 4",
         "**Step 1 of 2: i\\*2**\n\n```text\na\n```\n\n**Step 2 of 2**\n\n*(The run has more steps than these.)*",
         "*(a canvas: a \\*ball\\* falls)*",
       ].join("\n\n"),
@@ -132,6 +142,12 @@ describe("items as Markdown (D65)", () => {
       { kind: "image/png", data: { base64: "", alt: text } },
       { kind: `${KIND}file+json`, data: { name: text, base64: "" } },
       { kind: "application/mathml+xml", data: { mathml: "", alt: text } },
+      {
+        kind: `${KIND}state+json`,
+        data: {
+          groups: [{ title: text, cells: [{ name: text, value: text, was: text, note: text }] }],
+        },
+      },
       { kind: `${KIND}trace+json`, data: { steps: [{ title: text, items: [] }] } },
       { kind: `${KIND}canvas+json`, data: { width: 1, height: 1, alt: text } },
       { kind: text, data: "" },

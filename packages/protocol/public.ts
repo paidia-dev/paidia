@@ -105,6 +105,16 @@ export {
 } from "./outputs.ts";
 export { partItems } from "./parts.ts";
 export {
+  MAX_STATE_CELLS,
+  MAX_STATE_GROUPS,
+  MAX_STATE_NAME_LENGTH,
+  MAX_STATE_VALUE_LENGTH,
+  STATE_KIND,
+  type State,
+  type StateCell,
+  type StateGroup,
+} from "./state.ts";
+export {
   type CloseWord,
   type PageLimits,
   type RemoteWorker,
