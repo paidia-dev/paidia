@@ -211,11 +211,20 @@ class Client {
   async frame(n: number): Promise<string> {
     while (this.frames.length <= n) {
       let done = false;
-      await new Promise<void>((resolve) => {
-        this.#waiting.push(resolve);
+      await new Promise<void>((resolve, reject) => {
+        // Before the test's own time is up, which would not say what it waited for.
+        const late = setTimeout(
+          () => reject(new Error(`no frame ${n} in 20 s, after ${JSON.stringify(this.frames)}`)),
+          20_000,
+        );
+        const go = () => {
+          clearTimeout(late);
+          resolve();
+        };
+        this.#waiting.push(go);
         void this.closed.then(() => {
           done = true;
-          resolve();
+          go();
         });
       });
       if (done && this.frames.length <= n) throw new Error(`closed before frame ${n}`);
