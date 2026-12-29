@@ -9,6 +9,9 @@
  * It opens at the item's `start`, and an item that comes in its place moves on to its own, until the reader has moved.
  * The step's range is marked in the code until the code is edited. What the steps hold is as tall as
  * the tallest step shown so far, so that nothing below moves from step to step (D106).
+ *
+ * Two views of one trace, a part of an output beside the output, show one step (D271): a reader who changes the tab is
+ * where they were. What makes two items one trace is their data, the same object, as with a sound (`sound.ts`).
  */
 import { addDefaultSheet } from "../../core/styles.ts";
 import type { Item, KindData, Range } from "../../protocol/index.ts";
@@ -20,14 +23,22 @@ import css from "./view-trace.css?raw";
 
 type Trace = KindData<"application/vnd.playground.trace+json">;
 
+/** Where the reader is in a trace, and the views that show it. */
+interface Place {
+  at: number;
+  /** The reader has chosen a step: what comes in this trace's place no longer does. */
+  chosen: boolean;
+  /** Each draws the step anew. */
+  readonly views: Set<() => void>;
+}
+const places = new WeakMap<Trace, Place>();
+
 const view: ItemViewFactory = (host, _first, ctx) => {
   addDefaultSheet(barCss);
   addDefaultSheet(css);
   let data: Trace | undefined;
   let lang: string | undefined;
-  let at = 0;
-  /** The reader has chosen a step: what comes in this item's place no longer does. */
-  let chosen = false;
+  let place: Place = { at: 0, chosen: false, views: new Set() };
   /** The items of the step shown: what the frames of its items are drawn among. */
   let shown: readonly Item[] = [];
   /** The tallest the step's items have been since the trace came, at the width `floorWidth`. */
@@ -52,7 +63,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
       type: "button",
       ...buttonNames("action"),
       onclick: () => {
-        go(at + step);
+        go(place.at + step);
         settle(true);
       },
     });
@@ -62,7 +73,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
   const title = h("bdi", { class: "pg-step-title" });
   // The static copy's too, and copied with the words.
   const space = document.createTextNode(" ");
-  const place = h("p", { class: "pg-trace-place", part: "trace-place", "aria-hidden": "true" });
+  const head = h("p", { class: "pg-trace-place", part: "trace-place", "aria-hidden": "true" });
   const status = h("span", { class: "pg-sr", role: "status" });
   const body = h("div", { class: "pg-trace-body", part: "trace-body" });
   const more = h("p", { class: "pg-note-line" });
@@ -70,7 +81,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
     "div",
     { class: "pg-item pg-item-trace", part: "item-trace", role: "group" },
     bar,
-    place,
+    head,
     status,
     body,
   );
@@ -79,14 +90,14 @@ const view: ItemViewFactory = (host, _first, ctx) => {
   const steps = () => data?.steps ?? [];
   /** The step's range for the editor: none once the code is edited, which the range is not about any more. */
   const range = (): Range[] => {
-    const r = steps()[at]?.range;
+    const r = steps()[place.at]?.range;
     return r && !ctx.stale ? [r] : [];
   };
   /** What a frame in the step shows of the code: what it points at, else the step's range. */
   const inner = () => restingOn(ctx.linker, range);
   const words = () => {
-    const step = steps()[at];
-    return `${ctx.translator()("traceStep", { n: at + 1, total: steps().length })}${step?.title === undefined ? "" : ` ${step.title}`}`;
+    const step = steps()[place.at];
+    return `${ctx.translator()("traceStep", { n: place.at + 1, total: steps().length })}${step?.title === undefined ? "" : ` ${step.title}`}`;
   };
 
   /** The tallest the step's items have been, kept as a floor. */
@@ -109,10 +120,16 @@ const view: ItemViewFactory = (host, _first, ctx) => {
 
   function go(index: number): void {
     const to = Math.max(0, Math.min(steps().length - 1, index));
-    if (to === at) return;
-    chosen = true;
-    at = to;
+    if (to === place.at) return;
+    place.at = to;
+    place.chosen = true;
     draw();
+    for (const follow of place.views) if (follow !== followed) follow();
+  }
+  /** The reader went to another step in another view of the trace. */
+  function followed(): void {
+    draw();
+    settle(false);
   }
 
   /** The reader has settled on the step: its words are the slider's value text, and a button says them too. */
@@ -124,6 +141,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
 
   function draw(): void {
     const t = ctx.translator();
+    const { at } = place;
     const step = steps()[at];
     set(slider, "max", Math.max(0, steps().length - 1));
     if (slider.value !== String(at)) slider.value = String(at);
@@ -134,12 +152,12 @@ const view: ItemViewFactory = (host, _first, ctx) => {
     set(back, "aria-disabled", at === 0 && "true");
     set(next, "aria-disabled", at >= steps().length - 1 && "true");
     setText(number, t("traceStep", { n: at + 1, total: steps().length }));
-    const head = step?.title === undefined ? [number] : [number, space, title];
+    const said = step?.title === undefined ? [number] : [number, space, title];
     if (
-      place.childNodes.length !== head.length ||
-      head.some((node, i) => place.childNodes[i] !== node)
+      head.childNodes.length !== said.length ||
+      said.some((node, i) => head.childNodes[i] !== node)
     )
-      place.replaceChildren(...head);
+      head.replaceChildren(...said);
     setText(title, step?.title ?? "");
     set(title, "lang", lang);
     shown = (step?.items ?? []) as Item[];
@@ -176,7 +194,16 @@ const view: ItemViewFactory = (host, _first, ctx) => {
       if (item.data !== data) {
         data = item.data as Trace;
         lang = item.lang;
-        at = chosen ? Math.min(at, data.steps.length - 1) : (data.start ?? 0);
+        place.views.delete(followed);
+        const { at, chosen } = place;
+        const there = places.get(data) ?? {
+          at: chosen ? Math.min(at, data.steps.length - 1) : (data.start ?? 0),
+          chosen,
+          views: new Set(),
+        };
+        places.set(data, there);
+        place = there;
+        place.views.add(followed);
         floor = 0;
         body.style.minHeight = "";
         draw();
@@ -187,6 +214,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
     },
     destroy() {
       observer.disconnect();
+      place.views.delete(followed);
       for (const entry of entries) entry.destroy?.();
       entries.length = 0;
       box.remove();
