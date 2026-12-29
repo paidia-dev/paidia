@@ -804,6 +804,15 @@ test.describe("packages of these tests alone", () => {
         default: "t2",
         values: Array.from({ length: 8 }, (_, i) => ({ id: `t${i}`, title: `Target ${i}` })),
       },
+      {
+        id: "way",
+        title: "Way",
+        default: "w0",
+        values: Array.from({ length: 8 }, (_, i) => ({
+          id: `w${i}`,
+          title: `Way ${i}, which takes more words than a phone has room for`,
+        })),
+      },
     ];
     await assemble(set, links);
     const frames = join(dir, "frames");
@@ -879,6 +888,15 @@ test.describe("packages of these tests alone", () => {
     expect(list?.width).toBeLessThan(200);
     expect(Math.abs((list?.height ?? 0) - (field?.height ?? 0))).toBeLessThan(4);
     const scale = fields.getByLabel("Scale");
+    // Each is as wide as what it holds, below its name, and a lone box is level with them, but for what WebKit
+    // on Linux makes a list higher.
+    const trace = await fields.getByLabel("Trace").boundingBox();
+    expect(field?.width).toBeLessThan(100);
+    expect((await scale.boundingBox())?.width).toBeLessThan(200);
+    const middle = (box: typeof field) => (box?.y ?? 0) + (box?.height ?? 0) / 2;
+    expect(Math.abs(middle(trace) - middle(field))).toBeLessThan(4);
+    const name = await fields.getByText("Depth", { exact: true }).boundingBox();
+    expect((field?.y ?? 0) - (name?.y ?? 0) - (name?.height ?? 0)).toBeGreaterThanOrEqual(4);
     await scale.fill("0.25");
     // The nearest that it takes, once the reader is done; nothing is no number, and the last one stands.
     await depth.fill("40");
@@ -894,7 +912,14 @@ test.describe("packages of these tests alone", () => {
     await expect(set.locator(".pg-output")).toContainText(
       'args {"depth":9,"scale":0.25,"trace":true,"goal":"λ","seed":8}',
     );
-    await expect(set.locator(".pg-output")).toContainText('options {"target":"t7"}');
+    await expect(set.locator(".pg-output")).toContainText('options {"target":"t7","way":"w0"}');
+    // A value longer than the screen is wide makes the list no wider than its place.
+    await page.setViewportSize({ width: 320, height: 640 });
+    const row = await fields.boundingBox();
+    const way = await fields.getByRole("combobox", { name: "Way" }).boundingBox();
+    expect((way?.x ?? 0) + (way?.width ?? 999)).toBeLessThanOrEqual(
+      (row?.x ?? 0) + (row?.width ?? 0),
+    );
     const { violations } = await new AxeBuilder({ page })
       .include("#set")
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])

@@ -4,21 +4,35 @@
  */
 @layer paidia {
   .pg-input {
-    container-type: inline-size;
     font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
     display: flex;
     flex-wrap: wrap;
-    gap: var(--pg-space-2, var(--pgd-space-2));
+    gap: var(--pg-space-2, var(--pgd-space-2)) var(--pg-space-4, var(--pgd-space-4));
     padding: var(--pg-space-2, var(--pgd-space-2)) var(--pg-pad, var(--pgd-pad));
   }
+  /* As wide as what it holds, though never wider than the row; one for a text takes what the row has left. */
   .pg-field {
-    flex: 1 1 14em;
+    min-width: 0;
     margin: 0;
     padding: 0;
     border: 0;
   }
+  .pg-field:has(> :is(textarea, [type="text"])) {
+    flex: 1 1 14em;
+  }
+  .pg-field-label {
+    display: block;
+    margin-block-end: var(--pg-space-1, var(--pgd-space-1));
+    padding: 0;
+  }
   .pg-field-text {
     width: 100%;
+  }
+  /* Room for its digits and the browser's arrows. */
+  .pg-field-text[type="number"] {
+    display: block;
+    width: calc(var(--_digits) * 1ch + 3.5em);
+    max-width: 100%;
   }
   /* As wide as its longest value. The list that opens has this background, which must be a colour. */
   .pg-field-list {
@@ -28,16 +42,16 @@
     padding-block: 0;
     background: var(--pg-surface, var(--pgd-surface));
   }
-  /* The box itself stands at the fields' left edge: the space around it is for the pointer. */
-  .pg-field > .pg-choice {
-    margin-inline: calc(-1 * var(--pg-space-2, var(--pgd-space-2)))
-      var(--pg-space-2, var(--pgd-space-2));
+  /* A box itself stands at the fields' left edge: the space around it is for the pointer. */
+  .pg-field > :is(.pg-choice, div) {
+    margin-inline: calc(-1 * var(--pg-space-2, var(--pgd-space-2)));
   }
-  /* With room for two fields in a row, whose names are above them, a lone box is level with the fields. */
-  @container (min-width: 28.5em) {
-    .pg-field > .pg-choice:only-child {
-      margin-block-start: 1lh;
-    }
+  /* A lone checkbox has no name above it: it is level with the fields beside it, which a high one would hinder. */
+  .pg-field:has(> .pg-choice) {
+    align-self: flex-end;
+  }
+  .pg-input:has(.pg-field > .pg-choice) > .pg-field:has(> textarea) {
+    flex-basis: 100%;
   }
   .pg-field-text::placeholder {
     color: var(--pg-muted, var(--pgd-muted));

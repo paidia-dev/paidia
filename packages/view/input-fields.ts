@@ -96,6 +96,11 @@ function paramField(
       input.value = String(held);
     },
   });
+  // As wide as its bounds, and three more for a fraction; without both, as a number that is seldom longer.
+  const widest = Math.max(...[minimum, maximum].map((bound) => `${bound}`.length));
+  const digits = widest + (type === "integer" ? 0 : 3);
+  const bounded = minimum !== undefined && maximum !== undefined;
+  input.style.setProperty("--_digits", `${bounded ? digits : 8}`);
   return {
     node: line(input),
     title,
