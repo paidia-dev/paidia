@@ -13,7 +13,7 @@ import type { Translator } from "../core/i18n.ts";
 import type { PackageIndex } from "../kernel/index.ts";
 import type { Item, PartView, Range } from "../protocol/index.ts";
 import { blocksIn, type Entry, h, frame as nextFrame, set, setText } from "./dom.ts";
-import { createItemActions } from "./item-actions.ts";
+import { createItemActions, type ItemActions } from "./item-actions.ts";
 import { siteViews } from "./site-views.ts";
 import { type Linker, linkState, paintBand } from "./linker.ts";
 import type { ItemView } from "./items/types.ts";
@@ -193,12 +193,13 @@ export function createItemEntry(env: ItemEnv, first: Item): Entry<Item> {
   const frame = h("div", { part: "item", class: "pg-item-frame" });
   // The body adds no box: a view's own element is the item.
   const body = h("div", { class: "pg-item-body" });
-  const actions = createItemActions(({ id, args }, event) => env.act(current, id, args, event));
+  // A program may print an item a line: most have no action and no error, and make nothing for them.
+  let actions: ItemActions | undefined;
   frame.append(body);
   let current = first;
   let kind: string | undefined;
   let text: { content: HTMLElement; sink: ReturnType<typeof textSink> } | undefined;
-  const errorStream = h("span", { class: "pg-sr" });
+  let errorStream: HTMLElement | undefined;
   const dropText = () => {
     text?.sink.destroy();
     text = undefined;
@@ -248,9 +249,10 @@ export function createItemEntry(env: ItemEnv, first: Item): Entry<Item> {
     set(text.content, "class", `pg-item pg-item-${ansi ? `ansi pg-${ansi.stream}` : "text"}`);
     set(text.content, "lang", item.lang);
     if (ansi?.stream === "stderr") {
+      errorStream ??= h("span", { class: "pg-sr" });
       setText(errorStream, env.translator()("errorStream"));
       if (!errorStream.parentNode) body.prepend(errorStream);
-    } else errorStream.remove();
+    } else errorStream?.remove();
     text.sink.update(ansi ? ansi.text : String(item.data));
   }
 
@@ -321,6 +323,9 @@ export function createItemEntry(env: ItemEnv, first: Item): Entry<Item> {
       paintBand(frame, outer(), range ? [range] : []);
       // The actions: buttons that act on this item while it is live.
       const list = item.actions ?? [];
+      if (list.length > 0)
+        actions ??= createItemActions(({ id, args }, event) => env.act(current, id, args, event));
+      if (!actions) return;
       actions.update(list, env.live(item));
       set(actions.node, "lang", item.lang);
       if (list.length === 0) actions.node.remove();
