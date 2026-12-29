@@ -210,6 +210,7 @@
   "phraseHint": "راهنمایی: {text}",
   "phraseProblems": "مشکلات",
   "phraseNoProblems": "مشکلی نیست",
+  "phraseOtherPlaces": "جاهای دیگر: {n}",
   "phraseFind": "جستجو",
   "phraseNext": "بعدی",
   "phrasePrevious": "قبلی",

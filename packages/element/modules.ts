@@ -508,6 +508,15 @@ export const MODULES = {
     entry: "core/code-link.ts",
     reach: "page",
   },
+  "other-places": {
+    holds:
+      "the other places that a problem names (D267), in its tooltip and in the list of problems",
+    by: ["a problem of the language server with `relatedInformation`"],
+    loads: "use",
+    needs: ["editor-lsp"],
+    entry: "core/editor/other-places.ts",
+    reach: "page",
+  },
   "editor-lsp": {
     holds:
       "the editor as a client of the session: diagnostics, completion, hover, signature help, inlay hints, semantic tokens, document highlights, folding by the server's ranges, keys for format, definition, rename, references and code actions",

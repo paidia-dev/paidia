@@ -58,7 +58,7 @@ export interface Definition {
 }
 
 /** What goes to `place`, of the document as the server had it at `version`; undefined if the editor does not show it. */
-const goTo = (
+export const goTo = (
   view: EditorView,
   link: SessionLink,
   version: number | undefined,

@@ -213,6 +213,7 @@
   "phraseHint": "Sugerencia: {text}",
   "phraseProblems": "Problemas",
   "phraseNoProblems": "No hay problemas",
+  "phraseOtherPlaces": "otros lugares: {n}",
   "phraseFind": "Buscar",
   "phraseNext": "siguiente",
   "phrasePrevious": "anterior",

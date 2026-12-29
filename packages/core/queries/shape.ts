@@ -513,12 +513,16 @@ export interface DiagnosticAnswer {
   /** LSP's `DiagnosticTag`s. */
   tags?: number[];
   message: string;
+  /** The other places it names (D267), at most 8. */
+  relatedInformation?: { location: Location; message: string }[];
 }
 
 const webUrl = (value: unknown) => {
   const url = text(value);
   return url !== undefined && /^https?:/i.test(url) && URL.canParse(url) ? url : undefined;
 };
+
+const otherPlaces = each(fields({ location: fields({ uri: text, range }), message: text }));
 
 export const diagnostics = each<DiagnosticAnswer>(
   fields(
@@ -529,6 +533,10 @@ export const diagnostics = each<DiagnosticAnswer>(
       codeDescription: fields({ href: webUrl }),
       source: (value: unknown) => words(value)?.slice(0, 100),
       tags: fits(array(number({ integer: true }), { maxItems: 8 })),
+      relatedInformation: (value: unknown) => {
+        const places = otherPlaces(value).slice(0, 8);
+        return places.length > 0 ? places : undefined;
+      },
     },
   ),
 );

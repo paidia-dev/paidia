@@ -34,6 +34,28 @@ import {
 import type { Diagnostic } from "../../protocol/index.ts";
 import { readersCode } from "./code.ts";
 
+/** Another place that a problem names (D267), as it is now. */
+export interface OtherPlace {
+  /** Its line and column, or its file and line, and what the server says of it. */
+  readonly words: string;
+  /** Goes there; undefined where the editor shows no such place. */
+  readonly go: (() => void) | undefined;
+  /** Its offsets, where it is code that the reader sees. */
+  readonly from?: number;
+  readonly to?: number;
+}
+
+/** The other places of a problem, which a chunk of its own says (`other-places.ts`). */
+export interface OtherPlaces {
+  readonly count: number;
+  /** Loads what says them. */
+  readonly load: () => Promise<void>;
+  /** None until it is loaded. */
+  readonly list: (view: EditorView) => readonly OtherPlace[];
+  /** The lines of a tooltip, filled once it is loaded. */
+  readonly draw: (view: EditorView) => HTMLElement;
+}
+
 /** A diagnostic at its place in the document now, as offsets. */
 export interface Problem extends Omit<Diagnostic, "range" | "severity"> {
   readonly from: number;
@@ -42,6 +64,8 @@ export interface Problem extends Omit<Diagnostic, "range" | "severity"> {
   readonly severity: NonNullable<Diagnostic["severity"]>;
   /** Makes the code's words in the element a link to the page that describes it, where one does. */
   readonly link: (words: HTMLElement) => void;
+  /** The other places that the language server named with it. */
+  readonly others?: OtherPlaces;
 }
 
 const LINK = { load: () => import("../code-link.ts").then((m) => m.linkCode) };
@@ -116,8 +140,9 @@ function merged(given: Kept["given"]): Problem[] {
     const key = JSON.stringify([from, to, severity, message]);
     const had = each.get(key);
     const kept = !had || told(problem) > told(had) ? problem : had;
-    const tags = kept.tags ?? had?.tags ?? problem.tags;
-    each.set(key, tags && tags !== kept.tags ? { ...kept, tags } : kept);
+    // What only the other of the two says stays with it.
+    const { tags, others } = { ...had, ...problem, ...kept };
+    each.set(key, had ? { ...kept, ...(tags && { tags }), ...(others && { others }) } : kept);
   }
   return [...each.values()].sort((a, b) => a.from - b.from || a.to - b.to);
 }
@@ -201,27 +226,34 @@ const PHRASES = {
   warning: "Warning: $",
   info: "Information: $",
   hint: "Hint: $",
+  others: "other places: $",
 };
 
 /** A problem's text after the word for its severity. */
 const said = (state: EditorState, problem: Problem): string =>
   state.phrase(PHRASES[severityName(problem)], problem.message);
 
-/** One problem in words: its severity and text, then its source and code. */
-export function inWords(state: EditorState, problem: Problem): string {
+/** One problem in words: its severity and text, then its source and code, and how many `others` it names. */
+export function inWords(state: EditorState, problem: Problem, others = 0): string {
   const { source, code } = problem;
   const from = [source, code].filter((word) => word !== undefined && word !== "").join(" ");
-  return said(state, problem) + (from ? ` (${from})` : "");
+  const more = others > 0 ? state.phrase(PHRASES.others, others) : "";
+  const beside = [from, more].filter(Boolean).join("; ");
+  return said(state, problem) + (beside ? ` (${beside})` : "");
 }
+
+/** Problems as a screen reader hears them. */
+const heard = (state: EditorState, problems: readonly Problem[]): string =>
+  problems.map((problem) => inWords(state, problem, problem.others?.count)).join(" ");
 
 /** The problems at the cursor in words, for a screen reader; none where there is none. */
 export function problemsAtCursor(state: EditorState): string {
   const { head } = state.selection.main;
-  return state
-    .field(field)
-    .all.filter(({ from, to }) => from <= head && head <= to)
-    .map((problem) => inWords(state, problem))
-    .join(" ");
+  const { all } = state.field(field);
+  return heard(
+    state,
+    all.filter(({ from, to }) => from <= head && head <= to),
+  );
 }
 
 /** A problem's severity and text with its code after them: a link where a page describes it. */
@@ -238,7 +270,8 @@ function messageNodes(state: EditorState, problem: Problem): Node {
   return nodes;
 }
 
-function tooltip(state: EditorState, problems: readonly Problem[]): HTMLElement {
+function tooltip(view: EditorView, problems: readonly Problem[]): HTMLElement {
+  const { state } = view;
   const element = (name: string, className: string, ...children: (Node | string)[]) => {
     const made = document.createElement(name);
     made.className = className;
@@ -253,6 +286,7 @@ function tooltip(state: EditorState, problems: readonly Problem[]): HTMLElement 
         "li",
         `cm-diagnostic cm-diagnostic-${severityName(problem)}`,
         element("span", "cm-diagnosticText", messageNodes(state, problem)),
+        ...(problem.others ? [problem.others.draw(view)] : []),
         ...(problem.source ? [element("div", "cm-diagnosticSource", problem.source)] : []),
       ),
     ),
@@ -275,7 +309,7 @@ const hover = hoverTooltip(
       pos: first.from,
       end: first.to,
       above: true,
-      create: () => ({ dom: tooltip(view.state, found) }),
+      create: () => ({ dom: tooltip(view, found) }),
     };
   },
   { hideOn: (tr) => tr.docChanged || tr.effects.some((effect) => effect.is(giveProblems)) },
@@ -307,7 +341,7 @@ export function goToProblem(view: EditorView, problem: Problem, mine: readonly P
     selection: { anchor: from, head: to },
     scrollIntoView: true,
     userEvent: TO_PROBLEM,
-    effects: EditorView.announce.of(here.map((p) => inWords(view.state, p)).join(" ")),
+    effects: EditorView.announce.of(heard(view.state, here)),
   });
   activateHover(view, from, 1, {
     tooltip: hover,

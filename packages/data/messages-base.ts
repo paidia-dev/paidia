@@ -239,6 +239,7 @@ export const english: Readonly<Messages> = Object.freeze({
   phraseHint: "Hint: {text}",
   phraseProblems: "Problems",
   phraseNoProblems: "No problems",
+  phraseOtherPlaces: "other places: {n}",
   phraseFind: "Find",
   phraseNext: "next",
   phrasePrevious: "previous",

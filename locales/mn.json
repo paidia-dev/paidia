@@ -210,6 +210,7 @@
   "phraseHint": "Зөвлөмж: {text}",
   "phraseProblems": "Асуудлууд",
   "phraseNoProblems": "Асуудал алга",
+  "phraseOtherPlaces": "бусад газар: {n}",
   "phraseFind": "Хайх",
   "phraseNext": "дараах",
   "phrasePrevious": "өмнөх",

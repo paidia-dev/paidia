@@ -5,7 +5,15 @@ import { type DecorationSet, EditorView } from "@codemirror/view";
 import { describe, expect, it } from "vitest";
 import { codeReader } from "./code.ts";
 import { stillChosen } from "./problem-list.ts";
-import { giveProblems, problemOf, problemsExtension, problemsOf, SERVER } from "./problems.ts";
+import {
+  giveProblems,
+  type OtherPlaces,
+  problemOf,
+  problemsAtCursor,
+  problemsExtension,
+  problemsOf,
+  SERVER,
+} from "./problems.ts";
 
 const at = { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
 const problem = (message: string, from: number, to: number, more: object = {}) =>
@@ -102,6 +110,16 @@ describe("the editor's problems", () => {
       });
       expect(problemsOf(state)).toEqual([kept]);
     }
+    // What only the other of the two says stays: how many other places it names is heard with the code (D267).
+    const others = { count: 2 } as OtherPlaces;
+    const { state } = empty.update({
+      effects: [
+        giveProblems.of({ by: SERVER, problems: [{ ...problem("p", 0, 3), others }] }),
+        giveProblems.of({ by: "run", problems: page ? [page] : [] }),
+      ],
+    });
+    expect(problemsOf(state)).toEqual([{ ...page, others }]);
+    expect(problemsAtCursor(state)).toBe("Error: p (E1; other places: 2)");
   });
 
   it("draw what their tags say, a hint by it alone, whoever of two that are the same says it", () => {
@@ -136,5 +154,14 @@ describe("the editor's problems", () => {
     expect(chosen("c", 2)).toBe(1);
     expect(chosen("c", 20)).toBe(2);
     expect(stillChosen([], undefined, 0)).toBe(0);
+    // Another place that a problem names is chosen again by its words, and never in place of a problem that went.
+    const [first, last] = [problem("a", 0, 3), problem("b", 9, 12)];
+    const place = { ...first, from: 7, to: 8, place: { words: "3:1 here", go: () => {} } };
+    expect(stillChosen([first, place, last], place, 7)).toBe(1);
+    expect(stillChosen([first, place, last], problem("c", 5, 6), 5)).toBe(2);
+    // Two problems name the same place: the one of the two that was chosen.
+    expect([1, 3].map((i) => stillChosen([first, place, last, place], place, 7, i))).toEqual([
+      1, 3,
+    ]);
   });
 });

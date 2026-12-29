@@ -81,6 +81,11 @@ export const diagnostic = object({
 });
 export type Diagnostic = Infer<typeof diagnostic>;
 
+/** What a language server says of a document: a diagnostic, and the other places that it names (D267), of which a page shows 8. */
+export type ServerDiagnostic = Diagnostic & {
+  relatedInformation?: { location: { uri: string; range: Range }; message: string }[];
+};
+
 /**
  * The `code` of the one diagnostic that stands for a check that failed (docs/protocol.md §4.4, D215): the
  * checker broke, and says nothing of the code. The conformance kit fails on it.

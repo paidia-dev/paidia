@@ -210,6 +210,7 @@
   "phraseHint": "Υπόδειξη: {text}",
   "phraseProblems": "Προβλήματα",
   "phraseNoProblems": "Κανένα πρόβλημα",
+  "phraseOtherPlaces": "άλλα σημεία: {n}",
   "phraseFind": "Εύρεση",
   "phraseNext": "επόμενο",
   "phrasePrevious": "προηγούμενο",

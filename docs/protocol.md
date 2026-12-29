@@ -2039,6 +2039,12 @@ types still go by `textDocument/publishDiagnostics`. What follows holds in both 
   deprecated, which it strikes out. A hint (`severity` 4) with one of them has no line below it too. Any other
   number is ignored.
 
+Of a language server's the host also shows **other places**, LSP's
+`relatedInformation: { location: { uri, range }, message }[]`: where the name was declared first, say. The first 8 are
+shown, each with its line and at most 300 characters, below the problem's message and in the list of problems. One in the
+document, in a file beside the code or in a file that you give the text of (§4.1.1) leads there, as a definition does; any
+other is text. A diagnostic of a run shows none.
+
 #### Verdicts
 
 One entry for each test (§5.1).
@@ -2508,6 +2514,7 @@ none. Each later addition adds its row.
 | tests | `outputs[].tests?: true` (§5.1); `produce.tests` (§5.2) | declared | ignores it: Run produces the output with the others, and a page hears of no result | declares none: no Check, and no result |
 | a jail's process count | `remote.json` `workers[].limits.pids?` (§8.2) | declared | gives the jail its default count | states none: the jail gets the remote's default |
 | a page for a diagnostic's code | `codeDescription?: { href }` of a diagnostic, in `publishDiagnostics` and the diagnostics kind (§5.3) | LSP's capability `publishDiagnostics.codeDescriptionSupport`; in the kind, declared | shows the diagnostic without it | sends none |
+| the other places of a diagnostic | `relatedInformation?` of a diagnostic, in `publishDiagnostics` (§5.3) | LSP's capability `publishDiagnostics.relatedInformation` | shows the diagnostic without them | sends none |
 | what a diagnostic says of its code | `tags?` of a diagnostic, in `publishDiagnostics` and the diagnostics kind (§5.3) | LSP's capability `publishDiagnostics.tagSupport`; in the kind, declared | underlines the code alone | sends none |
 | images of pixels | the kinds `image/png`, `image/jpeg` and `image/webp` (§5.3) | the kinds by `kinds` (§4.1) | lists none of them, so is sent none | sends none |
 | formulas | the kind `application/mathml+xml` (§5.3) | the kind by `kinds` (§4.1) | as for the images of pixels | sends none |

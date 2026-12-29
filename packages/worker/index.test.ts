@@ -12,7 +12,7 @@ import {
 import { type Item, parseAnsi } from "../protocol/public.ts";
 import {
   type CompletionItem,
-  type Diagnostic,
+  type ServerDiagnostic,
   type TextDocument,
   type ProduceContext,
   RpcError,
@@ -928,9 +928,10 @@ describe("diagnose", () => {
     const out: Record<string, unknown>[] = [];
     let receive: (text: string) => void = () => {};
     const start = { line: 1, character: 0 };
-    const long: Diagnostic = {
+    const long: ServerDiagnostic = {
       range: { start, end: start },
       message: "no",
+      relatedInformation: [{ location: { uri, range: { start, end: start } }, message: "here" }],
       code: "E".repeat(200),
       source: "s".repeat(200),
     };

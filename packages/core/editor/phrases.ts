@@ -46,6 +46,7 @@ export const PANEL_PHRASES = {
   "Warning: $": "phraseWarning",
   "Information: $": "phraseInformation",
   "Hint: $": "phraseHint",
+  "other places: $": "phraseOtherPlaces",
 } as const satisfies Record<string, MessageKey>;
 
 /** The value of `EditorState.phrases`: each phrase as the translator says it. */

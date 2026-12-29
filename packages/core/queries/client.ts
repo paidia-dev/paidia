@@ -19,7 +19,7 @@ export function clientCapabilities(features?: readonly string[]): Record<string,
         versionSupport: true,
         codeDescriptionSupport: true,
         tagSupport: { valueSet: [1, 2] },
-        relatedInformation: false,
+        relatedInformation: true,
       },
       hover: { dynamicRegistration: false, contentFormat: markdown },
       completion: {

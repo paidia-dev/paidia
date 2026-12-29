@@ -23,14 +23,14 @@ const page = (rung: string, files: boolean, script = true) =>
     "</main></body></html>",
   ].join("");
 
-/** Holds back the region's chunk until `release()`; `asked()` says whether a page fetched it. */
-async function holdChunk(p: Page) {
+/** Holds back a chunk, the region's, until `release()`; `asked()` says whether a page fetched it. */
+async function holdChunk(p: Page, chunk = /\/chunks\/files-region-[\w-]{8}\.js$/) {
   let release = () => {};
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
   let asked = false;
-  await p.route(/\/chunks\/files-region-[\w-]{8}\.js$/, async (route) => {
+  await p.route(chunk, async (route) => {
     asked = true;
     await held;
     await route.continue();
@@ -136,6 +136,7 @@ test("full: the language server knows the files, and F12 opens the one a name is
       .replace("<template data-file", "<template data-setup>hidden</template><template data-file")
       .replace("lib.echo", name),
   );
+  const places = await holdChunk(p, /\/chunks\/other-places-[\w-]{8}\.js$/);
   await openPage(p, `${FULL}/files-full.html`);
   const el = p.locator("#p");
   // Its name says the download too, once the language is known.
@@ -161,6 +162,39 @@ test("full: the language server knows the files, and F12 opens the one a name is
   // What is wrong in a file is said where the code names it, else at the code's start, by its name.
   await give([{ name, text: "fine\n!" }]);
   await expect.poll(errors).toEqual(["81: a bang", `80: ${name}: a bang`]);
+  // The problem names the place in the file (D267). An open list and an open tooltip get it where they are, once
+  // the chunk that says it is there.
+  await el.locator(".cm-content").click();
+  await p.keyboard.press("ControlOrMeta+Shift+M");
+  const listed = el.getByRole("listbox").getByRole("option");
+  await listed.first().click();
+  const tooltip = el.locator(".cm-tooltip-lint");
+  await expect(tooltip).toHaveText(`Error: ${name}: a bang`);
+  await expect(listed).toHaveCount(2);
+  places.release();
+  const line = tooltip.getByRole("button", { name: "a b.echo:2 the bang" });
+  await expect(line).toBeVisible();
+  // The list has it after the problem, and Enter opens the file.
+  await expect(listed).toHaveText([
+    `81:1 Error: ${name}: a bang`,
+    "a b.echo:2 the bang",
+    "82:1 Error: a bang",
+  ]);
+  await el.getByRole("listbox").focus();
+  await p.keyboard.press("Home");
+  await p.keyboard.press("ArrowDown");
+  await expect(listed.nth(1)).toHaveAttribute("aria-selected", "true");
+  await p.keyboard.press("Enter");
+  const opened = el.locator("details.pg-note-file[open] summary");
+  await expect(opened).toBeFocused();
+  // So does its line in the problem's tooltip.
+  await opened.press("Enter");
+  await expect(opened).toHaveCount(0);
+  await listed.first().click();
+  await line.click();
+  await expect(opened).toBeFocused();
+  await expect(tooltip).toHaveCount(0);
+  await p.keyboard.press("Enter");
   await give([
     { name, text: "fine" },
     { name: "other.echo", text: "!" },

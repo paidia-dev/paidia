@@ -556,6 +556,25 @@
 .cm-editor .cm-tooltip-autocomplete > ul {
   font-family: var(--pg-font-mono, var(--pgd-font-mono));
 }
+/* The other places that a problem names (D267): below its message in the tooltip, after it in the list. */
+.cm-editor .pg-other-places {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cm-editor .pg-other-places button {
+  min-block-size: 24px;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
 .cm-editor .cm-diagnostic-error {
   border-left-color: var(--pg-error, var(--pgd-error));
 }
@@ -592,6 +611,9 @@
   padding: 2px 8px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+.cm-editor .pg-problems .pg-other-place {
+  padding-inline-start: 4ch;
 }
 /*
  * The lines of a list that a reader presses touch: each is a target of its own, 24 px and 44 px under a

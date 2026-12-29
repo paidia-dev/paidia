@@ -210,6 +210,7 @@
   "phraseHint": "Ábending: {text}",
   "phraseProblems": "Vandamál",
   "phraseNoProblems": "Engin vandamál",
+  "phraseOtherPlaces": "aðrir staðir: {n}",
   "phraseFind": "Leita",
   "phraseNext": "næsta",
   "phrasePrevious": "fyrri",

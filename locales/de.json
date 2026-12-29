@@ -210,6 +210,7 @@
   "phraseHint": "Hinweis: {text}",
   "phraseProblems": "Probleme",
   "phraseNoProblems": "Keine Probleme",
+  "phraseOtherPlaces": "weitere Stellen: {n}",
   "phraseFind": "Suchen",
   "phraseNext": "weiter",
   "phrasePrevious": "zurück",

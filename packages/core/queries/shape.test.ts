@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { CompletionItem, Diagnostic } from "../../protocol/public.ts";
+import type { CompletionItem, ServerDiagnostic } from "../../protocol/public.ts";
 import { QUERIES, type Query } from "../../protocol/queries.ts";
 import { validate } from "../../protocol/schema.ts";
 import { capabilitiesOf } from "./capabilities.ts";
@@ -501,6 +501,33 @@ const answers: Record<string, [what: string, read: unknown, expected: unknown][]
       ],
     ],
     [
+      "the first 8 other places that fit; else the diagnostic without them",
+      shape.diagnostics([
+        {
+          range: R,
+          message: "a",
+          relatedInformation: Array(9).fill({
+            location: { uri: "u", range: R, x: 1 },
+            message: "m",
+          }),
+        },
+        {
+          range: R,
+          message: "b",
+          relatedInformation: [{ location: { range: R }, message: "m" }, { message: "m" }],
+        },
+        { range: R, message: "c", relatedInformation: "here" },
+      ]),
+      [
+        {
+          range: R,
+          message: "a",
+          relatedInformation: Array(8).fill({ location: { uri: "u", range: R }, message: "m" }),
+        },
+        ...["b", "c"].map((message) => ({ range: R, message })),
+      ],
+    ],
+    [
       "the tags, whatever numbers they are; else the diagnostic without them",
       shape.diagnostics([
         { range: R, message: "a", tags: [1, 2, 9] },
@@ -553,7 +580,7 @@ describe("the protocol's types", () => {
       new Set(Object.keys(item)),
     );
     expect(validate(QUERIES.completion.answer, [item])).toMatchObject({ ok: true });
-    const diagnostic: Required<Diagnostic> = {
+    const diagnostic: Required<ServerDiagnostic> = {
       range: R,
       severity: 2,
       code: "E1",
@@ -561,6 +588,7 @@ describe("the protocol's types", () => {
       source: "toy",
       tags: [1],
       message: "no",
+      relatedInformation: [{ location: { uri: "toy:/a", range: R }, message: "here" }],
     };
     expect(asked(diagnostic, (one) => shape.diagnostics([one]))).toEqual(
       new Set(Object.keys(diagnostic)),

@@ -210,6 +210,7 @@
   "phraseHint": "संकेत: {text}",
   "phraseProblems": "समस्याएँ",
   "phraseNoProblems": "कोई समस्या नहीं",
+  "phraseOtherPlaces": "अन्य स्थान: {n}",
   "phraseFind": "खोजें",
   "phraseNext": "अगला",
   "phrasePrevious": "पिछला",

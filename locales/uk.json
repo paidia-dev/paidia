@@ -216,6 +216,7 @@
   "phraseHint": "Підказка: {text}",
   "phraseProblems": "Проблеми",
   "phraseNoProblems": "Проблем немає",
+  "phraseOtherPlaces": "інші місця: {n}",
   "phraseFind": "Знайти",
   "phraseNext": "далі",
   "phrasePrevious": "назад",

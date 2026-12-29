@@ -207,6 +207,7 @@
   "phraseHint": "힌트: {text}",
   "phraseProblems": "문제",
   "phraseNoProblems": "문제 없음",
+  "phraseOtherPlaces": "다른 위치: {n}",
   "phraseFind": "찾기",
   "phraseNext": "다음",
   "phrasePrevious": "이전",

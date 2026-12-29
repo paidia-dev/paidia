@@ -222,6 +222,7 @@
   "phraseHint": "تلميح: {text}",
   "phraseProblems": "المشكلات",
   "phraseNoProblems": "لا توجد مشكلات",
+  "phraseOtherPlaces": "عدد المواضع الأخرى: {n}",
   "phraseFind": "بحث",
   "phraseNext": "التالي",
   "phrasePrevious": "السابق",

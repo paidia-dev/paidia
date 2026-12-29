@@ -131,7 +131,7 @@ On `basic` and `full`, beside the usual ones for editing:
 | Escape, then Tab | leaves the editor |
 | Ctrl/⌘+I | reads the problem at the cursor to a screen reader, or the type there, and how a [symbol](#symbols-by-name) is typed |
 | F8, Shift+F8 | goes to the next or the previous problem, the language server's or a run's |
-| Ctrl/⌘+Shift+M | lists the problems; the arrows, Page Up, Page Down, Home and End choose one, Enter goes to it, the same key or Escape closes the list |
+| Ctrl/⌘+Shift+M | lists the problems, each with the other places it names, such as the first of two declarations; the arrows, Page Up, Page Down, Home and End choose one, Enter goes to it, the same key or Escape closes the list |
 | Ctrl/⌘+F | searches the code; pressed again in the search field, the browser searches the page |
 
 A key that a control of yours has wins over the editor's. `keymap="vim"` gives Vim's keys. Ctrl+I and Ctrl+F

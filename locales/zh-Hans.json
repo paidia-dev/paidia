@@ -207,6 +207,7 @@
   "phraseHint": "提示：{text}",
   "phraseProblems": "问题",
   "phraseNoProblems": "没有问题",
+  "phraseOtherPlaces": "其他位置：{n}",
   "phraseFind": "查找",
   "phraseNext": "下一个",
   "phrasePrevious": "上一个",

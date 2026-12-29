@@ -210,6 +210,7 @@
   "phraseHint": "Consilium: {text}",
   "phraseProblems": "Vitia",
   "phraseNoProblems": "Nulla vitia",
+  "phraseOtherPlaces": "alii loci: {n}",
   "phraseFind": "Quaere",
   "phraseNext": "proximum",
   "phrasePrevious": "prius",

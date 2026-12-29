@@ -207,6 +207,7 @@
   "phraseHint": "คำแนะนำ: {text}",
   "phraseProblems": "ปัญหา",
   "phraseNoProblems": "ไม่มีปัญหา",
+  "phraseOtherPlaces": "ตำแหน่งอื่น: {n}",
   "phraseFind": "ค้นหา",
   "phraseNext": "ถัดไป",
   "phrasePrevious": "ก่อนหน้า",

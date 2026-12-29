@@ -71,6 +71,7 @@ export {
   type ActionParams,
   checkItem,
   type Diagnostic,
+  type ServerDiagnostic,
   type DocumentContextParams,
   type InputResult,
   type Item,

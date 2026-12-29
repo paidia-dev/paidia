@@ -207,6 +207,7 @@
   "phraseHint": "ヒント: {text}",
   "phraseProblems": "問題",
   "phraseNoProblems": "問題はありません",
+  "phraseOtherPlaces": "ほかの場所: {n}",
   "phraseFind": "検索",
   "phraseNext": "次へ",
   "phrasePrevious": "前へ",

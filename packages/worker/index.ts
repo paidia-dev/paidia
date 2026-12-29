@@ -15,6 +15,7 @@
 import type {
   CompletionItem,
   Diagnostic,
+  ServerDiagnostic,
   InspectResult,
   Item,
   Position,
@@ -89,7 +90,7 @@ export interface TextDocument {
   settings?: DocumentContext["settings"];
 }
 
-export type { Canvas, CanvasOptions, CompletionItem, Diagnostic, Position };
+export type { Canvas, CanvasOptions, CompletionItem, Diagnostic, Position, ServerDiagnostic };
 export type { World };
 export { soundItem, wavFile } from "./sound.ts";
 export { stateChanges } from "./state.ts";
@@ -358,7 +359,10 @@ export interface Server {
    * then. Look at it (`signal.throwIfAborted()`) before each long part of the work, and where a check
    * has waited for a compiler that serves one caller at a time.
    */
-  diagnose?(document: TextDocument, signal: AbortSignal): Diagnostic[] | Promise<Diagnostic[]>;
+  diagnose?(
+    document: TextDocument,
+    signal: AbortSignal,
+  ): ServerDiagnostic[] | Promise<ServerDiagnostic[]>;
   /**
    * How long the reader has to stop typing before `diagnose` is called, in ms (default 0). For a check
    * that takes longer than a key: of the texts that come in between, only the last is checked. A document
@@ -1014,7 +1018,7 @@ function serveNow(server: Server, endpoint: Endpoint): Serving {
     checks.set(uri, controller);
     if (after > 0) await new Promise((resolve) => setTimeout(resolve, after));
     if (signal.aborted) return;
-    const say = (diagnostics: readonly Diagnostic[]) => {
+    const say = (diagnostics: readonly ServerDiagnostic[]) => {
       // A newer version arrived meanwhile: its own diagnostics follow.
       if (signal.aborted) return;
       send(notification(METHOD.diagnostics.name, { uri, version, diagnostics }));

@@ -13,9 +13,35 @@ import { diffText, type TextChange } from "../changes.ts";
 import { paintCode } from "../editor.ts";
 import type { LspSession } from "../lsp-session.ts";
 import { render } from "../queries/markup.ts";
-import type { Markup, TextEdit } from "../queries/shape.ts";
+import type { DiagnosticAnswer, Markup, TextEdit } from "../queries/shape.ts";
 import { offsetOf, readersCode } from "./code.ts";
-import { giveProblems, type Problem, problemOf, SERVER } from "./problems.ts";
+import { giveProblems, type OtherPlaces, type Problem, problemOf, SERVER } from "./problems.ts";
+
+/** What shows the other places of a problem (D267), loaded with the first that has one. */
+const OTHERS = { load: () => import("./other-places.ts") };
+let loaded: Awaited<ReturnType<typeof OTHERS.load>> | undefined;
+const load = () =>
+  OTHERS.load().then((places) => {
+    loaded = places;
+  });
+
+/** The places that the server named with a problem at `version`. */
+function othersOf(
+  link: SessionLink,
+  version: number | undefined,
+  named: NonNullable<DiagnosticAnswer["relatedInformation"]>,
+): OtherPlaces {
+  const list = (view: EditorView) => loaded?.placesOf(view, link, version, named) ?? [];
+  const draw = (view: EditorView) => {
+    const lines = document.createElement("ul");
+    const fill = () => loaded?.drawPlaces(lines, view, list(view));
+    // An open tooltip gets them where it is. `showDiagnostics` says what went wrong.
+    if (loaded) fill();
+    else void load().then(fill, () => {});
+    return lines;
+  };
+  return { count: named.length, load, list, draw };
+}
 
 /** How many past versions are kept to place answers. */
 const KEPT = 16;
@@ -175,13 +201,22 @@ export class SessionLink {
     if (this.#entry(version) === undefined) return;
     const length = this.view.state.doc.length;
     const foreign = () => this.session.foreignMarkup();
+    if (!loaded && items.some((d) => d.relatedInformation))
+      load().catch((error: unknown) =>
+        console.error("a problem is shown without its other places:", error),
+      );
     this.#give(
-      items.flatMap((d) => {
+      items.flatMap(({ relatedInformation: named, ...d }) => {
         const from = this.place(version, d.range.start, 1);
         const to = this.place(version, d.range.end, -1);
         return from === null || to === null || from > length
           ? []
-          : [problemOf(d, from, Math.min(to, length), foreign)];
+          : [
+              {
+                ...problemOf(d, from, Math.min(to, length), foreign),
+                ...(named ? { others: othersOf(this, version, named) } : {}),
+              },
+            ];
       }),
     );
   }

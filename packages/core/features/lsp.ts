@@ -238,7 +238,9 @@ export const lsp = /* @__PURE__ */ coreFeature({
       const { items, version } = current.diagnostics;
       if (version !== undefined && version < current.version) return;
       const at = layoutNow();
-      reported(items.map((d) => ({ ...d, range: toCode(d.range, at) })));
+      reported(
+        items.map(({ relatedInformation: _, ...d }) => ({ ...d, range: toCode(d.range, at) })),
+      );
     }
 
     /** The diagnostics now: the snapshot has them, and the listeners hear. */

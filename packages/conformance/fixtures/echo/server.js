@@ -17,18 +17,27 @@ var contexts = {};
 function included(uri, line) {
   return ((contexts[uri] || {}).files || []).filter(function (f) { return line === "include " + f.name; })[0];
 }
+// The address of a file beside a document.
+function addressOf(uri, name) {
+  return uri.slice(0, uri.lastIndexOf("/") + 1) + name.split("/").map(encodeURIComponent).join("/");
+}
 function diagnostics(uri) {
   var lines = documents[uri].split("\n");
   var out = [];
-  function error(i, message) {
+  // `other`: another place that the error names, as `{ uri, line, message }`.
+  function error(i, message, other) {
     out.push({
       range: { start: { line: i, character: 0 }, end: { line: i, character: lines[i].length } },
       severity: 1,
       message: message,
     });
+    if (!other) return;
+    var place = { line: other.line, character: 0 };
+    out[out.length - 1].relatedInformation = [{ location: { uri: other.uri, range: { start: place, end: place } }, message: other.message }];
   }
   lines.forEach(function (line, i) {
-    if (line.charAt(0) === "!") error(i, "a bang");
+    var first = lines.indexOf(line);
+    if (line.charAt(0) === "!") error(i, "a bang", first < i && { uri: uri, line: first, message: "the same bang" });
     if (line.indexOf("include ") === 0 && !included(uri, line)) error(i, "no file " + line.slice(8));
     // `know w` is an error where the document does not `def w` (a name that is not defined).
     var know = /^know (\S+)/.exec(line);
@@ -39,7 +48,8 @@ function diagnostics(uri) {
   context.files.forEach(function (f) {
     if (!/^!/m.test(f.text)) return;
     var at = lines.indexOf("include " + f.name);
-    error(at < 0 ? context.firstLine : at, f.name + ": a bang");
+    var bang = f.text.split("\n").findIndex(function (l) { return l.charAt(0) === "!"; });
+    error(at < 0 ? context.firstLine : at, f.name + ": a bang", { uri: addressOf(uri, f.name), line: bang, message: "the bang" });
   });
   send({ jsonrpc: "2.0", method: "textDocument/publishDiagnostics", params: { uri: uri, diagnostics: out } });
 }
@@ -146,7 +156,7 @@ addEventListener("message", function receive(event) {
     // Every name is defined on the document's first line; an included file, in that file.
     var place = m.params.textDocument.uri;
     var file = /^include (.*)/.exec(documents[place].split("\n")[m.params.position.line]);
-    if (file) place = place.slice(0, place.lastIndexOf("/") + 1) + file[1].split("/").map(encodeURIComponent).join("/");
+    if (file) place = addressOf(place, file[1]);
     return send({ jsonrpc: "2.0", id: m.id, result: { uri: place, range: { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } } } });
   }
   if (m.method === "playground/produce") {

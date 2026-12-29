@@ -450,6 +450,8 @@ export interface Messages {
   phraseProblems: string;
   /** The editor's own phrase: the list's only line when the code has no error or warning; also said when the reader asks for the next one. @max 40 */
   phraseNoProblems: string;
+  /** Said after a problem in the code, in brackets: it has to do with other places too, such as the first of two declarations. {n} is how many (screen readers). @max 40 */
+  phraseOtherPlaces: string;
   /** The editor's own phrase: the field for the text to search for in the code. @max 24 */
   phraseFind: string;
   /** The editor's own phrase: the button that goes to the next match of the search; the word agrees with that for a match. @max 24 */
