@@ -72,6 +72,7 @@ import {
   type Note,
   type NoteRequest,
   parseNotation,
+  type SiblingFile,
   takeNotes,
 } from "../data/notes.ts";
 import { templateJson } from "./template-json.ts";
@@ -143,6 +144,9 @@ export interface StaticInput {
   solution?: string;
 }
 
+/** A file beside the code; `text` may be left out where `from` names the playground that makes it. */
+export type PageFile = Omit<SiblingFile, "text"> & Partial<Pick<SiblingFile, "text">>;
+
 /** The words the page has before the element's script, in the page's language: a copy's, and these. */
 export interface StaticWords extends ItemWords {
   /** The name of the folded prelude, which a reader without scripts opens. */
@@ -176,6 +180,11 @@ export interface StaticOptions extends Omit<ItemsHtmlOptions, "words"> {
    * parameters and options by the output's id. The site's own, never content's (D264).
    */
   args?: Readonly<Record<string, unknown>>;
+  /**
+   * Files beside the code (docs/playgrounds.md), as the element's property `files`: each a text, or with `from`
+   * what another playground of the page makes. The site's own, never content's (D264).
+   */
+  files?: readonly PageFile[];
   /**
    * What a language's package declares of its outputs (its manifest), so that the copy of `outputs`
    * is the one the element shows first: a group's, or a part's that `tabs` names (D174). Titles in
@@ -354,7 +363,9 @@ export function renderStatic(input: StaticInput, options: StaticOptions = {}): s
   }
   if (markers.length > 0 && !bySite.has("markers"))
     attrs += attribute("markers", printMarkers(markers));
-  if (notation && !bySite.has("notes")) attrs += attribute("notes", true);
+  const files: readonly PageFile[] = [...(notation?.files ?? []), ...(options.files ?? [])];
+  // The element reads the files of a page that has the attribute.
+  if ((notation || files.length > 0) && !bySite.has("notes")) attrs += attribute("notes", true);
   for (const [name, value] of site)
     if (!STATIC_NAMES.includes(name)) attrs += attribute(name, value);
 
@@ -437,9 +448,10 @@ export function renderStatic(input: StaticInput, options: StaticOptions = {}): s
           `<template data-${role}${fixed.has(role as ShownPart) ? " data-shown" : ""}>${escapeText(text)}</template>`,
       ),
     ).join("") +
-    (notation?.files ?? [])
+    files
       .map(
-        (f) => `<template data-file="${escapeAttribute(f.name)}">${escapeText(f.text)}</template>`,
+        ({ name, text = "", from, output }) =>
+          `<template${attribute("data-file", name)}${attribute("data-from", from)}${attribute("data-output", output)}>${escapeText(text)}</template>`,
       )
       .join("") +
     (notation ? `<template data-notes>${templateJson(notesOf(notation, notes))}</template>` : "") +

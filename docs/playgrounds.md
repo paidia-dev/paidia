@@ -685,7 +685,8 @@ print(area(2, 3))</code></pre>
 - **A name** is a relative path without `..`, and may have directories (`lib/util.h`). No two names are one
   file (`a` and `./a`), and none is another's directory (`a` and `a/b`). Otherwise Run is refused, and the
   browser's console says why.
-- **From a script** they are the property `files`, a list of `{ name, text }`.
+- **From a script** they are the property `files`, a list of `{ name, text }`. The Astro component has a prop of that name, and
+  `renderStatic` an option. Both write the attribute `notes` too.
 
 ### A file that another playground makes
 

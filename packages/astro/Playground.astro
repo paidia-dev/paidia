@@ -11,14 +11,14 @@
  * playgrounds directory is, and whether the page loads the elements itself. The props are what a fence
  * says with the part fences before it (docs/fences.md), under the names of the wrappers (`tests`,
  * `hints`, `afterCode`), and what only a site's own code may set: the element's other attributes but
- * `base` (`storage`, `variant`, `name`) and the outputs' `args` (D264). An option takes what the
+ * `base` (`storage`, `variant`, `name`), the outputs' `args` and the `files` beside the code (D264). An option takes what the
  * element's attribute takes (`tabs="run.figures"`), whatever a fence may write: the page is the site's
  * own (D228). The same exercise gives the same HTML as fences and here (`Fences.component`). Another
  * prop, or a value it does not take, is an error. `outputs` are snapshots computed in advance.
  */
 import config, { firstOn } from "virtual:paidia";
 import { fencesFor } from "@paidia/core/fences";
-import type { StaticAttributes } from "@paidia/core/static";
+import type { PageFile, StaticAttributes } from "@paidia/core/static";
 
 interface Props extends StaticAttributes {
   language: string;
@@ -60,6 +60,8 @@ interface Props extends StaticAttributes {
   "storage-key"?: string;
   /** The settings of the outputs' runs, by the output's id: `{ run: { seed: 7 } }`. */
   args?: Readonly<Record<string, unknown>>;
+  /** Files beside the code: each a text, or with `from` what another playground of the page makes. */
+  files?: readonly PageFile[];
   /** The variants of the package that may run it: `auto`, `single`, `threads`, or their numbers from 0. */
   variant?: string;
   /** The remote of `configure({ remotes })` that may run it; the reader is asked before code goes there. */

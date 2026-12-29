@@ -12,6 +12,7 @@ disable?: string
 editor?: "none" | "plain" | "basic" | "full"
 expected?: string
 fails?: boolean
+files?: readonly PageFile[]
 follow-delay?: number
 hints?: readonly string[]
 id?: string

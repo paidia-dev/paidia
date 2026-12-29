@@ -251,6 +251,7 @@
         grep -q '<template data-outputs>' $site/fence/index.html || fail "the precompute fence got no outputs at build time"
         grep -q 'content-security-policy' $site/index.html || fail "no CSP meta element"
         grep -q 'ECHO THREE' $site/settings/index.html || fail "the output of the Astro component is not of its args"
+        grep -q 'file lib.echo: 3' $site/settings/index.html || fail "the output of the Astro component is not of its files"
         [ -f $site/paidia/index.json ] || fail "no playgrounds directory at /paidia/"
         grep -q 'frame-ancestors' $site/_headers || fail "no header rules in _headers"
         # The island's page has Astro's hashed inline script and style; the Markdown page has none.

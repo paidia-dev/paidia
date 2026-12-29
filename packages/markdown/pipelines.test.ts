@@ -288,6 +288,10 @@ describe("the three pipelines", () => {
       [{ args: '{"run":{}}' }, "args is an object by the outputs' ids"],
       [{ args: { check: {} } }, 'args: the package echo has no output "check"'],
       [{ args: { run: { mode: "loud" } } }, "args: "],
+      [{ files: { a: "x" } }, "files is a list of { name, text }"],
+      [{ files: [{ name: "../a", text: "x" }] }, "each name a relative path"],
+      [{ files: [{ name: "a", output: "run" }] }, "files is a list of"],
+      [{ files: ["a", "./a"].map((name) => ({ name, text: "x" })) }, "files: "],
       [{ markers: "/a+/" }, 'markers: "/a+/" is no mark'],
       [{ markers: "readonly2" }, 'markers: "readonly2" is no mark'],
       [{ afterCode: "x" }, 'afterCode needs shown={["after"]}'],
@@ -331,6 +335,13 @@ describe("the three pipelines", () => {
     const args = { run: { mode: "upper", depth: 3 } };
     expect(fences.component({ language: "echo", code: "x", args })).toContain(
       `<template data-args>${JSON.stringify(args)}</template>`,
+    );
+    const files = [
+      { name: "a.h", text: "<b>" },
+      { name: "b.csv", from: "q", output: "run" },
+    ];
+    expect(fences.component({ language: "echo", code: "x", files })).toMatch(
+      / notes(?: [^>]*)?>.*<template data-file="a\.h">&lt;b&gt;<\/template><template data-file="b\.csv" data-from="q" data-output="run"><\/template>/s,
     );
     expect(() => element({ tabs: "run figures!" })).toThrow(
       'tabs "run figures!" must be a text of the words that the attribute `tabs` takes, not "figures!"',

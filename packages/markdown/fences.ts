@@ -78,13 +78,20 @@ import {
   readFence,
   resolveMarkers,
 } from "../data/fence.ts";
+import { checkFiles } from "../data/notes.ts";
 import { wrongArgs } from "../data/page-args.ts";
 import { printableLine } from "../data/printable.ts";
 import { keepsStop } from "../data/toolbar.ts";
 import { parseVariant } from "../data/variant.ts";
 import type { Manifest } from "../protocol/manifest.ts";
+import { isFilePath, pathClash } from "../protocol/outputs.ts";
 import { isPlainObject } from "../protocol/schema.ts";
-import { renderStatic, type StaticInput, type StaticWords } from "../static/index.ts";
+import {
+  type PageFile,
+  renderStatic,
+  type StaticInput,
+  type StaticWords,
+} from "../static/index.ts";
 
 export type { FenceDefaults };
 export { type MdxNode, mdxNodes } from "./mdx.ts";
@@ -292,6 +299,8 @@ interface Made {
   own: Readonly<Record<string, string | boolean>>;
   /** The settings of its outputs' runs (D264): the site's own markup too. */
   args?: Readonly<Record<string, unknown>>;
+  /** The files beside the code: as `args`. */
+  files?: readonly PageFile[];
 }
 
 /**
@@ -697,7 +706,7 @@ export class Fences {
    */
   element(language: Language, made: Made): string {
     const { base, defaults, precompute } = this;
-    const { code, markers, attributes, flags, off, build, parts, outputs, own, args } = made;
+    const { code, markers, attributes, flags, off, build, parts, outputs, own, args, files } = made;
     // A package with no outputs has no tabs, whoever asks for them.
     const site: Record<string, string | boolean> = { ...own, ...language.tabs };
     const isFlag = (name: string) => (FLAGS as readonly string[]).includes(name);
@@ -759,6 +768,7 @@ export class Fences {
           ...(build.length > 0 ? { "data-build": build.join(" ") } : {}),
         },
         ...(args === undefined ? {} : { args }),
+        ...(files === undefined ? {} : { files }),
         ...(flags.notes && language.comment ? { notes: { comment: language.comment } } : {}),
         ...(language.terminator ? { terminator: language.terminator } : {}),
         ...(this.options.words ? { words: this.options.words } : {}),
@@ -777,7 +787,7 @@ export class Fences {
    * a `TypeError`: the site's own mistake.
    */
   component(props: Readonly<Record<string, unknown>>): string {
-    const { language: name, code, markers = "", outputs, args, ...more } = props;
+    const { language: name, code, markers = "", outputs, args, files: beside, ...more } = props;
     const { shown = [], hints = [], ...rest } = more;
     const wrong = (why: string) =>
       new TypeError(`<Playground language=${JSON.stringify(name)}>: ${why}`);
@@ -794,6 +804,15 @@ export class Fences {
       throw wrong("args is an object by the outputs' ids, as {{ run: { seed: 7 } }}");
     const refused = args && wrongArgs(language.declares, args);
     if (refused !== undefined) throw wrong(`args: ${refused}`);
+    const listed = Array.isArray(beside) ? beside.map((one) => ({ text: "", ...one })) : [beside];
+    const files = beside === undefined ? undefined : checkFiles(listed);
+    // One that is no file leaves an empty list.
+    if (files && (files.length !== listed.length || !files.every(isMade)))
+      throw wrong(
+        "files is a list of { name, text } or { name, from, output }, each name a relative path",
+      );
+    const clash = files && pathClash(files.map(({ name }) => name));
+    if (clash !== undefined) throw wrong(`files: ${clash}`);
     if (!isTexts(hints)) throw wrong("hints is a list of texts");
     if (!isTexts(shown) || !shown.every((part) => part === "prelude" || part === "after"))
       throw wrong('shown is a list of "prelude" and "after"');
@@ -863,6 +882,7 @@ export class Fences {
       },
       ...(outputs === undefined ? {} : { outputs }),
       ...(args === undefined ? {} : { args }),
+      ...(files === undefined ? {} : { files }),
       own,
     });
   }
@@ -898,6 +918,10 @@ const VALUE_PROPS: ReadonlyMap<string, readonly [string, SiteRow]> = new Map(
 );
 const isTexts = (given: unknown): given is readonly string[] =>
   Array.isArray(given) && given.every((text) => typeof text === "string");
+
+/** Whether a file has a path as its name, and names the playground that an output is of. */
+const isMade = ({ name, from, output }: PageFile): boolean =>
+  isFilePath(name) && (output === undefined || from !== undefined);
 
 const cache = new Map<string, Fences>();
 
