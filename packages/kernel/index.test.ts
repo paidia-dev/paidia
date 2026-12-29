@@ -16,6 +16,7 @@ const KERNEL_EXPORTS = [
   "diagnoseSandbox",
   "drawCanvas",
   "drawInFrame",
+  "hearPresses",
   "htmlSink",
   "isAutorun",
   "isReaderPress",

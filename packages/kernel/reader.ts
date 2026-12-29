@@ -106,6 +106,9 @@ interface Getters {
 }
 
 let getters: Getters | undefined;
+/** The listeners are there (`hearPresses`). */
+let hears = false;
+/** The kernel started, and its marker is on the page (`startReader`). */
 let started = false;
 
 const accessor = (target: object | undefined, name: string): Slot | undefined => {
@@ -663,15 +666,12 @@ function onCommand(event: Event): void {
 }
 
 /**
- * Installs the capture listener and takes the platform's getters, once. Called by `configure`
- * and `open`, and by an element that keeps a press from before its code is there (D110), before a
- * page's own scripts can have changed the prototypes in a way that outlives
- * the first use (a site that does so first is the site's own script, D109 row 6). Throws
- * `two-copies` if another copy's kernel started on this page.
+ * Starts this copy's kernel for the page, once: it hears the reader's presses (`hearPresses`) and leaves its
+ * marker. Called by `configure` and `open`, and by an element that keeps a press from before its code is
+ * there (D110). Throws `two-copies` if another copy's kernel started on this page.
  *
  * Nothing on `Object.prototype` changes or stops the start: the marker's descriptor and the
- * listeners' options inherit nothing. The marker comes last, so a start that failed
- * can be tried again: a listener that is there already is not added twice.
+ * listeners' options inherit nothing. The marker comes last, so a start that failed can be tried again.
  */
 export function startReader(): void {
   if (started || typeof document === "undefined") return;
@@ -682,6 +682,24 @@ export function startReader(): void {
       "two-copies",
       `Paidia ${first.version} from ${first.tree} runs on this page, and a second copy (${mine.version} from ${mine.tree}) does not start. Load it once: in one bundle, or by script tags from one address, not both`,
     );
+  hearPresses();
+  Object.defineProperty(
+    globalThis,
+    KERNEL,
+    own({ value: mine, writable: false, enumerable: false, configurable: false }),
+  );
+  started = true;
+}
+
+/**
+ * Installs the capture listener and takes the platform's getters, once, before a page's own scripts can have
+ * changed the prototypes in a way that outlives the first use (a site that does so first is the site's own
+ * script, D109 row 6). It is enough for `isReaderPress`, so stored items call it on a page with no playground: they
+ * have a file to save or a sound, and run nothing. It leaves no marker, so another copy may still start.
+ * After a failure it can be tried again: a listener that is there already is not added twice.
+ */
+export function hearPresses(): void {
+  if (hears || typeof document === "undefined") return;
   const key = typeof KeyboardEvent === "undefined" ? undefined : KeyboardEvent.prototype;
   const mouse = typeof MouseEvent === "undefined" ? undefined : MouseEvent.prototype;
   const pointer = typeof PointerEvent === "undefined" ? undefined : PointerEvent.prototype;
@@ -729,12 +747,7 @@ export function startReader(): void {
   document.addEventListener("keyup", onKeyup, own({ capture: true }));
   addEventListener("blur", onBlur, own({ capture: true }));
   document.addEventListener("command", onCommand, own({ capture: true }));
-  Object.defineProperty(
-    globalThis,
-    KERNEL,
-    own({ value: mine, writable: false, enumerable: false, configurable: false }),
-  );
-  started = true;
+  hears = true;
 }
 
 /**

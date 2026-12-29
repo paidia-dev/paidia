@@ -4,6 +4,7 @@ import {
   type Behind,
   emptied,
   eventOf,
+  hearPresses,
   inspect,
   isReaderPress,
   lends,
@@ -243,8 +244,12 @@ describe("one kernel for a page (D135)", () => {
     expect(key in globalThis).toBe(false);
     addEventListener.mockClear();
 
+    // Stored items on a page with no playground hear the presses alone, and leave the page to any copy.
+    hearPresses();
+    expect(key in globalThis).toBe(false);
     startReader();
     startReader();
+    hearPresses();
     // One start's listeners, each once: a command is judged as it is dispatched too.
     expect(addEventListener.mock.calls.map(([type]) => type)).toEqual([
       "click",
@@ -284,6 +289,9 @@ describe("one kernel for a page (D135)", () => {
     // The second copy added none.
     expect(addEventListener).toHaveBeenCalledTimes(12);
     expect(second.inspect(new Event("click"))).toBe("the reader's action is not started");
+    // It may still show stored items.
+    second.hearPresses();
+    expect(addEventListener).toHaveBeenCalledTimes(24);
   });
 });
 

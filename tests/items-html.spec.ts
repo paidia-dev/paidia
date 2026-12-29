@@ -672,3 +672,26 @@ test("a tree deeper than a page can draw is its first levels and a line that say
       await expect(page.getByRole("button", { name: "Pressed" })).toBeVisible();
     }
 });
+
+test("a stored output's file is saved by a press on a page with no playground, and by no script (D115)", async ({
+  page,
+}) => {
+  await servePage(
+    page,
+    `${FULL}/stored.html`,
+    '<!doctype html><html lang="en"><head><title>Stored</title><script type="module" src="/element/define.js"></script></head><body><main><paidia-output></paidia-output></main></body></html>',
+  );
+  await openPage(page, `${FULL}/stored.html`);
+  await page.evaluate(() => {
+    const data = { name: "a.txt", base64: "aGkK" };
+    Object.assign(document.querySelector("paidia-output") as HTMLElement, {
+      items: [{ kind: "application/vnd.playground.file+json", data }],
+    });
+  });
+  const saved: string[] = [];
+  page.on("download", (download) => saved.push(download.suggestedFilename()));
+  const button = page.getByRole("button", { name: "Download a.txt" });
+  await button.evaluate((b: HTMLElement) => b.click());
+  await button.click();
+  await expect.poll(() => saved).toEqual(["a.txt"]);
+});

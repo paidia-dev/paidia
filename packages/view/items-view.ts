@@ -14,7 +14,7 @@
  */
 import type { PlaygroundModel } from "../core/facade.ts";
 import type { MessageOverrides } from "../core/i18n.ts";
-import { type PackageIndex, packageIndex } from "../kernel/index.ts";
+import { hearPresses, type PackageIndex, packageIndex } from "../kernel/index.ts";
 import { type ItemsDetail, type OutputSnapshot, validateSnapshot } from "../data/snapshot.ts";
 import { applyItems, type Item, validateItems } from "../protocol/index.ts";
 import { h, keyedList, set, stopWhileScrolling } from "./dom.ts";
@@ -66,6 +66,8 @@ export function mountItems(
   initial: ItemsViewProps,
   onChange: () => void,
 ): ItemsView {
+  // A file to save or a sound among them waits for the reader's press, and no playground may have started the kernel.
+  hearPresses();
   let props = initial;
   let live = false;
   let content: { items: Item[]; snapshot?: OutputSnapshot } = { items: [] };
