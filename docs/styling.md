@@ -140,6 +140,35 @@ then move what is below them. Say how high they are, and they have their place f
 **To find the height,** select the element with `part="input"` in the browser's inspector once the fields are drawn, and do so at each width where
 they take another number of rows. Browsers differ by a few pixels, so take the greatest. Fields that are higher than the place make it grow.
 
+### The wave of a sound
+
+A page that shows [a sound as its wave](playgrounds.md#sounds) has it as a smooth band in the accent's colour. This makes it slim bars, with
+the times below:
+
+```css
+:root {
+  --pg-wave-shape: bars; /* or steps, or smooth */
+  --pg-wave-bar-width: 2px;
+  --pg-wave-bar-gap: 1px;
+  --pg-wave-axis: block;
+}
+```
+
+And this an outline that is filled as far as the sound has been heard:
+
+```css
+:root {
+  --pg-wave-height: 6rem;
+  --pg-wave-stroke-width: 1.5px;
+  --pg-wave-fill: none;
+  --pg-wave-fill-heard: color-mix(in srgb, var(--pg-wave-stroke-heard) 30%, transparent);
+  --pg-wave-stroke-heard: #b3261e;
+  --pg-wave-zero: #8888;
+}
+```
+
+[All tokens](#all-tokens) has the rest, with the line at the place. A page can set them on one `<paidia-output>` alone.
+
 ### Another name for a language
 
 The name of a language in the toolbar is its package's. Say another in the site's script, by the language and the tag of the page's language:
@@ -617,7 +646,7 @@ The Solid wrapper draws nothing of its own: `<Playground>` is `<paidia-playgroun
 ## Responsive
 
 A playground works at every width, and you need no rule for it. The default look has no rule that depends on the viewport's width. Its media queries are
-`(pointer: coarse)`, reduced motion, forced colours and print, and its one container query for a size is the toolbar's own.
+`(pointer: coarse)`, reduced motion, forced colours and print. The toolbar and the wave of a sound ask for a width, each for its own.
 
 - **The default toolbar keeps one row in every language,** so the code stays where it is when Stop comes. Where the words have too little room, the language's name
   is cut to no fewer than twelve letters, and goes from the screen without the room for that. Then Run and Check drop their size, and last the buttons' labels are cut. A button's name
@@ -629,7 +658,7 @@ A playground works at every width, and you need no rule for it. The default look
 - **With a coarse pointer** controls are at least 44px high, and code is at least 16px.
 
 **If you add a rule that depends on width, query the playground's container, not the viewport:** a playground sits in a column of any width. Make the element
-a container and lay it out with parts, as [above](#a-wider-or-higher-output). The default sets `container-type` only on the toolbar, never on the element or `root`:
+a container and lay it out with parts, as [above](#a-wider-or-higher-output). The default sets `container-type` only on the toolbar and on the wave of a sound, never on the element or `root`:
 containment would make a playground in an auto-sized flex or grid item collapse.
 
 ## Printing
@@ -768,6 +797,19 @@ A value that is another token follows it. `--pgd-…` in a value is that token's
 | `--pg-ansi-13` | `#754d9e` | `#d9bbfe` | ANSI colour 13. |
 | `--pg-ansi-14` | `#00717a` | `#65dfed` | ANSI colour 14. |
 | `--pg-ansi-15` | `#424242` | `#eeeeee` | ANSI colour 15. |
+| `--pg-wave-height` | `4.5rem` |  | Height of a sound's wave. |
+| `--pg-wave-shape` | `smooth` |  | The wave's shape: `smooth` (a curve), `bars` or `steps`. |
+| `--pg-wave-bar-width` | `3px` |  | Width of a bar, in `px`, with `bars`. |
+| `--pg-wave-bar-gap` | `2px` |  | Space between two bars, in `px`. |
+| `--pg-wave-fill` | `color-mix(in oklab, currentColor 50%, transparent)` |  | Fill of what is still to be heard; `none` leaves the outline. |
+| `--pg-wave-fill-heard` | `--pg-accent` |  | Fill of what has been heard. |
+| `--pg-wave-stroke` | `--pg-muted` |  | Outline of what is still to be heard. |
+| `--pg-wave-stroke-heard` | `--pg-accent` |  | Outline of what has been heard. |
+| `--pg-wave-stroke-width` | `0` |  | Width of the outline; `0` draws none. |
+| `--pg-wave-playhead` | `--pg-fg` |  | The line where the sound is. |
+| `--pg-wave-playhead-width` | `2px` |  | Width of that line. |
+| `--pg-wave-zero` | `none` |  | The line of silence, through the middle: a colour, or `none`. |
+| `--pg-wave-axis` | `none` |  | `block` shows times below the wave, `none` hides them. |
 <!-- tokens:end -->
 
 ## Strings and languages

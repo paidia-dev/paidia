@@ -35,25 +35,25 @@ export const MARK_TOKENS: Token[] = [
     name: "mark",
     // A hue, as the current line's tint is one of the text's colour (D227).
     light: tint(YELLOW),
-    lazy: true,
+    lazy: "marks",
     doc: "Lines and words the page marks in the code (`markers`).",
   },
   {
     name: "ins",
-    lazy: true,
+    lazy: "marks",
     light: tint(hue("green")),
     doc: "Inserted lines and words (`ins`, a `diff` fence).",
   },
   {
     name: "del",
-    lazy: true,
+    lazy: "marks",
     light: tint(hue("red")),
     doc: "Deleted lines and words (`del`, a `diff` fence).",
   },
   ...BAND_COLOURS.map(
     (colour, i): Token => ({
       name: `band-${i + 1}`,
-      lazy: true,
+      lazy: "marks",
       light: tint(colour),
       doc: `Band ${i + 1}: a source range that parts of an output map to (\`bands\`).`,
     }),

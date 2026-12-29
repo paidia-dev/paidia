@@ -60,7 +60,7 @@ export function outputCopies(
   const { shown } = arrange(declared, first === undefined ? [] : [first]);
   const sections = shown.flatMap((one) => {
     const items = outputs.find((o) => o.output === one.output)?.items ?? [];
-    const html = itemsToHtml(one.items(items), options);
+    const html = itemsToHtml(one.items(items), { ...options, view: one.view });
     const title = tabsOf(declared, namesIn(nameOf(one))).map((tab) => tab.title);
     return html === "" ? [] : [{ one, html, title: title.join(", ") }];
   });

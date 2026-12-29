@@ -117,7 +117,7 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 | 2.4.11 Focus Not Obscured (Minimum) (AA) | not tested | A playground fixes nothing over the page. The detail of a term at the lower edge of a long output does not cover the term that the keyboard is on (T97). Filling the window, it keeps the focus inside (T10). | |
 | 2.5.2 Pointer Cancellation (A) | met | A press counts when it is released on the button it began on. | T17 |
 | 2.5.3 Label in Name (A) | met | The name of a button holds the words it shows. | T5, T38 |
-| 2.5.7 Dragging Movements (AA) | met | The sliders for the width of a drawn web page, for the steps of a run and for a sound also take a press on their track, and the arrow keys. | T69, T75, T115 |
+| 2.5.7 Dragging Movements (AA) | met | The sliders for the width of a drawn web page, for the steps of a run and for a sound also take a press on their track, and the arrow keys. | T69, T75, T115, T125 |
 | 2.5.8 Target Size (Minimum) (AA) | met | The playground's own buttons and fields are at least 24 by 24 px, and at least 44 px tall under a finger. [More](#258-target-size-minimum-aa) | T25, T26, T27, T43, T75, T86, T93, T94, T100, T101 |
 | 3.1.2 Language of Parts (AA) | met | The playground's own words name their language where it is not the page's, and a web page that a program made keeps the language it names. The words of an output name theirs where its language package says it; what a program prints as it runs names none ([below](#known-limits)). | T15, T68, T123 |
 | 3.2.1 On Focus (A) | met | Focus on the code loads the editor, which takes the focus over. | T4 |
@@ -127,7 +127,7 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 | 3.3.2 Labels or Instructions (A) | met | The code's field says its keys, and each input field has a label. | T1, T6, T20, T21 |
 | 3.3.3 Error Suggestion (AA) | met | The fixes that the language's server offers are listed at the cursor. | T32 |
 | 3.3.4 Error Prevention (Legal, Financial, Data) (AA) | met | Reset can be undone: the same button brings the reader's text back. | T16 |
-| 4.1.2 Name, Role, Value (A) | met | Controls, fields, tabs, terms and the parts of an output that link to the code have a name, a role and a state. [More](#412-name-role-value-a) | T5, T6, T28, T33, T43, T46, T56, T68, T69, T71, T73, T75, T76, T81, T115, T120, T121 |
+| 4.1.2 Name, Role, Value (A) | met | Controls, fields, tabs, terms and the parts of an output that link to the code have a name, a role and a state. [More](#412-name-role-value-a) | T5, T6, T28, T33, T43, T46, T56, T68, T69, T71, T73, T75, T76, T81, T115, T120, T121, T125 |
 | 4.1.3 Status Messages (AA) | partly | The start, end and failure of a run and the results of a press are said, and the focus stays. What is said of a growing output depends on the browser ([below](#known-limits)). [More](#413-status-messages-aa) | T2, T9, T14, T16, T18, T20, T53, T54, T60, T73, T75, T90, T102, T104, T119 |
 
 **Not on the list**, as a playground has none of it or it is the page's own: 1.2.2 to 1.2.5, 1.3.5,
@@ -192,6 +192,7 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 
 - This holds in the default look and each preset.
 - The line around an area of a picture stands on a ground of the page's, as the picture has colours of its own.
+- The line at the place in a sound's wave has the colour of the text, and the wave as far as it has been heard that of the accent.
 - In forced colours each control has a border, and the words of each kind of item, a graph's too, stand out from their ground.
 
 ### 2.1.1 Keyboard (A)
@@ -284,7 +285,8 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 - **The frame of a web page** is named by the page's title, else by the title of its output, as that of a package's renderer is.
 - **The steps of a run** are a native slider with a name and, once the reader settles, the words of its step as its value.
 - **A sound** is a group named by what is heard, with a button and a slider in it. The slider's value says the time and the length once the
-  reader settles, never at each second.
+  reader settles, never at each second. Its wave is a group of the same name, with the same button and slider. The drawing is hidden from
+  a screen reader, as the slider says what it shows.
 - **A program's canvas** is an image named by its description, and an application while it takes keys.
 
 ### 4.1.3 Status Messages (AA)
@@ -437,6 +439,7 @@ A change to one of these changes the rows that name it. "Three" is Chromium, Fir
 | T113 | `tests/focus.spec.ts` | Space presses Run again a while after the last character, and not between two words (D185) | three |
 | T114 | `tests/focus.spec.ts` | a key on Send agrees for the text that the question was raised for, and for no foreign one that came since (D158) | three |
 | T115 | `tests/sound.spec.ts` | a press plays it, and what is heard is marked in its words and in the code | three |
+| T125 | `tests/sound.spec.ts` | its wave is a part of the output, and a second view of the one player | three |
 | T116 | `tests/sound.spec.ts` | Stop ends the sound of a run that goes on | Chromium |
 | T117 | `tests/sound.spec.ts` | a page's own sounds: one plays at a time, a new item and the element's leaving end it, and what cannot be played is told | three |
 | T118 | `tests/abbreviations.spec.ts` | a name becomes its symbol as it is typed, from the list and by Tab, and one undo gives it back (D260) | three |

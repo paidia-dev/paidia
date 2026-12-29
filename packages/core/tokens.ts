@@ -25,8 +25,11 @@ export interface Token {
   from?: string;
   /** A text on another token's colour: where the browser knows `contrast-color()` it follows a page's own value of that one. */
   on?: "accent";
-  /** Defined in `marks.css` (`tokens-marks.ts`), which loads when a page first uses marks, bands or compare. */
-  lazy?: true;
+  /**
+   * Defined in a sheet that a page loads later: `marks.css` (`tokens-marks.ts`) with the first marks, bands or
+   * compare, `items/view-wave.css` (`tokens-wave.ts`) with the first wave of a sound.
+   */
+  lazy?: "marks" | "wave";
   doc: string;
 }
 

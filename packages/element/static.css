@@ -184,6 +184,8 @@
     --pgd-ansi-13: var(--pgt-ansi-13, light-dark(#754d9e, #d9bbfe));
     --pgd-ansi-14: var(--pgt-ansi-14, light-dark(#00717a, #65dfed));
     --pgd-ansi-15: var(--pgt-ansi-15, light-dark(#424242, #eeeeee));
+    --pgd-wave-height: var(--pgt-wave-height, 4.5rem);
+    --pgd-wave-axis: var(--pgt-wave-axis, none);
     /* tokens:end */
   }
   /* A control's least height, as `.pg` of `playground.css` has it: the places kept here read it. */
@@ -1011,6 +1013,10 @@
       font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
       font-variant-numeric: tabular-nums;
     }
+    .pg-item-sound {
+      white-space: normal;
+      font-family: var(--pg-font, var(--pgd-font));
+    }
     .pg-item-code > code {
       font: inherit;
     }
@@ -1061,10 +1067,6 @@
     }
     .pg-item-image[width] {
       height: auto;
-    }
-    .pg-item-sound {
-      white-space: normal;
-      font-family: var(--pg-font, var(--pgd-font));
     }
     .pg-sound-alt,
     .pg-sound-text {
@@ -1285,6 +1287,9 @@
         overflow-wrap: anywhere;
       }
     }
+    .pg-item-wave {
+      container-type: inline-size;
+    }
     /* items:end */
   }
   /* biome-ignore-end lint/style/noDescendingSpecificity: as above */
@@ -1308,6 +1313,27 @@
   /* A sound (D258): the room of its bar, between what is heard and what is said. */
   .pg-static-output .pg-sound-alt {
     padding-block-end: var(--_ctl);
+  }
+  /* As its wave (D269): the room of that, of the row above it where it is narrow, and of the axis if the page shows one. */
+  .pg-static-output .pg-item-wave > .pg-sound-alt {
+    margin: 0;
+    padding: 0;
+    min-height: var(--pg-wave-height, var(--pgd-wave-height));
+  }
+  @container (max-width: 30em) {
+    .pg-static-output .pg-item-wave > .pg-sound-alt {
+      min-height: calc(
+        var(--_ctl) +
+        var(--pg-space-2, var(--pgd-space-2)) +
+        var(--pg-wave-height, var(--pgd-wave-height))
+      );
+    }
+  }
+  .pg-static-output .pg-item-wave::after {
+    display: var(--pg-wave-axis, var(--pgd-wave-axis));
+    height: 1.6em;
+    font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
+    content: "";
   }
   /* The steps of a trace (D198): a row as tall as the pane's bar, which opens the list of the steps, then
      the place and the first step. The list is of no height while it is closed. */

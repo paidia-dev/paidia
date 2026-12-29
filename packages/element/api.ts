@@ -342,6 +342,16 @@ const itemParts = (): Member[] => [
     "The bar of a sound: Play or Pause (`action`), the slider (`sound-slider`) and the time (`sound-time`).",
   ),
   m("sound-slider", "", "The slider that moves through a sound in time."),
+  m(
+    "sound-wave",
+    "",
+    "The wave of a sound, where a part of an output shows it: an SVG, with the slider over it. The tokens `--pg-wave-…` say how it looks.",
+  ),
+  m(
+    "sound-axis",
+    "",
+    "The times below the wave, an SVG; hidden unless `--pg-wave-axis` is `block`.",
+  ),
   m("sound-time", "", "Where the sound is, and how long it lasts."),
   m("sound-text", "", "What is said in a sound."),
   m("sound-cue", "", "One part of what is said; it has `aria-current` while it is heard."),

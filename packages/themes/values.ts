@@ -12,13 +12,13 @@ export function kindOf(name: string): Kind | undefined {
   if (/^(font|font-mono|font-math|tooltip-font)$/.test(name)) return "font";
   if (name === "line-height" || name === "indicator-width") return "number";
   if (
-    /^(editor-border|editor-padding-.*|editor-gutters|tooltip-border|indicator-duration)$/.test(
+    /^(editor-border|editor-padding-.*|editor-gutters|tooltip-border|indicator-duration|wave-shape|wave-axis)$/.test(
       name,
     )
   )
     return undefined;
   if (
-    /^(space-\d|pad|gap|border-width|radius.*|control-height|tab-height|indicator-size|font-size-.*|editor-radius|tooltip-radius)$/.test(
+    /^(space-\d|pad|gap|border-width|radius.*|control-height|tab-height|indicator-size|font-size-.*|editor-radius|tooltip-radius|wave-height|wave-.*-width|wave-bar-gap)$/.test(
       name,
     )
   )

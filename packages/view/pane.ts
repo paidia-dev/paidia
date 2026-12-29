@@ -37,7 +37,7 @@ import type { PlaygroundModel } from "../core/facade.ts";
 import type { Asking } from "../core/model/types.ts";
 import type { OutputSnapshot } from "../data/snapshot.ts";
 import { settings } from "../kernel/index.ts";
-import type { Item } from "../protocol/index.ts";
+import type { Item, PartView } from "../protocol/index.ts";
 import { h, keyedList, set, setText, stopWhileScrolling } from "./dom.ts";
 import { createItemEntry, type ItemEnv } from "./item.ts";
 import { drawItems } from "./item-actions.ts";
@@ -60,6 +60,8 @@ export interface PaneOptions {
   name?: string;
   /** The items it shows of the output's (default: all): a part's (D174). */
   items?(all: readonly Item[]): readonly Item[];
+  /** How it draws them, if in another way than usual: a part's `view` (D174). */
+  view?: PartView | undefined;
   /** Whether it says how long the run took, where the site asks (default: yes; a section leaves it to its pane). */
   timed?: boolean;
   /** What the pane shows changed without an update: an item's view is drawn, a run goes on. */
@@ -308,6 +310,7 @@ export function createPane(options: PaneOptions): Pane {
     output: () => output,
     title: () => pg.outputs.find((o) => o.id === output)?.title,
     items: () => its,
+    view: options.view,
     playground: () => pg,
     viewDrawn: () => {
       showItems();

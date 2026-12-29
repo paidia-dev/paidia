@@ -889,6 +889,7 @@ shows. Both take the names that the language package declares:
 |---|---|
 | `run` | the output `run`, whole |
 | `run.figures` | a part of it: what one run printed, its errors, its figures, each on its own |
+| `tune.wave` | a part that shows a result in another way, here [a sound as its wave](#sounds), and may stand beside the whole output |
 | `run.stdout run.stderr` | in `output`, both parts in one pane, in the order of the run; in `tabs`, a tab each |
 | `run proof` | in `output`, two outputs in one pane, a section each with its title; in `tabs`, a tab each |
 | `result` | a group the package offers: outputs it arranged so, under one name |
@@ -1231,6 +1232,16 @@ loaded when the first sound is drawn. The page's policy needs no `media-src`. A 
 ([examples.md](examples.md#a-recording-with-its-words)). The static view and `paidia pages` write what is heard and what is said. To
 style it: the parts `item-sound`, `sound-alt`, `sound-bar`, `sound-slider`, `sound-time`, `sound-text` and `sound-cue`
 ([styling.md](styling.md)).
+
+**The wave of the sound** shows where it is loud and where it pauses. A package offers it as a part of the output (`pg.language` in the
+console says so), and you place it by its name, alone, in a tab or below the player:
+
+```html
+<paidia-output for="p1" output="tune tune.wave"></paidia-output>
+```
+
+A press on the wave goes to that place, and the line glides along as the sound plays. The wave and the player are two views of one
+sound, wherever each of them stands on the page. [Its shape, its colours and an axis of time](styling.md#the-wave-of-a-sound) are yours to set.
 
 ## Proof states
 

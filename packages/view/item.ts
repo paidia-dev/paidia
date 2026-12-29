@@ -11,7 +11,7 @@
 import { openEscapeAt, parseAnsi, type Run, sgrAt } from "../protocol/ansi.ts";
 import type { Translator } from "../core/i18n.ts";
 import type { PackageIndex } from "../kernel/index.ts";
-import type { Item, Range } from "../protocol/index.ts";
+import type { Item, PartView, Range } from "../protocol/index.ts";
 import { blocksIn, type Entry, h, frame as nextFrame, set, setText } from "./dom.ts";
 import { createItemActions } from "./item-actions.ts";
 import { siteViews } from "./site-views.ts";
@@ -34,6 +34,8 @@ export interface ItemEnv {
   title(): string | undefined;
   /** The items shown there, in order. */
   items(): readonly Item[];
+  /** How they are drawn, if in another way than usual (`view` of a part, D174). */
+  view?: PartView | undefined;
   /** Whether the output's code has been edited since it ran: what its items say of the code is no longer true. */
   stale?(): boolean;
   /** Whether the reader stopped the run the items are of. */

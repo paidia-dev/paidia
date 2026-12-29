@@ -6,9 +6,9 @@
  * groups and that names whole outputs never loads it.
  *
  * One output's parts are the output's own pane (`pane.ts`), narrowed to their items. Several
- * outputs are a section each, with its title over that same pane. What more than one section says
- * is said once, above them: one press that fails is one failure. "Press Run" is there once too, and
- * a section with nothing yet takes no room.
+ * outputs, and a part with a view beside its output, are a section each, with its title over that
+ * same pane. What more than one section says is said once, above them: one press that fails is one
+ * failure. "Press Run" is there once too, and a section with nothing yet takes no room.
  */
 import type { PlaygroundModel } from "../core/facade.ts";
 import type { Translator } from "../core/i18n.ts";
@@ -43,6 +43,11 @@ import {
 } from "./pane.ts";
 import type { PaneSubject } from "./pane-toolbar.ts";
 
+/** The outputs behind what is shown, each once. */
+const outputsOf = (shown: readonly Shown[]): string[] => [
+  ...new Set(shown.map((one) => one.output)),
+];
+
 /**
  * The tabs of a playground, in the package's order: those `wanted` that it declares, or with `all`
  * the ones it shows first. One that is no output's own has the outputs it shows.
@@ -56,7 +61,7 @@ export function tabsFor(
     ...tab,
     ...(declared.outputs.some((o) => o.id === tab.id)
       ? {}
-      : { outputs: arrange(declared, [tab.id]).shown.map((one) => one.output) }),
+      : { outputs: outputsOf(arrange(declared, [tab.id]).shown) }),
   }));
 }
 
@@ -99,7 +104,7 @@ function read(pg: PlaygroundModel, given: string, translator: () => Translator):
   return {
     names,
     shown,
-    outputs: shown.map((one) => one.output),
+    outputs: outputsOf(shown),
     title: () => translator().list(titlesOf(declared(), namesIn(names))),
   };
 }
@@ -138,6 +143,7 @@ function narrowed(options: Omit<PaneOptions, "output" | "items">, one: Shown): P
     output: one.output,
     name: options.name ?? nameOf(one),
     items: one.items,
+    view: one.view,
   });
   set(pane.root, "data-parts", one.parts?.map((part) => part.id).join(" "));
   return pane;
@@ -164,10 +170,7 @@ function sectioned(options: ArrangedOptions, shown: readonly Shown[]): Pane {
     slot,
   );
   const line = paneLine();
-  const time = timeLine(
-    options,
-    shown.map((one) => one.output),
-  );
+  const time = timeLine(options, outputsOf(shown));
   const regions = startRegions(root, options);
   /** The lines said once for all: copies, for a section draws its own again. */
   const lines = keyedList<HTMLElement>(
@@ -275,11 +278,7 @@ function sectioned(options: ArrangedOptions, shown: readonly Shown[]): Pane {
     time.draw(root);
     scrolling.look();
   }
-  const scrolling = paneScroll(
-    root,
-    pg,
-    shown.map((one) => one.output),
-  );
+  const scrolling = paneScroll(root, pg, outputsOf(shown));
   // The page's copy of a section or of the whole came or went.
   root.addEventListener("slotchange", draw);
   draw();

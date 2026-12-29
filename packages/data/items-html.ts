@@ -25,6 +25,7 @@ import {
   type Diagnostic,
   type Item,
   type KindData,
+  type PartView,
   tallyOf,
   type Tree,
 } from "../protocol/outputs.ts";
@@ -229,6 +230,8 @@ export interface ItemsHtmlOptions {
    * page's view does not give the browser (`images.ts`).
    */
   imageUrl?: (image: ItemImage) => string | undefined;
+  /** How a part shows its items (`view` in the manifest, D174), so that the copy keeps the room of that. */
+  view?: PartView | undefined;
 }
 
 /**
@@ -509,8 +512,10 @@ function itemHtml(
     case "audio/wav": {
       // The row of its bar is kept by the sheet (D80): no page without scripts plays it.
       const sound = item.data as Sound;
-      const said = escapeText(transcriptOf(sound));
-      return `<div class="pg-item pg-item-sound"${lang}><p class="pg-sound-alt" dir="auto">${escapeText(sound.alt)}</p>${
+      // In a part with the view of its wave the words are what is there without scripts, in the room of the wave.
+      const wave = options.view === "wave";
+      const said = wave ? "" : escapeText(transcriptOf(sound));
+      return `<div class="pg-item pg-item-sound${wave ? " pg-item-wave" : ""}"${lang}><p class="pg-sound-alt" dir="auto">${escapeText(sound.alt)}</p>${
         said.trim() && `<p class="pg-sound-text" dir="auto">${said}</p>`
       }</div>`;
     }

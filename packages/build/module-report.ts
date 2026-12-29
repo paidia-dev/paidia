@@ -6,8 +6,8 @@
  *
  * What the package declares decides the item views (one per kind its outputs list), the pane of its
  * groups (D174) and the language-server modules (a worker that serves `lsp`). The editor rung, the
- * features a page asks for and the site's own views are the page's: the report lists the default
- * page, the `basic` editor included, and names what it left out.
+ * features and the parts a page asks for and the site's own views are the page's: the report lists
+ * the default page, the `basic` editor included, and names what it left out.
  */
 import { MODULES, type Phase } from "../element/modules.ts";
 import { measure } from "../element/sizes.ts";

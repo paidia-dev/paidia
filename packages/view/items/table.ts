@@ -9,11 +9,13 @@
  * the framework draws is never the site's, and nothing reaches the site's view that `gate()`
  * refuses.
  */
-import type { Item } from "../../protocol/index.ts";
+import type { Item, PartView } from "../../protocol/index.ts";
 import type { ItemViewFactory } from "./types.ts";
 
 export interface ItemViewRow {
   readonly kind: string;
+  /** The row draws the items of a part with this `view` alone (D174, `VIEW_DRAWS` of the protocol). */
+  readonly view?: PartView;
   /** Whether the row draws this item; without it, every item of the kind. */
   readonly when?: (item: Item) => boolean;
   readonly load: () => Promise<ItemViewFactory>;
@@ -57,6 +59,11 @@ export const ITEM_VIEWS: readonly ItemViewRow[] = [
     load: () => import("./view-trace.ts").then((m) => m.default),
   },
   { kind: "audio/wav", load: () => import("./view-sound.ts").then((m) => m.default) },
+  {
+    kind: "audio/wav",
+    view: "wave",
+    load: () => import("./view-wave.ts").then((m) => m.default),
+  },
   { kind: "image/svg+xml", load: () => import("./view-svg.ts").then((m) => m.default) },
   { kind: "image/png", load: () => import("./view-image.ts").then((m) => m.default) },
   { kind: "image/jpeg", load: () => import("./view-image.ts").then((m) => m.default) },
@@ -84,9 +91,16 @@ export const ITEM_VIEWS: readonly ItemViewRow[] = [
 /** A kind with no view of its own (`text/html`, a package's own): its renderer, in a frame. */
 export const FRAME_VIEW = { load: () => import("./view-frame.ts").then((m) => m.default) };
 
-/** The framework's row for `item` (among `rows`), if it draws it with a view of its own. */
-export const builtInView = (
+/**
+ * The framework's row for `item` (among `rows`), if it draws it with a view of its own: that of the part's `view`,
+ * and the usual one where the part has none, or one that does not draw this kind.
+ */
+export function builtInView(
   item: Item,
+  view?: PartView,
   rows: readonly ItemViewRow[] = ITEM_VIEWS,
-): ItemViewRow | undefined =>
-  rows.find((row) => row.kind === item.kind && (row.when?.(item) ?? true));
+): ItemViewRow | undefined {
+  const row = (of?: PartView) =>
+    rows.find((r) => r.kind === item.kind && r.view === of && (r.when?.(item) ?? true));
+  return (view && row(view)) ?? row();
+}

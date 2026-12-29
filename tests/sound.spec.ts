@@ -1,7 +1,7 @@
 /**
  * A sound (docs/plan.md D258): nothing sounds before the reader's press; what is heard is marked in its words and
  * in the code; the slider, a press on the words and one in the code go there; one sound plays on a page; Stop,
- * an edit and another item end it. The `links` test package makes one of a document that begins with `play`.
+ * an edit and another item end it. A part of the output shows its wave (D269), a second view of the one player. The `links` test package makes one of a document that begins with `play`.
  *
  * A machine without a sound device has none to give Firefox and WebKit: their clock never starts, and the player
  * goes on in silence after three seconds. There the tests hold what is shown; in Chromium, which makes a device up,
@@ -108,14 +108,14 @@ async function follow(at: Locator): Promise<() => Promise<string[]>> {
   return () => seen.jsonValue();
 }
 
-async function run(page: Page, code: string): Promise<Locator> {
+async function run(page: Page, code: string, beside = ""): Promise<Locator> {
   await listen(page);
   const url = `${FULL}/sound.html`;
   await servePage(
     page,
     url,
     html(
-      `<paidia-playground id="p" language="links" base="/"><pre><code>${code}</code></pre></paidia-playground>`,
+      `<paidia-playground id="p" language="links" base="/"><pre><code>${code}</code></pre></paidia-playground>${beside}`,
     ),
   );
   await openPage(page, url);
@@ -123,6 +123,20 @@ async function run(page: Page, code: string): Promise<Locator> {
   await el.getByRole("button", { name: /^Run/ }).click();
   await expect(button(el, "Play")).toBeVisible();
   return el;
+}
+
+/** What the slider of `at` says at each frame from now on. */
+async function values(at: Locator): Promise<() => Promise<number[]>> {
+  const seen = await slider(at).evaluateHandle((input: HTMLInputElement) => {
+    const list: number[] = [];
+    const look = () => {
+      list.push(input.valueAsNumber);
+      requestAnimationFrame(look);
+    };
+    look();
+    return list;
+  });
+  return () => seen.jsonValue();
 }
 
 test("a press plays it, and what is heard is marked in its words and in the code", {
@@ -166,6 +180,13 @@ test("a press plays it, and what is heard is marked in its words and in the code
     await expect(now(el)).toHaveText("play");
     await page.keyboard.press("PageUp");
     expect(await place(el)).toBeGreaterThan(100);
+    // The slider stands at each millisecond, and a key moves it by a step that is heard.
+    await page.keyboard.press("End");
+    await expect(slider(el)).toHaveAttribute("aria-valuetext", "2 s of 2 s");
+    for (const at of [1990, 1980]) {
+      await page.keyboard.press("ArrowLeft");
+      expect(await place(el)).toBe(at);
+    }
     await el.locator(".pg-sound-cue", { hasText: "gamma" }).click();
     expect(await place(el)).toBe(1500);
     await expect(slider(el)).toHaveAttribute("aria-valuetext", "1.5 s of 2 s");
@@ -233,6 +254,96 @@ test("a press plays it, and what is heard is marked in its words and in the code
     await page.keyboard.type("!");
     await expect(linked).toHaveCount(0);
     await expect(now(el)).toHaveCount(1);
+  });
+});
+
+test("its wave is a part of the output, and a second view of the one player", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const el = await run(
+    page,
+    "play\nalpha\nbeta\ngamma",
+    '<paidia-output id="w" for="p" output="run.wave"></paidia-output>',
+  );
+  const w = page.locator("#w");
+  const svg = w.locator(".pg-wave");
+  const wave = svg.locator(".pg-wave-ahead path");
+  await expect(button(w, "Play")).toBeVisible();
+  /** Where the line is, in shares of the wave, and how far the wave is coloured. */
+  const line = () =>
+    svg.evaluate((svg: SVGSVGElement) => {
+      const { width } = svg.viewBox.baseVal;
+      const at = /^M([\d.]+) 0V2$/.exec(
+        svg.querySelector(".pg-wave-playhead")?.getAttribute("d") ?? "",
+      )?.[1];
+      const coloured = svg.querySelector(".pg-wave-heard")?.getAttribute("width");
+      return [Number(at) / width, (Number(coloured) - 1) / width];
+    });
+
+  await test.step("it has Play, the wave and the time, by the name of the sound", async () => {
+    const group = w.getByRole("group", { name: "A tone for each line" });
+    await expect(group).toHaveText("PlayPause0:00.0 / 0:02.0");
+    // A tone that is as loud all along fills it.
+    const high = await wave.evaluate((p: SVGPathElement) => p.getBBox().height);
+    expect(high).toBe(2);
+  });
+
+  await test.step("a press on the wave goes there in both, from right to left too", async () => {
+    for (const [dir, share] of [
+      ["rtl", 0.2],
+      ["ltr", 0.8],
+    ] as const) {
+      await page.evaluate((dir) => document.documentElement.setAttribute("dir", dir), dir);
+      await slider(w).press("Home");
+      expect(await place(el)).toBe(0);
+      const box = await svg.evaluate((svg) => svg.getBoundingClientRect().toJSON() as DOMRect);
+      const x = box.x + share * box.width;
+      await page.mouse.click(x, box.y + 3);
+      expect(Math.abs((await place(w)) - 1600)).toBeLessThanOrEqual(10);
+      expect(await place(el)).toBe(await place(w));
+      await expect(now(el)).toHaveText("gamma");
+      const drawn = await svg
+        .locator(".pg-wave-playhead")
+        .evaluate((p) => p.getBoundingClientRect().x);
+      expect(Math.abs(drawn - x)).toBeLessThan(3);
+      const [at, coloured] = await line();
+      expect(at).toBeCloseTo((await place(w)) / 2000);
+      expect(coloured).toBeCloseTo(at as number);
+    }
+  });
+
+  await test.step("Play in one plays both, at every place between two steps, and each goes on without the other", async () => {
+    await slider(w).press("Home");
+    const seen = await values(el);
+    await button(w, "Play").click();
+    await expect(button(el, "Pause")).toBeVisible();
+    await expect.poll(() => place(w), { timeout: 10_000 }).toBeGreaterThan(300);
+    expect((await seen()).filter((at) => at % 10 !== 0).length).toBeGreaterThan(5);
+    await el.evaluate((p) => p.toggleAttribute("hidden", true));
+    const at = await place(w);
+    await expect.poll(() => place(w)).toBeGreaterThan(at);
+    await expect(button(w, "Pause")).toBeVisible();
+    expect(await heard(page)).toMatchObject({ opened: 1, session: "playback" });
+    await w.evaluate((w) => w.toggleAttribute("hidden", true));
+    await expect.poll(async () => (await heard(page)).open).toBe(0);
+    for (const one of [el, w]) await one.evaluate((e) => e.toggleAttribute("hidden", false));
+    await expect(button(el, "Play")).toBeVisible();
+    expect(await place(el)).toBe(await place(w));
+  });
+
+  await test.step("the page says how it looks", async () => {
+    const shape = () => wave.getAttribute("d");
+    const smooth = await shape();
+    await w.evaluate((w: HTMLElement) => {
+      const look = { shape: "bars", "bar-width": "8px", "bar-gap": "2px", axis: "block" };
+      for (const [name, value] of Object.entries(look))
+        w.style.setProperty(`--pg-wave-${name}`, value);
+    });
+    await expect.poll(shape).not.toBe(smooth);
+    const { width } = (await svg.boundingBox()) as { width: number };
+    expect((await shape())?.split("z").length).toBe(Math.round(width / 10) + 1);
+    await expect(w.locator(".pg-wave-axis text").first()).toHaveText("0:00.0");
+    expect((await new AxeBuilder({ page }).include("#w").analyze()).violations).toEqual([]);
   });
 });
 

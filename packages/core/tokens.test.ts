@@ -23,9 +23,13 @@ describe("tokens", () => {
     expect(sameCss(withDefaults(withRoles(css)), css)).toBe(true);
   });
 
-  test("marks.css holds the generated defaults of the tokens that load with it", () => {
-    const css = read("packages/view/marks.css");
-    expect(sameCss(withDefaults(css, true), css)).toBe(true);
+  test("marks.css and view-wave.css hold the generated defaults of the tokens that load with them", () => {
+    const [marks, wave] = [
+      read("packages/view/marks.css"),
+      read("packages/view/items/view-wave.css"),
+    ];
+    expect(sameCss(withDefaults(marks, "marks"), marks)).toBe(true);
+    expect(sameCss(withDefaults(wave, "wave"), wave)).toBe(true);
   });
 
   test("docs/styling.md holds the generated table", () => {
@@ -34,7 +38,9 @@ describe("tokens", () => {
   });
 
   test("every token the stylesheet reads has a default", () => {
-    const css = read("packages/view/playground.css") + read("packages/view/marks.css");
+    const css = ["playground.css", "marks.css", "items/view-wave.css"]
+      .map((file) => read(`packages/view/${file}`))
+      .join("");
     const known = new Set(ALL.map((t) => t.name));
     for (const [, name] of css.matchAll(/var\(--pg-([a-z0-9-]+),/g))
       if (!/^(x|red|orange|yellow|green|cyan|blue|purple)$/.test(name as string))

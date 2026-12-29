@@ -543,7 +543,7 @@ A site places each output where it wants. So declare what you produce as separat
 2. **What one run mixes is one output with `parts`:** what the program printed, its errors, its figures. The program
    runs once, and the whole output keeps the order in which things happened. A page can still show `run.figures` alone.
    Name the parts as the others do: `stdout`, `stderr`, `values`, `figures`, `problems`. Every kind that the output
-   lists is in one part.
+   lists is in one part. A part with a `view` is a second look at items, beside these: [a sound as its wave](#sounds).
 3. **A `group` shows whole outputs together,** at least two, one below the other. It stands in the tabs in place of
    them, where the first of them stood. Declare one only where results of one press are read together and tabs would
    hide all but the first. Most packages need none.
@@ -1542,6 +1542,14 @@ tune({ document: { text } }) {
   minutes.
 - **A sound is made before it is heard.** There is no live sound from a program that runs. For another tempo make another
   sound, from a [parameter](#parameters) of the output, say.
+- **The wave of the sound** is there for a page that wants it, once the output declares it as a part in `source.json`. Your worker
+  does nothing for it:
+
+  ```json
+  "parts": [{ "id": "wave", "title": "Waveform", "kinds": ["audio/wav"], "view": "wave" }]
+  ```
+
+  For an output `tune` a page names it `tune.wave`, and it is one player with the whole output.
 - **An older page** plays none: check `ctx.host.kinds` as for an image.
 
 ### The steps of a run

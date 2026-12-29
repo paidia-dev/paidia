@@ -47,6 +47,16 @@
         "application/vnd.playground.diagnostics+json",
         "text/plain",
         "application/vnd.links.steps+json"
+      ],
+      "parts": [
+        {
+          "id": "wave",
+          "title": "Waveform",
+          "kinds": [
+            "audio/wav"
+          ],
+          "view": "wave"
+        }
       ]
     }
   ],

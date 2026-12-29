@@ -234,6 +234,14 @@ export const MODULES = {
     entry: "view/items/view-sound.ts",
     reach: "page",
   },
+  "view-wave": {
+    holds: "the view of a sound as its wave (D269): the shapes, the axis, and the slider over them",
+    by: ["a sound item in a part of an output with the view `wave`"],
+    loads: "item",
+    needs: ["item-host", "arranged"],
+    entry: "view/items/view-wave.ts",
+    reach: "page",
+  },
   "view-trace": {
     holds:
       "the view of a trace item (D198): the slider, Back and Next, the step's place in words, and the frames of the step's items",
