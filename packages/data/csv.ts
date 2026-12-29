@@ -16,16 +16,22 @@ type Table = KindData<"application/vnd.playground.table+json">;
 
 const FORMULA = /(^|[;\t\r\n])(?=[=+\-@\uff1d\uff0b\uff0d\uff20])/g;
 
-function cell(value: Table["rows"][number][number]): string {
+function cell(value: Table["rows"][number][number], exact: boolean): string {
   if (value === null) return "";
   const text = String(value);
   const plain =
-    typeof value !== "string" || NUMERAL.test(text) ? text : text.replace(FORMULA, "$1'");
+    exact || typeof value !== "string" || NUMERAL.test(text) ? text : text.replace(FORMULA, "$1'");
   return plain === "" || /[",;\t\r\n]|^\s|\s$/.test(plain)
     ? `"${plain.replaceAll('"', '""')}"`
     : plain;
 }
 
-export function tableCsv({ columns, rows }: Pick<Table, "columns" | "rows">): string {
-  return [columns, ...rows].map((row) => `${row.map(cell).join(",")}\r\n`).join("");
+/** `exact`: for a program that reads it, each cell is as it is. */
+export function tableCsv(
+  { columns, rows }: Pick<Table, "columns" | "rows">,
+  exact = false,
+): string {
+  return [columns, ...rows]
+    .map((row) => `${row.map((value) => cell(value, exact)).join(",")}\r\n`)
+    .join("");
 }
