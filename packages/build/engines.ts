@@ -9,7 +9,8 @@
  * manifest brings its own entry, whose hash the manifest lists; `assemble`
  * and the loader both check it.
  */
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import {
   checkRemoteSpec,
@@ -23,6 +24,7 @@ import {
   sha256Hex,
   validate,
 } from "../protocol/index.ts";
+import { compactPackage } from "./compact.ts";
 import { besidePackage, copy, refuseLinksOut, remove } from "./output.ts";
 
 export interface EngineOptions {
@@ -32,6 +34,8 @@ export interface EngineOptions {
   closure?: string[];
   /** The entries of workers that declare `remote`, by worker id. */
   native?: Record<string, NativeEntry>;
+  /** Take the package as a site has it that is built with `compact`: with another manifest, so another build. */
+  compact?: boolean;
 }
 
 /**
@@ -41,8 +45,17 @@ export interface EngineOptions {
 export async function writeEngine(
   packageDir: string,
   enginesDir: string,
-  options: EngineOptions,
+  { compact, ...options }: EngineOptions,
 ): Promise<{ dir: string; id: string; build: string }> {
+  if (compact) {
+    const temporary = await mkdtemp(join(tmpdir(), "paidia-engine-"));
+    try {
+      await compactPackage(packageDir, join(temporary, "package"));
+      return await writeEngine(join(temporary, "package"), enginesDir, options);
+    } finally {
+      await remove(temporary);
+    }
+  }
   // The jail of each of its sessions holds what is copied here.
   await refuseLinksOut(packageDir);
   const bytes = await readFile(join(packageDir, "manifest.json"));

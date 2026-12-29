@@ -8,14 +8,16 @@
 # names (`--embed-page' is `embedPage'), and give to the command as one file of settings
 # (docs/plan.md D217); tests/nix-settings.ts holds the names together.
 #
-#   lib.mkPlaygrounds pkgs { packages, base ? null, precompress ? false, connect ? [ ],
+#   lib.mkPlaygrounds pkgs { packages, base ? null, compact ? false, precompress ? false, connect ? [ ],
 #                            messages ? null, titles ? null, embedPage ? false, sandbox ? { } }
 #       A directory with no base in it (D68): the frame documents, the
 #       element, each package without its worker files, every worker file once
 #       in blobs/, index.json and headers.json (`paidia site`). With a
 #       `base' (where the site serves it) it also holds headers/{_headers,
 #       nginx.conf,Caddyfile,htaccess} for that base; without, `paidia headers'
-#       renders them. `precompress' adds `<file>.br' and `<file>.gz' beside each file
+#       renders them. `compact' stores the packages' files compressed (D257), for a host that
+#       limits the size of a site, each package in a derivation of its own (`lib.compactPackage').
+#       `precompress' adds `<file>.br' and `<file>.gz' beside each file
 #       a host would compress, and headers that serve them from nginx and
 #       Caddy. The directory references no store path (D74), so copying or
 #       substituting it moves nothing else. `connect' lists the site's
@@ -61,6 +63,7 @@
 #       beside them too) and `extensions' (lists). So a project's module can
 #       add its libraries beside a site's own.
 #         paidia.base = null;      (or where the site serves them: also renders headers/)
+#         paidia.compact = false;   (`languagePackages' has that form too, for a remote's engines)
 #         paidia.precompress = false;
 #         paidia.connect = [ ];
 #         paidia.messages = null; paidia.titles = null; paidia.embedPage = false;
@@ -108,6 +111,7 @@ let
     pkgs:
     {
       base ? null,
+      compact ? false,
       precompress ? false,
       connect ? [ ],
       messages ? null,
@@ -123,6 +127,7 @@ let
         settings = settingsFile pkgs {
           inherit
             base
+            compact
             precompress
             connect
             messages
@@ -142,7 +147,9 @@ let
         }
         ''
           node ${tools}/packages/build/cli.ts site --settings ${settings} \
-            $out ${lib.escapeShellArgs packages}
+            $out ${
+              lib.escapeShellArgs (if compact then map (self.lib.compactPackage pkgs) packages else packages)
+            }
         ''
     );
 
@@ -254,7 +261,9 @@ let
               cfg.engines.${engineName} pkgs args
             else
               throw "paidia: no engine ${engineName} in paidia.engines (a language repository's flake module adds its engines)";
-          languagePackages = lib.mapAttrs packageOf enabled;
+          languagePackages = lib.mapAttrs (
+            attr: l: (if cfg.compact then self.lib.compactPackage pkgs else lib.id) (packageOf attr l)
+          ) enabled;
           # Collections that several modules may add to.
           list = lib.types.listOf lib.types.raw;
           collection = lib.types.either list (lib.types.attrsOf lib.types.raw);
@@ -312,6 +321,11 @@ let
               default = null;
               example = lib.literalExpression "./vercel.json";
               description = "With `host` `vercel` or `firebase`: the site's own file that holds its header rules, with those that `paidia headers --into` joined into it.";
+            };
+            compact = lib.mkOption {
+              type = lib.types.bool;
+              default = false;
+              description = "Store the languages' files compressed, which takes less than half the space: for a host that limits the size of a site, such as GitHub Pages (1 GB), or that compresses nothing. The page unpacks them. `languagePackages` has the packages in that form, which a remote's engines for the site have to be made of.";
             };
             precompress = lib.mkOption {
               type = lib.types.bool;
@@ -481,6 +495,7 @@ let
                     lib.attrValues languagePackages;
                 inherit (cfg)
                   base
+                  compact
                   precompress
                   connect
                   messages

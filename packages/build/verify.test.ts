@@ -1,5 +1,14 @@
 import { createHash, randomBytes } from "node:crypto";
-import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  truncate,
+  writeFile,
+} from "node:fs/promises";
 import { createServer, type IncomingMessage, type RequestListener } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -26,7 +35,7 @@ import { run } from "./cli.ts";
 import { askSite } from "./online.ts";
 import { writeFiles } from "./built-files.ts";
 import { assembleSite } from "./site.ts";
-import { allows, parseHeadersFile, reaches, verifySite } from "./verify.ts";
+import { allows, parseHeadersFile, reaches, type VerifyOptions, verifySite } from "./verify.ts";
 
 const PAGE_POLICY =
   "default-src 'none'; script-src 'self'; connect-src 'self'; frame-src 'self'; img-src 'self' blob:";
@@ -1383,6 +1392,26 @@ describe("a host that sends no headers", () => {
     expect(findings.map((f) => f.check)).toContain("page meta policies");
     // The same site fails for a host that reads _headers.
     expect((await failures(root)).map((f) => f.check)).toContain("_headers");
+  });
+
+  it("warns of a site that is over 1 GB in all, which GitHub Pages does not publish (D257)", async () => {
+    const root = await bare();
+    const size = 25 * 1024 * 1024;
+    // Files with nothing in them take no room on the disk.
+    for (let i = 0; i * size < 1e9; i++) {
+      await writeFile(join(root, `${i}.zip`), "");
+      await truncate(join(root, `${i}.zip`), size);
+    }
+    const sized = async (options: VerifyOptions) =>
+      (await verifySite(root, options)).filter((f) => f.check === "size of the site");
+    expect(await sized(none)).toEqual([
+      expect.objectContaining({
+        ok: true,
+        warning: true,
+        message: expect.stringMatching(/^10\d\d MB in all.*paidia site --compact/),
+      }),
+    ]);
+    expect(await sized({ base: "/paidia/" })).toEqual([]);
   });
 
   it("fails a page with no meta policy, or with one after another element", async () => {

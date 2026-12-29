@@ -6,6 +6,8 @@
 #   checks.playgrounds      a directory of echo and the TypeScript template
 #                           assembles, and index.json lists each package
 #   checks.playgrounds-nested   echo under a nested base, precompressed
+#   checks.playgrounds-compact  with `compact' the flake module stores a package's files compressed,
+#                           and a remote's engines of `languagePackages' are the site's builds (D257)
 #   checks.sandbox-default  the default build's frame documents and header
 #                           files are the goldens (tests/golden/sandbox-default),
 #                           and no bundle names `allow-same-origin` (D105)
@@ -448,6 +450,35 @@ in
               gzip -dc "$dir/$f.gz" | cmp - "$dir/$f"
             done
             [ -z "$(find "$dir/headers" -name '*.br' -o -name '*.gz')" ]
+            touch $out
+          '';
+
+      checks.playgrounds-compact =
+        let
+          made =
+            (consumer [
+              {
+                perSystem.paidia = {
+                  compact = true;
+                  languages.echo.enable = true;
+                  languages.rust.package = config.packages.lambda-template-rust;
+                };
+              }
+            ]).allSystems.${system};
+          engines = self.lib.mkRemoteEngines pkgs (lib.attrValues made.paidia.languagePackages);
+          dir = made.packages.playgrounds;
+        in
+        pkgs.runCommand "check-playgrounds-compact"
+          {
+            nativeBuildInputs = [ pkgs.jq ];
+            verified = made.checks.playgrounds;
+          }
+          ''
+            jq -e '[.workers[].variants[].files[] | select(.path | endswith(".wasm")) | .encoding] | length > 0 and all(. != null)' \
+              ${dir}/packages/lambda-template-rust.*/manifest.json
+            for engine in $(jq -r '.packages[] | "\(.id).\(.hash)"' ${dir}/index.json); do
+              [ -d ${engines}/$engine ] || { echo "no engine $engine" >&2; exit 1; }
+            done
             touch $out
           '';
 

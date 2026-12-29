@@ -5,7 +5,7 @@
  * `headers.json`), and the harness page with its bundled script.
  *
  * `chat/paidia/` is a second playgrounds directory, assembled by
- * `site.ts` under that nested base, precompressed, with the echo package
+ * `site.ts` under that nested base, compact and precompressed, with the echo package
  * (`nested.html`). `host.html` has the element's script and an empty main,
  * for tests that make elements themselves. `shared.html` is the page of
  * `shared.spec.ts` (tests/pages/shared.ts), with its bundled script.
@@ -36,7 +36,7 @@
 import { execFileSync } from "node:child_process";
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { annotatePage } from "../packages/build/annotate.ts";
 import { assemble, type ManifestSource } from "../packages/build/assemble.ts";
 import { buildPages } from "../packages/build/pages.ts";
@@ -1905,14 +1905,16 @@ await writeFile(
   ].join("\n"),
 );
 
-// Under a nested base, as `lib.mkPlaygrounds pkgs { base; precompress = true; }` builds it.
+// Under a nested base, as `lib.mkPlaygrounds pkgs { base; compact = true; precompress = true; }` builds it, with a
+// package whose worker loads a `.wasm` file: `compact` stores it as a gzip stream (D257).
 const nested = "/chat/paidia/";
 await assembleSite({
   out: join(out, nested),
   base: nested,
   frames,
   element,
-  packages: [join(parts, "packages", "echo")],
+  packages: dirs.filter((dir) => ["echo", "lambda-template-rust"].includes(basename(dir))),
+  compact: true,
   precompress: true,
 });
 await writeFile(
@@ -1926,6 +1928,14 @@ await writeFile(
     `<paidia-playground id="nested" language="echo" base="${nested}">`,
     '  echo "nested"',
     "</paidia-playground>",
+    ...(built
+      ? [
+          `<paidia-playground id="compact" language="lambda-template-rust" base="${nested}">`,
+          "  id = \\x. x;",
+          "  id id",
+          "</paidia-playground>",
+        ]
+      : []),
     "</main></body>",
     "</html>",
     "",

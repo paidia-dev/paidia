@@ -464,6 +464,11 @@ const ENGINES = command({
       description:
         "The program a hosted worker runs, given `worker world …` (default: this command).",
     },
+    compact: {
+      type: "boolean",
+      description:
+        "For a site that is built with `paidia site --compact`: a remote runs a package for the pages that have the same form of it.",
+    },
     closure: {
       type: "string",
       value: "<file>",
@@ -486,6 +491,7 @@ const ENGINES = command({
     const closure = await read(values.closure);
     const made = await writeEngine(dir, engines, {
       hosted: [values.node ?? process.execPath, values.cli ?? fileURLToPath(import.meta.url)],
+      ...(values.compact ? { compact: true } : {}),
       ...(native === undefined ? {} : { native }),
       ...(closure === undefined ? {} : { closure: closure.split("\n").filter((l) => l !== "") }),
     });
@@ -1144,6 +1150,11 @@ const SITE_OPTIONS = {
     value: "<base>",
     description: "Where the site serves the directory: also writes `headers/` for that base.",
   },
+  compact: {
+    type: "boolean",
+    description:
+      "Store the languages' files compressed, which takes less than half the space: for a host that limits the size of a site, such as GitHub Pages (1 GB), or that compresses nothing. The page unpacks them. Give `paidia engines` the same option.",
+  },
   precompress: {
     type: "boolean",
     description:
@@ -1253,6 +1264,7 @@ const SITE = command({
       element,
       packages,
       ...(values.base === undefined ? {} : { base: values.base }),
+      ...(values.compact ? { compact: true } : {}),
       ...(values.precompress ? { precompress: true } : {}),
       ...(values.messages === undefined ? {} : { messages: values.messages }),
       ...(values.titles === undefined ? {} : { titles: values.titles }),
@@ -1494,7 +1506,7 @@ const VERIFY = command({
     "Checks a playgrounds directory, a pack, or a built site that holds one, as its host serves it.",
   args: ["<directory>", "<site-dir> --base <base>", "<page.html>"],
   details:
-    "Without --base, <directory> is a playgrounds directory as `paidia site` or Nix built it, and it is checked alone. Every file the build wrote has to be there and unchanged, by the hashes in `files.json`, and the packages, the frame documents and the translations have to be sound. A header file that `paidia headers` wrote there is not looked at, and a file that no build wrote is a warning.\n\nWith --base it reads a whole site as well: it takes the site's header file and applies it as the host does (https://github.com/paidia-dev/paidia/blob/main/docs/hosts.md). It fails on:\n\n- a frame with no policy or two, or a frame document that is not the framework's;\n- a file cached otherwise than the build says;\n- a page policy that does not allow the sources `headers.json` lists for pages;\n- a page policy that limits no frame: no `frame-src`, `child-src` or `default-src`, or one that allows any host;\n- a rule the host would refuse;\n- on Vercel and Firebase Hosting, a settings file that does not hold the directory's rules as the build gives them now, with the command that joins them.\n\nTwo things are warnings. One is a page with no policy at all, except with `--host none`. The other is a site none of whose pages shows a playground in its HTML, since no page's policy was checked then: `--page` names those to check.\n\nWith --online it asks the live site instead of reading the header file, and also fails on a document that is not the directory's.\n\nWhat `paidia pack` wrote is checked for a page that is opened as a file: the folder, a site that has the folder at `--base`, or one HTML file. The files of the folder have to be unchanged. A page has to load the pack before every module script and import map, with no policy that limits its scripts, and to load no module from a file and no script or sheet from another host. An import map of the page's own is a warning, since browsers before Chrome 133, Safari 18.4 and Firefox 162 take one map alone, which is the pack's.",
+    "Without --base, <directory> is a playgrounds directory as `paidia site` or Nix built it, and it is checked alone. Every file the build wrote has to be there and unchanged, by the hashes in `files.json`, and the packages, the frame documents and the translations have to be sound. A header file that `paidia headers` wrote there is not looked at, and a file that no build wrote is a warning.\n\nWith --base it reads a whole site as well: it takes the site's header file and applies it as the host does (https://github.com/paidia-dev/paidia/blob/main/docs/hosts.md). It fails on:\n\n- a frame with no policy or two, or a frame document that is not the framework's;\n- a file cached otherwise than the build says;\n- a page policy that does not allow the sources `headers.json` lists for pages;\n- a page policy that limits no frame: no `frame-src`, `child-src` or `default-src`, or one that allows any host;\n- a rule the host would refuse;\n- on Vercel and Firebase Hosting, a settings file that does not hold the directory's rules as the build gives them now, with the command that joins them.\n\nThree things are warnings. One is a page with no policy at all, except with `--host none`. Another is a site none of whose pages shows a playground in its HTML, since no page's policy was checked then: `--page` names those to check. With `--host none` the third is a site over 1 GB, which GitHub Pages does not publish: `paidia site --compact` makes it smaller.\n\nWith --online it asks the live site instead of reading the header file, and also fails on a document that is not the directory's.\n\nWhat `paidia pack` wrote is checked for a page that is opened as a file: the folder, a site that has the folder at `--base`, or one HTML file. The files of the folder have to be unchanged. A page has to load the pack before every module script and import map, with no policy that limits its scripts, and to load no module from a file and no script or sheet from another host. An import map of the page's own is a warning, since browsers before Chrome 133, Safari 18.4 and Firefox 162 take one map alone, which is the pack's.",
   options: {
     ...VERIFY_OPTIONS,
     ...SETTINGS_FILE,

@@ -287,6 +287,9 @@ of the whole file in memory, and hands the worker the decoded file under its own
   the files are asked for, and goes once the last of them is unpacked, or with the engine. The host takes from it only a file of
   the size `decoded`.
 
+A site may store the other files so too. `paidia site --compact` writes the package anew: by the same rules it compresses each file that is not
+encoded yet, whatever its extension, but for the workers' entry scripts. The worker gets the same bytes as before.
+
 The conformance kit decodes the same way and checks that the decoded size equals `decoded`. Like the host it unpacks no further
 than that.
 

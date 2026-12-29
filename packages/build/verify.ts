@@ -11,7 +11,8 @@
  *   - every file that the build wrote is there and unchanged, by its `files.json`
  *     (./built-files.ts, D217), and has the hash that the index or a manifest names it with; a file
  *     that no build wrote is a warning;
- *   - no file in the site is over 25 MiB (what Cloudflare Workers static assets take);
+ *   - no file in the site is over 25 MiB (what Cloudflare Workers static assets take); with the
+ *     host `none` a site over 1 GB in all, what GitHub Pages takes, is a warning (D257);
  *   - each message catalogue and each file of titles that `index.json` lists is sound (D81, D205);
  *   - each frame document exists, and is served, at its path with and without
  *     `.html` and on every host but `none`, with the header policy the build gives
@@ -658,11 +659,16 @@ const filesCheck: Check = async (loaded) => {
   return findings;
 };
 
-/** No file in the site is over the host's size limit. */
-const sizesCheck: Check = async ({ site }) => {
+/** The largest site that GitHub Pages publishes, the best-known host that sends no headers: 1 GB. */
+const PAGES_BYTES = 1e9;
+
+/** No file in the site is over the host's size limit, nor the site as a whole. */
+const sizesCheck: Check = async ({ site, host }) => {
   const findings: Finding[] = [];
+  let all = 0;
   for (const file of await filesIn(site)) {
     const { size } = await stat(join(site, file));
+    all += size;
     if (size > MAX_FILE_BYTES)
       findings.push(
         fail(
@@ -671,7 +677,15 @@ const sizesCheck: Check = async ({ site }) => {
         ),
       );
   }
-  return findings.length > 0 ? findings : [ok("sizes", "no file is over 25 MiB")];
+  if (findings.length === 0) findings.push(ok("sizes", "no file is over 25 MiB"));
+  if (host === "none" && all > PAGES_BYTES)
+    findings.push({
+      check: "size of the site",
+      ok: true,
+      warning: true,
+      message: `${Math.round(all / 1e6)} MB in all, and GitHub Pages publishes 1 GB at the most: build the directory with \`paidia site --compact\`, which stores the languages' files compressed, or with fewer languages`,
+    });
+  return findings;
 };
 
 /**

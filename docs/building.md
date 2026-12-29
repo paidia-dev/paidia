@@ -53,7 +53,8 @@ every option. The most used are:
 
 | Option | Does |
 |---|---|
-| `--precompress` | writes the compressed files, for nginx and Caddy |
+| `--compact` | stores the languages' files compressed, for a host that limits the size of a site or compresses nothing ([hosts.md](hosts.md#the-size-of-a-site)) |
+| `--precompress` | writes compressed copies beside the files, for nginx and Caddy |
 | `--messages <dir>` | lays your own texts over the built-in ones ([styling.md](styling.md#your-own-labels)) |
 | `--titles <dir>` | lays your own titles over those of the packages ([styling.md](styling.md#titles-of-tabs-options-and-examples)) |
 | `--network`, `--renderers`, `--autorun`, `--markup`, `--threads`, `--canvas` | builds for a sandbox other than the default ([sandbox.md](sandbox.md#the-sandbox-setting)) |
@@ -106,6 +107,8 @@ Each host's steps, and the policy that your pages need, are in [hosts.md](hosts.
 
 - Set `paidia.base` (and `paidia.host`) to have the directory carry `headers/` for that place.
 - Set `paidia.site` to a built site to get `checks.playgrounds-site`, which runs `verify` on it.
+- With `paidia.compact = true` the languages' files are stored compressed, each language in a derivation of its own
+  ([hosts.md](hosts.md#the-size-of-a-site)).
 - With `paidia.precompress = true` each file that a host would compress gets a `<file>.br` and a `<file>.gz`, and the rules for nginx and
   Caddy serve them.
 
@@ -172,6 +175,7 @@ derivation does not have. `--frames` and `--element` are the flake's own.
 | The module's | The function |
 |---|---|
 | `packages.playgrounds` | `inputs.paidia.lib.mkPlaygrounds pkgs { packages = [ … ]; }` |
+| `paidia.languagePackages` with `paidia.compact`, for a remote's engines | `lib.compactPackage pkgs package` for each |
 | `checks.playgrounds` | `lib.checkPlaygrounds pkgs directory` |
 | `checks.playgrounds-site` | `lib.checkSite pkgs { site; base; host; }`, for Vercel and Firebase Hosting with `hostFile` |
 

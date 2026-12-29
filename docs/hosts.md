@@ -285,7 +285,8 @@ server {
 
 - **Compression is off in a plain nginx**, and `gzip on` alone compresses only HTML. Without the
   `gzip_types` line a reader downloads far more than the Run button says.
-- **Files compressed once.** `paidia site --precompress` (Nix: `precompress = true`) writes a `.gz` and a
+- **Files compressed once.** With `paidia site --compact` the languages' large files need no setting at all
+  ([The size of a site](#the-size-of-a-site)). `paidia site --precompress` (Nix: `precompress = true`) writes a `.gz` and a
   `.br` beside each file, and the rendered rules then send the `.gz` (`gzip_static`, which the
   packages of nginx.org and the distributions have). The size on the Run button counts brotli: with
   `.gz` a reader downloads somewhat more, about a sixth for Python. With the module ngx_brotli, put
@@ -482,7 +483,8 @@ holds. [A few protections are lost](#what-is-lost). Each page carries its policy
 3. If GitHub Pages publishes from a branch, put an empty file `.nojekyll` at the top of what you publish. Otherwise Jekyll drops the files
    and directories that start with `_`, such as Astro's `_astro/`. A deploy from a workflow does not need it.
 
-GitHub Pages sends the files of the directory as they are, and `.wasm` as `application/wasm`: there is no type to set.
+GitHub Pages sends the files of the directory as they are, and `.wasm` as `application/wasm`: there is no type to set. It publishes a
+site of at most 1 GB. With many languages, build the directory with [`--compact`](#the-size-of-a-site).
 
 The site of a project is at `https://name.github.io/project/`. Write `/project/paidia/` in the addresses of the pages there. The
 command stays as above: with `--host none`, `--base` only says where the directory is in `dist`. `--online` asks for the files at the
@@ -534,6 +536,36 @@ It does not look for headers. It checks the directory itself (the index, the man
 - that each page with a playground has its policy as a meta element, in the place and with the sources said above;
 - that this policy lists no `frame-ancestors`, `report-uri`, `report-to` or `sandbox`, which a meta policy ignores;
 - that each frame document has its own meta policy as the first element of its head. This is checked for every host.
+
+## The size of a site
+
+Some hosts limit the size of a site: GitHub Pages publishes 1 GB at the most. They count the files as they lie there. A language's
+WebAssembly and JavaScript files are large and lie there uncompressed, because most hosts compress them on the way to the reader. Other
+hosts compress nothing, such as an object store like S3, or an nginx with no setting for it. There your readers download these files at
+their full size.
+
+In both cases build the directory with `--compact`:
+
+```sh
+paidia site dist/paidia --base /paidia/ --compact node_modules/@paidia/lang-go node_modules/@paidia/lang-haskell
+```
+
+The languages' files then lie there compressed, and the page unpacks them. Sixty languages take 350 MB in place of 940 MB. Your server
+needs no setting for them, and your page's policy none either.
+
+- **Your readers download no more than before.** GitHub Pages compresses with gzip, and the build with brotli where that is much smaller:
+  the first run of Go is 13 MB in place of 18 MB. From a host that compresses nothing it would be 70 MB.
+- **The build takes longer,** because it compresses as strongly as it can: a minute and a half for Go or C++ alone, five minutes for the
+  sixty languages on four cores. Nix keeps the result of each language until the language changes.
+- **A [remote](remote.md) that runs some of these languages** needs its engines in the same form. Give `paidia engines` the option
+  too, or the remote says that it does not have this build of the language.
+- **CloudFront in front of S3** compresses only files of up to 10 MB, and the build stores a large file in parts of 16 MB. So there too
+  `--compact` is what makes the large files small.
+- **`--precompress` is another thing:** it writes compressed copies *beside* the files, for nginx and Caddy, and so makes the directory
+  larger. You may use both. The files that lie there compressed get no copies.
+- **With Nix** it is `paidia.compact = true`, or `compact = true` for `lib.mkPlaygrounds`.
+
+On any other host you do not need it. `paidia verify` with `--host none` warns of a site that is over 1 GB.
 
 ## The live site
 
@@ -796,7 +828,7 @@ With `--base` it fails on:
   command that joins them.
 
 A page with no policy at all is a warning, since nothing there stops a playground. With `--host none`, where the policy can only be on
-the page, it is a failure.
+the page, it is a failure. There a site of over 1 GB is a warning too ([The size of a site](#the-size-of-a-site)).
 
 ### Which pages it judges
 

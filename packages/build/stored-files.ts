@@ -1,6 +1,7 @@
 /**
  * How a package's worker files are stored (docs/plan.md D19): as they are or as a compressed stream, whole or in
- * parts, and what the manifest says of each. `assemble` stores a package by it.
+ * parts, and what the manifest says of each. `assemble` stores by it the files that hosts do not compress, and
+ * `compact` (./compact.ts) those of a finished package that are left.
  *
  * A file is stored compressed where that saves at least `MIN_SAVING`: as gzip, which every browser unpacks itself, or
  * as brotli, where that saves enough more (`BROTLI_SAVING`, `BROTLI_TOTAL_SAVING`) and only variants that run
@@ -89,7 +90,10 @@ export async function fewAtATime<T, R>(
   return results;
 }
 
-/** A file's compressed streams, each only where it is worth storing, and what brotli saves over the other. */
+/**
+ * A file's compressed streams, each only where it may be worth storing, and what brotli saves over the other. Where
+ * brotli's is stored whatever else is fetched with it, there is no other: a build holds many of these.
+ */
 export interface Streams {
   gzip: Uint8Array | undefined;
   brotli: Uint8Array | undefined;
@@ -115,7 +119,11 @@ export async function streamsOf(bytes: Uint8Array, wasm: boolean): Promise<Strea
     ])
   ).map(small);
   const saved = dense ? (gzipped ?? bytes).byteLength - dense.byteLength : 0;
-  return { gzip: gzipped, brotli: saved >= BROTLI_SAVING ? dense : undefined, saved };
+  return {
+    gzip: saved >= BROTLI_TOTAL_SAVING ? undefined : gzipped,
+    brotli: saved >= BROTLI_SAVING ? dense : undefined,
+    saved,
+  };
 }
 
 /** What a file is stored as: its compressed stream. */
@@ -149,7 +157,7 @@ export function storedFile(
   bytes: Uint8Array,
   partBytes: number,
   encoded?: { encoding: Encoding; decoded: number },
-): { entry: FileEntry; pieces: { path: string; bytes: Uint8Array }[] } {
+): { entry: FileEntry; pieces: (Piece & { bytes: Uint8Array })[] } {
   const sizing = (data: Uint8Array) => ({
     hash: sha256(data),
     bytes: data.byteLength,
@@ -158,15 +166,18 @@ export function storedFile(
       ? data.byteLength
       : brotliCompressSync(data, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }).byteLength,
   });
-  if (bytes.byteLength <= partBytes)
-    return { entry: { path, ...sizing(bytes), ...encoded }, pieces: [{ path, bytes }] };
-  const pieces: { path: string; bytes: Uint8Array }[] = [];
-  for (let at = 0; at < bytes.byteLength; at += partBytes)
-    pieces.push({
-      path: `${path}.part${pieces.length}`,
-      bytes: bytes.subarray(at, at + partBytes),
-    });
-  const parts = pieces.map((piece) => ({ path: piece.path, ...sizing(piece.bytes) }));
+  if (bytes.byteLength <= partBytes) {
+    const entry = { path, ...sizing(bytes), ...encoded };
+    return { entry, pieces: [{ path, file: path, hash: entry.hash, bytes }] };
+  }
+  const parts: NonNullable<FileEntry["parts"]> = [];
+  const pieces: (Piece & { bytes: Uint8Array })[] = [];
+  for (let at = 0; at < bytes.byteLength; at += partBytes) {
+    const data = bytes.subarray(at, at + partBytes);
+    const part = { path: `${path}.part${parts.length}`, ...sizing(data) };
+    parts.push(part);
+    pieces.push({ path: part.path, file: path, hash: part.hash, bytes: data });
+  }
   const entry = {
     path,
     hash: sha256(bytes),
@@ -178,17 +189,23 @@ export function storedFile(
   return { entry, pieces };
 }
 
-/** Every stored piece of a manifest's workers: its path in the package, the file's path, and its hash. */
-export function pieces(manifest: Manifest): { path: string; file: string; hash: string }[] {
-  return manifest.workers.flatMap((w) =>
-    w.variants.flatMap((v) =>
-      v.files.flatMap((f) =>
-        (f.parts ?? [{ path: f.path, hash: f.hash }]).map((p) => ({
-          path: p.path,
-          file: f.path,
-          hash: p.hash,
-        })),
-      ),
-    ),
-  );
+/** A stored piece of a worker's file: the file itself, or a part of it. */
+export interface Piece {
+  /** Its path in the package. */
+  path: string;
+  /** The file's path. */
+  file: string;
+  /** The sha256 of its bytes. */
+  hash: string;
 }
+
+/** The stored pieces of a file. */
+export const piecesOf = (file: FileEntry): Piece[] =>
+  (file.parts ?? [file]).map(({ path, hash }) => ({ path, file: file.path, hash }));
+
+/** The files of a manifest's workers, one that several variants have as often. */
+export const workerFiles = (manifest: Manifest): FileEntry[] =>
+  manifest.workers.flatMap((w) => w.variants.flatMap((v) => v.files));
+
+/** Every stored piece of a manifest's workers. */
+export const pieces = (manifest: Manifest): Piece[] => workerFiles(manifest).flatMap(piecesOf);

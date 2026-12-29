@@ -3,10 +3,11 @@
  * document (docs/plan.md D37): change events and remote changes between two
  * elements relayed as a host would, the `code` property, item and state
  * events, seeded outputs, `run()`, a graph's standalone SVG, and a nested
- * base with precompressed files.
+ * base with files that are stored compressed, and with compressed ones beside the others.
  */
 import { expect, type Page, test } from "@playwright/test";
-import { FULL, openPage } from "./sites.ts";
+import type { DirectoryIndex, Manifest } from "../packages/protocol/index.ts";
+import { FULL, hasPackage, openPage } from "./sites.ts";
 
 interface Logged {
   id: string;
@@ -404,12 +405,30 @@ test("activate() starts the engine and the editor's language server, and runs no
   await expect(page.locator("#act .pg-output .pg-item")).toHaveCount(0);
 });
 
-test("runs under a nested base, from a precompressed directory", async ({ page }) => {
+test("runs under a nested base, from a directory built with compact and precompress (D257)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const id = "lambda-template-rust";
+  test.skip(!hasPackage(id), `the ${id} package is not in the e2e directory (PLAYGROUND_PACKAGES)`);
   await openPage(page, `${FULL}/nested.html`);
-  const el = page.locator("#nested");
-  await expect(el.locator(".pg-run")).toHaveText(/^Run \(\d+ (B|kB)\)$/);
-  await el.locator(".pg-run").click();
-  await expect(el.locator(".pg-output")).toContainText('echo "nested"');
-  const response = await page.request.get(`${FULL}/chat/paidia/index.json.br`);
-  expect(response.ok()).toBe(true);
+  const outputs = { nested: 'echo "nested"', compact: "λx. x" };
+  for (const [name, text] of Object.entries(outputs))
+    await test.step(name, async () => {
+      const el = page.locator(`#${name}`);
+      await expect(el.locator(".pg-run")).toHaveText(/^Run \(\d+ (B|kB)\)$/);
+      await el.locator(".pg-run").click();
+      await expect(el.locator(".pg-output")).toContainText(text);
+    });
+  const base = `${FULL}/chat/paidia/`;
+  const get = async (path: string) => page.request.get(base + path);
+  expect((await get("index.json.br")).ok()).toBe(true);
+  // What ran there is a WebAssembly file that is stored as a gzip stream, and has no other beside it.
+  const { packages } = (await (await get("index.json")).json()) as DirectoryIndex;
+  const path = packages.find((entry) => entry.id === id)?.path;
+  const manifest = (await (await get(`${path}manifest.json`)).json()) as Manifest;
+  const files = manifest.workers.flatMap((w) => w.variants.flatMap((v) => v.files));
+  const wasm = files.find((file) => file.path.endsWith(".wasm"));
+  expect(wasm?.encoding).toBe("gzip");
+  expect((await get(`blobs/${wasm?.hash}.wasm`)).ok()).toBe(true);
+  expect((await get(`blobs/${wasm?.hash}.wasm.br`)).status()).toBe(404);
 });

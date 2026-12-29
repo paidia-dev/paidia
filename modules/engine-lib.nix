@@ -7,6 +7,13 @@
 #       the id the language server knows the language by (the package's own
 #       id, unless it already names another), so that the server, the
 #       grammar's scope and every tool see the same language under any name.
+#   lib.compactPackage pkgs package
+#       The same package with its worker files stored compressed, whatever their extension
+#       (docs/plan.md D257): the form that a site built with `compact' has of it, so the one a
+#       remote's engines for that site are made of (`lib.mkRemoteEngines'). `mkPlaygrounds' and
+#       the flake module make it themselves. A derivation for each package, so that a change to one
+#       compresses no other again. A package that has this form is given back; a built
+#       directory, as from npm, stays as it is, and `paidia site' stores its files anew.
 #   lib.mkEngine defaultId build pkgs args
 #       An engine's frame, for the languages whose package needs no
 #       identity of its own: `build pkgs args' makes the package from the
@@ -19,6 +26,37 @@
 # (the site's own code, by name) where the language has them.
 { lib, ... }:
 let
+  nodejsOf = import ./_lib/nodejs.nix;
+
+  # What compresses, and what it imports: a change elsewhere in the framework compresses nothing again.
+  compactor = lib.fileset.toSource {
+    root = ../.;
+    fileset = lib.fileset.unions (
+      import ./_lib/import-closure.nix { inherit lib; } [ ../packages/build/compact.ts ]
+    );
+  };
+
+  compactPackage =
+    pkgs: package:
+    if package.compact or false then
+      package
+    else
+      pkgs.runCommand "${package.name or "playground"}-compact"
+        {
+          nativeBuildInputs = [ (nodejsOf pkgs).nodejs ];
+          passthru = {
+            compact = true;
+          }
+          // lib.optionalAttrs (package ? native) { inherit (package) native; };
+        }
+        ''
+          if [ -e ${package}/manifest.json ]; then
+            node ${compactor}/packages/build/compact.ts ${package} $out
+          else
+            ln -s ${package} $out
+          fi
+        '';
+
   renamePackage =
     pkgs: package:
     {
@@ -64,5 +102,5 @@ let
     if identity == { } then package else renamePackage pkgs package ({ id = defaultId; } // identity);
 in
 {
-  config.flake.lib = { inherit renamePackage mkEngine; };
+  config.flake.lib = { inherit compactPackage renamePackage mkEngine; };
 }

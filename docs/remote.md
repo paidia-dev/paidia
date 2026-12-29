@@ -163,6 +163,10 @@ A package built otherwise writes its own with `paidia engines`, and lists its cl
 link that leads out of the package's directory, other than straight to a path of `/nix/store`. It would copy a file of yours into the engine,
 which every session of that engine can read.
 
+**A site built with [`--compact`](hosts.md#the-size-of-a-site)** has each language in another form, which is another build of it to the remote. Make the
+engines of the same form: `paidia engines --compact`, or in Nix `mkRemoteEngines pkgs (map (paidia.lib.compactPackage pkgs) [ … ])`. The flake
+module's `languagePackages` have it already.
+
 **An instance is whole.** Each `instances.<name>` is a unit of its own, `paidia-remote-<name>`, with its own engines, origins, secret and
 limits. A second site on the machine is a second instance, on another `settings.listen`. The options beside `settings` are the unit's:
 

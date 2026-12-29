@@ -34,6 +34,9 @@
  * serves precompressed files (Caddy's `precompressed`, nginx's `gzip_static` and
  * `brotli_static`); the headers enable that for Caddy and nginx.
  *
+ * With `compact`, every worker file is stored compressed where that saves enough (./compact.ts), and gets no such
+ * sibling.
+ *
  * A file or directory of a package whose name begins with a dot is left out, with a note: a web server
  * may read it as its own settings (Apache's `.htaccess`, PHP's `.user.ini`), and those would be the
  * package's word on the site's origin. One that the manifest names is an error: a page would ask for it.
@@ -59,7 +62,7 @@
  * `paidia site` (./cli.ts) runs it; so does `lib.mkPlaygrounds`.
  */
 import { createHash } from "node:crypto";
-import { chmod, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -92,12 +95,13 @@ import {
   validateIndex,
   variantsAt,
 } from "../protocol/index.ts";
+import { compact } from "./compact.ts";
 import { writeFixedNames } from "./fixed-names.ts";
 import { listedTags } from "./listed-tags.ts";
 import { filesIn, PLAYGROUNDS, writeFiles } from "./built-files.ts";
 import { besidePackage, copy, refuseLinksOut, replaceOutput, warn } from "./output.ts";
 import { copyLicences, type Held, stringsOf, writeLicenceList } from "./site-licences.ts";
-import { pieces } from "./stored-files.ts";
+import { type Piece, pieces, piecesOf, workerFiles } from "./stored-files.ts";
 import { titlesPath, writeTitles } from "./titles.ts";
 
 /**
@@ -121,6 +125,11 @@ export interface SiteOptions extends SwitchOptions {
    */
   element?: string;
   packages: string[];
+  /**
+   * Store the packages' files compressed, for a host that limits the size of a site or compresses nothing: the
+   * page unpacks them. A remote's engines must then be of the same form (`paidia engines --compact`).
+   */
+  compact?: boolean;
   /** Write `<file>.br` and `<file>.gz` beside each file a host would compress. */
   precompress?: boolean;
   /** The framework's version, for `index.json`. */
@@ -232,13 +241,16 @@ async function ownCompressed(dir: string, all: readonly string[]): Promise<Set<s
 /**
  * Writes `<file>.br` and `<file>.gz` beside each compressible file under `dir`, each where it is
  * smaller; the files that got one. A package's own file of such a name stays, since its directory is
- * named by its content, and must be that file compressed.
+ * named by its content, and must be that file compressed. A file of `stored` is a compressed stream as it lies.
  */
-export async function precompress(dir: string): Promise<string[]> {
+export async function precompress(
+  dir: string,
+  stored: ReadonlySet<string> = new Set(),
+): Promise<string[]> {
   const written: string[] = [];
   const all = await filesIn(dir);
   const own = await ownCompressed(dir, all);
-  const todo = all.filter((f) => COMPRESSIBLE.test(f));
+  const todo = all.filter((f) => COMPRESSIBLE.test(f) && !stored.has(f));
   // A package copied from the Nix store keeps its read-only directories.
   for (const parent of new Set(todo.map((f) => join(dir, f, "..")))) {
     const { mode } = await stat(parent);
@@ -504,12 +516,7 @@ async function directoryOf(id: string, dir: string, paths: readonly string[]): P
  * Stores the file at `source` as the blob of a piece of the package `id`, once. An error unless it is
  * the file the manifest lists: a blob's name is its hash, and a browser keeps it for a year.
  */
-async function storeBlob(
-  id: string,
-  piece: { path: string; file: string; hash: string },
-  source: string,
-  out: string,
-): Promise<void> {
+async function storeBlob(id: string, piece: Piece, source: string, out: string): Promise<void> {
   if (sha256(await readFile(source)) !== piece.hash)
     throw new Error(`${id}: ${piece.path} is not the file the manifest lists (sha256 differs)`);
   const target = join(out, "blobs", blobName(piece.hash, piece.file));
@@ -639,6 +646,28 @@ async function addBuilt(
 }
 
 /**
+ * Stores the worker files of the packages in `out` compressed (./compact.ts): their blobs, their manifests, and so
+ * their directories' names. `held` and `entries` say the same of each package afterwards, in their order.
+ */
+async function compactBlobs(out: string, held: Held[], entries: IndexPackage[]): Promise<void> {
+  const manifests = held.map(({ path }) => join(out, path, "manifest.json"));
+  const texts = await Promise.all(manifests.map((file) => readFile(file, "utf8")));
+  const at = ({ hash, file }: Piece) => join(out, "blobs", blobName(hash, file));
+  const made = await compact(texts.map((text) => ({ text, at })));
+  for (const [i, text] of made.entries()) {
+    const [one, entry, file] = [held[i], entries[i], manifests[i]];
+    if (!one || !entry || !file || text === texts[i]) continue;
+    await writeFile(file, text);
+    const manifest = JSON.parse(text) as Manifest;
+    const path = await directoryOf(manifest.id, join(out, one.path), one.files);
+    await rename(join(out, one.path), join(out, path));
+    held[i] = { ...one, manifest, path };
+    const { variants } = indexEntry(manifest, path);
+    entries[i] = { ...entry, path, variants, hash: sha256(text) };
+  }
+}
+
+/**
  * Writes the directory in place of an earlier build's; throws, with nothing changed, where `out` holds
  * what no build wrote, and a `TypeError` for a switch's value that is none.
  */
@@ -654,14 +683,21 @@ export async function assembleSite(options: SiteOptions): Promise<void> {
 
 /** The same with the switches' values checked, into an empty directory. */
 async function writeSite(options: DirectoryOptions, sandbox: SwitchValues): Promise<void> {
-  await writeParts(options, sandbox);
-  if (options.precompress) await precompress(options.out);
+  const manifests = await writeParts(options, sandbox);
+  if (options.precompress) {
+    const streams = manifests.flatMap(workerFiles).filter((file) => file.encoding !== undefined);
+    const paths = streams.flatMap(piecesOf).map((p) => `blobs/${blobName(p.hash, p.file)}`);
+    await precompress(options.out, new Set(paths));
+  }
   if (options.headers !== false) await writeFixedNames(options.out);
   await writeFiles(options.out);
 }
 
-/** All but the lists of the files. The switches' values are opaque here, so each step is for all of them. */
-async function writeParts(options: DirectoryOptions, sandbox: SwitchValues): Promise<void> {
+/**
+ * All but the lists of the files; the packages' manifests. The switches' values are opaque here, so each step is for
+ * all of them.
+ */
+async function writeParts(options: DirectoryOptions, sandbox: SwitchValues): Promise<Manifest[]> {
   const { out } = options;
   await mkdir(join(out, "packages"), { recursive: true });
   await mkdir(join(out, "blobs"), { recursive: true });
@@ -727,6 +763,7 @@ async function writeParts(options: DirectoryOptions, sandbox: SwitchValues): Pro
     for (const note of notesOn(manifest, sandbox)) warn(`note: ${note}`);
   }
 
+  if (options.compact) await compactBlobs(out, held, entries);
   if (options.element) await writeLicenceList(out, held, options.version);
 
   // The frames that the packages need besides (D160): only where one does.
@@ -754,7 +791,7 @@ async function writeParts(options: DirectoryOptions, sandbox: SwitchValues): Pro
   };
   await writeFile(join(out, "index.json"), `${JSON.stringify(index, null, 2)}\n`);
 
-  if (options.headers === false) return;
+  if (options.headers === false) return manifests;
   const data = headersData({
     frames: {
       ...Object.fromEntries(
@@ -773,4 +810,5 @@ async function writeParts(options: DirectoryOptions, sandbox: SwitchValues): Pro
     for (const [file, host] of headerFiles())
       await writeFile(join(out, "headers", file), renderFor(host, data, { base }));
   }
+  return manifests;
 }
