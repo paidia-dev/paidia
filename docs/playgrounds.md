@@ -892,7 +892,7 @@ shows. Both take the names that the language package declares:
 | `tune.wave` | a part that shows a result in another way, here [a sound as its wave](#sounds), and may stand beside the whole output |
 | `run.stdout run.stderr` | in `output`, both parts in one pane, in the order of the run; in `tabs`, a tab each |
 | `run proof` | in `output`, two outputs in one pane, a section each with its title; in `tabs`, a tab each |
-| `result` | a group the package offers: outputs it arranged so, under one name |
+| `result` | a group the package offers: outputs, and parts such as `tune.wave`, that it arranged so, under one name |
 
 **To see the names** of a language, look at `pg.language` in the console: `outputs`, each output's `parts`,
 and `groups`. Not every package declares parts or groups.
@@ -900,7 +900,7 @@ and `groups`. Not every package declares parts or groups.
 - The program runs once, however many panes show parts of it. A pane with `controls` has one Run, which
   produces everything the pane shows, what is produced on demand too, and one Stop, which ends all of it.
 - Without `output`, a pane shows what the playground's first tab shows by default. There a group stands in
-  place of the outputs it shows; `tabs="check run"` gives them a tab each again.
+  place of the outputs it shows whole; `tabs="check run"` gives them a tab each again.
 - Every pane says itself that its run failed or was stopped. A part the run left empty says "Nothing to
   show."; `paidia-output:state(empty) { display: none }` hides such a pane instead.
 - What a playground asks its reader (whether to send the code to your remote, a line the program waits for) it

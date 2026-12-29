@@ -94,6 +94,18 @@ describe("parts and groups of outputs (D174)", () => {
     expect(view.items(items)[0]?.data).toBe(items[1]?.data);
   });
 
+  it("with a view, a part is in a group too, and its output keeps its tab unless the group shows it whole", () => {
+    const heard = (...shows: string[]) =>
+      manifest([tree, sound, steps], [{ id: "heard", title: "Heard", shows }]);
+    const both = heard("sound", "sound.wave");
+    expect(arrangementProblem(both)).toBeUndefined();
+    expect(arrange(both, ["heard"]).shown.map(nameOf)).toEqual(["sound", "sound.wave"]);
+    expect(defaultTabs(both)).toEqual(["tree", "heard", "steps"]);
+    const wave = heard("steps", "sound.wave");
+    expect(defaultTabs(wave)).toEqual(["tree", "heard", "sound"]);
+    expect(tabsOf(wave, ["heard", "sound"]).map((tab) => tab.id)).toEqual(["heard", "sound"]);
+  });
+
   const say = (stream: Stream, text: string): Item => ({
     kind: ANSI,
     data: { stream, text },
@@ -251,11 +263,16 @@ describe("parts and groups of outputs (D174)", () => {
     expect(group({ id: "tree" })).toContain("has the name of an output");
     expect(group({ shows: ["run"] })).toContain("fewer than two");
     expect(group({ shows: ["run", "nope"] })).toContain("shows nope");
+    expect(group({ shows: ["tree", "run.nope"] })).toContain("shows run.nope");
+    expect(group({ shows: ["tree", "run.figures"] })).toContain("a part without a view");
     // A page draws the input fields of one output of a tab.
     const asks = { ...tree, takes: ["stdin"] } as OutputDecl;
     const fields = (first: OutputDecl) =>
       arrangementProblem(manifest([first, asks], [{ ...both, shows: ["run", "tree"] }]));
     expect(fields(run)).toBeUndefined();
     expect(fields({ ...run, takes: ["argv"] })).toContain("two outputs with input fields");
+    // One that it shows twice has them once.
+    const twice = { ...both, shows: ["sound", "sound.wave"] };
+    expect(arrangementProblem(manifest([{ ...sound, takes: ["stdin"] }], [twice]))).toBeUndefined();
   });
 });

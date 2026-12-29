@@ -546,7 +546,8 @@ A site places each output where it wants. So declare what you produce as separat
    lists is in one part. A part with a `view` is a second look at items, beside these: [a sound as its wave](#sounds).
 3. **A `group` shows whole outputs together,** at least two, one below the other. It stands in the tabs in place of
    them, where the first of them stood. Declare one only where results of one press are read together and tabs would
-   hide all but the first. Most packages need none.
+   hide all but the first. Most packages need none. A part with a `view` can be in one too, below its output, say:
+   `"shows": ["tune", "tune.wave"]`. No other part can.
 
 A reader who sees a group sees all its outputs. So one that is produced on demand is produced as soon as the group
 shows, and again by the group's Run: leave a costly one out. At most one output of a group has input fields (`takes`,
@@ -1549,7 +1550,8 @@ tune({ document: { text } }) {
   "parts": [{ "id": "wave", "title": "Waveform", "kinds": ["audio/wav"], "view": "wave" }]
   ```
 
-  For an output `tune` a page names it `tune.wave`, and it is one player with the whole output.
+  For an output `tune` a page names it `tune.wave`, and it is one player with the whole output. To show it without
+  being asked, put that name in a [group](#outputs-parts-and-groups).
 - **Tracks:** if your worker mixes the sound itself, it can tell what is in it: instruments, the speakers of a
   dialogue, the left and the right ear. The part with the wave then draws one for each. Nothing else shows them, so
   declare that part. Give the samples of each as they are in the mix, and its name, if it has one, in the document's

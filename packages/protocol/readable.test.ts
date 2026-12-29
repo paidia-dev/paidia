@@ -76,7 +76,7 @@ const full = (): Loose =>
         tests: true,
       },
     ],
-    groups: [{ id: "all-of-it", title: "All", shows: ["run", "tree"] }],
+    groups: [{ id: "all-of-it", title: "All", shows: ["run", "run.wave", "tree"] }],
     examples: [
       { name: "One", path: "1.toy", status: "error" },
       { name: "Two", path: "2.toy" },
@@ -276,6 +276,7 @@ describe("a manifest of a later version (D209)", () => {
     const m = full();
     m.outputs[0].kinds.push("audio/flac");
     m.outputs[0].takes = ["files"];
+    m.outputs[0].parts[3].view = "spectrum";
     m.outputs[1].triggers = ["save"];
     m.workers[0].serves.push("debug");
     // A worker that serves only what this version does not know serves nothing here.

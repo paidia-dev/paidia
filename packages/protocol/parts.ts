@@ -43,7 +43,7 @@ export interface Arrangement {
 
 /**
  * Reads names, in order: an output's id, `<output>.<part>`, or a group's id, which stands for the
- * outputs it shows. An output named twice is shown once, at its first place, with the parts of
+ * names it shows. An output named twice is shown once, at its first place, with the parts of
  * both; its parts together keep the run's order. An output named whole is whole. A part with a view
  * is apart from all of them, since the same items are drawn in another way there.
  */
@@ -142,14 +142,17 @@ export interface Titled extends Arranged {
   readonly outputs: readonly (OutputTab & Arranged["outputs"][number])[];
 }
 
-/** The groups that stand at this output's place: it is the first they show, in the package's order. */
+/** The groups that stand at this output's place: it is the first they show, whole or a part of it, in the package's order. */
 const groupsAt = ({ outputs, groups = [] }: Arranged, id: string): OutputGroup[] =>
-  groups.filter(({ shows }) => outputs.find((o) => shows.includes(o.id))?.id === id);
+  groups.filter(({ shows }) => {
+    const shown = shows.map((name) => name.split(".")[0]);
+    return outputs.find((o) => shown.includes(o.id))?.id === id;
+  });
 
 /**
  * The tabs of a playground that names none, and what a pane that names none shows first: the
  * outputs in the package's order, each group at the place of the first output it shows, instead
- * of the outputs it shows.
+ * of the outputs it shows whole.
  */
 export function defaultTabs(declared: Arranged): string[] {
   const grouped = new Set(declared.groups?.flatMap((g) => g.shows));

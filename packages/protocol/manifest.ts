@@ -366,16 +366,20 @@ const inputFile = union([packagePath, object({ path: packagePath, hash: optional
 /** At most this many outputs a package declares. */
 const MAX_OUTPUTS = 32;
 
-/** At most this many groups a package offers, and outputs one shows. */
+/** At most this many groups a package offers, and names one shows. */
 export const MAX_GROUPS = 8;
 export const MAX_SHOWS = 16;
 
-/** What a group shows: an output, by its id. A later version may name more (`run.stdout`). */
-const shownName = refine(outputId, () => undefined, { word: true });
+/** What a group shows: an output, by its id, or a part of one (`tune.wave`). A later version may name more. */
+const shownName = refine(
+  string({ pattern: /^[a-z][a-z0-9-]{0,63}(\.[a-z][a-z0-9-]{0,63})?$/ }),
+  () => undefined,
+  { word: true },
+);
 
 /**
  * Outputs shown together under one name (D174), one below the other: what a page gets with one
- * element. In the playground's tabs a group stands in place of the outputs it shows
+ * element. In the playground's tabs a group stands in place of the outputs it shows whole
  * (`defaultTabs`), so a package declares one only where that is its best first view. A host leaves
  * out a group with a key it does not know.
  */
@@ -384,7 +388,10 @@ export const outputGroup = object(
     /** Shares the outputs' namespace: `output="<id>"` names one or the other. */
     id: outputId,
     title: string({ minLength: 1, maxLength: 64 }),
-    /** Ids of outputs, in the order they are drawn. */
+    /**
+     * Ids of outputs, and names of parts with a view (`tune.wave`), which show again what is in the output, in the
+     * order they are drawn.
+     */
     shows: array(shownName, { maxItems: MAX_SHOWS, unique: true, whole: true }),
   },
   { strict: true },
@@ -641,7 +648,7 @@ export function hashedFiles(manifest: Manifest): { path: string; hash: string }[
  * A manifest as a host reads it (D209): what every page and remote reads before using a package. It
  * may be older than the package, so what names a word it does not know is left out with only what
  * depends on it (`readKnown`), as is an output, a part or a group with a page's word for its id
- * (`isPageWord`), and the rest is held to the schema. A group keeps the outputs that are left, and an
+ * (`isPageWord`), and the rest is held to the schema. A group keeps the outputs and parts that are left, and an
  * output its name: a group of the same id is none (D174). A manifest of which nothing is left, or of a
  * later version, needs a newer Paidia, and the issue says so.
  */
@@ -653,12 +660,14 @@ export function readManifest(value: unknown): Result<Manifest> {
   const outputs = named(read.value.outputs).map((o) =>
     o.parts ? { ...o, parts: named(o.parts) } : o,
   );
-  const ids = new Set(outputs.map((o) => o.id));
+  const names = new Set(
+    outputs.flatMap(({ id, parts = [] }) => [id, ...parts.map((part) => `${id}.${part.id}`)]),
+  );
   const groups =
     read.value.groups &&
     named(read.value.groups)
-      .map((g) => ({ ...g, shows: g.shows.filter((id) => ids.has(id)) }))
-      .filter((g) => g.shows.length > 0 && !ids.has(g.id));
+      .map((g) => ({ ...g, shows: g.shows.filter((name) => names.has(name)) }))
+      .filter((g) => g.shows.length > 0 && !names.has(g.id));
   return { ok: true, value: { ...read.value, outputs, ...(groups && { groups }) } };
 }
 

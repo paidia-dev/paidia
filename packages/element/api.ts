@@ -532,7 +532,7 @@ The names are \`semantic-tokens\`, \`signature-help\`, \`inlay-hints\`, \`comple
           default: "`all`",
           text: `The outputs that get a tab.
 
-Ids are separated by spaces. They name outputs, their parts (\`run.figures\`) and the package's groups, a tab each in the package's order. With \`all\`, a group stands in place of the outputs it shows.`,
+Ids are separated by spaces. They name outputs, their parts (\`run.figures\`) and the package's groups, a tab each in the package's order. With \`all\`, a group stands in place of the outputs it shows whole.`,
         },
         live: {
           takes: "`shown`, `all`, `none`, or ids",

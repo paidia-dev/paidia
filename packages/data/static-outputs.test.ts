@@ -76,6 +76,23 @@ describe("the static copies of outputs", () => {
       "result: |Output|a|Error output:|b",
     ]);
     expect(read(outputCopies(outputs.slice(2), { declared }))).toEqual(["lines: |1"]);
+    // A part with a view is a section beside its output, in the room of that view.
+    const tune: DeclaredOutputs = {
+      outputs: [
+        {
+          id: "tune",
+          title: "Tune",
+          triggers: ["run"],
+          kinds: ["audio/wav"],
+          parts: [{ id: "wave", title: "Wave", kinds: ["audio/wav"], view: "wave" }],
+        },
+      ],
+      groups: [{ id: "heard", title: "Heard", shows: ["tune", "tune.wave"] }],
+    };
+    const beep = { kind: "audio/wav", data: { base64: "UklGRiQAAABXQVZF", alt: "A beep" } };
+    const html = outputCopies([{ output: "tune", items: [beep] }], { declared: tune });
+    expect(read(html)).toEqual(["heard: |Tune|A beep|Wave|A beep"]);
+    expect(html.split("pg-item-wave")).toHaveLength(2);
   });
 
   test("leave a name the page has its own copy of, and put no markup in a name or a title", () => {

@@ -63,8 +63,8 @@ function partsProblem(o: OutputDecl): string | undefined {
 /**
  * Why a package's outputs, parts and groups do not hold together: an id that is a page's
  * word; a part no item can fill, items in no part or in two; a group with a name that is taken, of
- * fewer than two outputs, of one the package does not declare, or of two with input fields, which a
- * page draws for one output of a tab.
+ * fewer than two names, of one the package does not declare or that is a part without a view, whose items would
+ * stand in two tabs, or of two outputs with input fields, which a page draws for one output of a tab.
  */
 export function arrangementProblem(m: Manifest): string | undefined {
   const ids = [...m.outputs, ...m.outputs.flatMap((o) => o.parts ?? []), ...(m.groups ?? [])];
@@ -83,11 +83,19 @@ export function arrangementProblem(m: Manifest): string | undefined {
     if (taken.has(id))
       return `group ${id} has the name of an output, of one that is gone (replaces, retired) or of another group`;
     taken.add(id);
-    if (shows.length < 2) return `group ${id} shows fewer than two outputs`;
-    const outputs = shows.map((name) => m.outputs.find((o) => o.id === name));
-    const at = outputs.indexOf(undefined);
-    if (at >= 0) return `group ${id} shows ${shows[at]}, which is no output of the package`;
-    const [first, second] = outputs.filter((o) => o && hasFields(o));
+    if (shows.length < 2) return `group ${id} shows fewer than two outputs or views`;
+    const outputs = new Set<OutputDecl>();
+    for (const name of shows) {
+      const [whole, cut] = name.split(".");
+      const output = m.outputs.find((o) => o.id === whole);
+      const part = output?.parts?.find((p) => p.id === cut);
+      if (!output || (cut !== undefined && !part))
+        return `group ${id} shows ${name}, which is no output or part of the package`;
+      if (part && !part.view)
+        return `group ${id} shows ${name}, a part without a view: show ${whole} whole, so that no item is in two tabs`;
+      outputs.add(output);
+    }
+    const [first, second] = [...outputs].filter(hasFields);
     if (second)
       return `group ${id} shows two outputs with input fields, ${first?.id} and ${second.id}: a page draws the fields of one`;
   }
