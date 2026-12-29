@@ -209,6 +209,7 @@ export const CONTROLS: readonly ControlRow[] = freeze([
   { name: "format", load: () => import("./server.ts").then((m) => m.format) },
   { name: "hint", load: () => import("./exercise.ts").then((m) => m.hint) },
   keymap,
+  { name: "mark", load: () => import("./mark.ts").then((m) => m.mark) },
   { name: "pin", load: () => import("./pin.ts").then((m) => m.pin) },
   { name: "redo", load: () => import("./undo-redo.ts").then((m) => m.redo) },
   { name: "rename", load: () => import("./server.ts").then((m) => m.rename) },

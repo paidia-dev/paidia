@@ -496,12 +496,14 @@ button.onclick = (event) => run.press(event);
 
 - **At hand** are `run`, `stop`, `reset`, `keymap`, `edit` and `examples`. The others load first, with
   `await loadControl("copy")`: `copy`, `share`, `download`, `expand`, `format`, `rename`, `code-actions`,
-  `pin`, `reset-session`, `rerun-session`, `undo-reset`, `undo`, `redo` and `wrap`.
+  `pin`, `mark`, `reset-session`, `rerun-session`, `undo-reset`, `undo`, `redo` and `wrap`.
 - **`pressControl(pg, "copy", event)`** presses a control by its name with nothing drawn, for a shortcut or a
   menu of your own. It loads the control first where that is needed.
 - **A press passes the reader's event on.** `isReaderPress(event)` says whether it is the reader's own:
   trusted, seen as it was dispatched and younger than 5 s, never a script's `click()` or a forged object.
   Copy, Share, Download and Expand ask it.
+- **`mark`** needs to know its place: `control(pg, "mark", () => ({ markers: "{2-3}" }))`. Call its `point(true)` when
+  the pointer or the focus comes to your button, and `point(false)` when both have left.
 - **A press may say a key back** (`{ said: "copied" }`), one that its definition lists in `says`. `state`
   reads it for about 2 s. `acknowledgement(pg)` and `onAcknowledgement(pg, listener)` let a live region say
   it.

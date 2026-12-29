@@ -29,7 +29,7 @@ it("observes the attributes of its element's table, no more and no fewer (D139)"
 it("is typed against its implementation: a function per row, the spec's names its members (D139)", () => {
   // One function per row, named by the row's option, given the value its type reads.
   expectTypeOf<keyof AttributeHandlers<typeof CONTROL_ATTRIBUTES>>().toEqualTypeOf<
-    "htmlFor" | "name" | "output" | "unstyled" | "load"
+    "htmlFor" | "name" | "output" | "markers" | "unstyled" | "load"
   >();
   type Playground = AttributeHandlers<typeof ATTRIBUTES>;
   expectTypeOf<Parameters<Playground["runTimeoutMs"]>[0]>().toEqualTypeOf<number | undefined>();
@@ -43,6 +43,7 @@ it("is typed against its implementation: a function per row, the spec's names it
     htmlFor: rebind,
     name: rebind,
     output: rebind,
+    markers: rebind,
     unstyled: rebind,
   };
   type Control = TypedSpec<ControlMembers, typeof CONTROL_ATTRIBUTES, ViewHeld>;

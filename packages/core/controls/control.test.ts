@@ -58,6 +58,7 @@ const LAZY = [
   "expand",
   "format",
   "hint",
+  "mark",
   "pin",
   "rename",
   "code-actions",
@@ -194,6 +195,7 @@ describe("the built-in definitions", () => {
       "format",
       "hint",
       "keymap",
+      "mark",
       "pin",
       "redo",
       "rename",
@@ -390,6 +392,61 @@ describe("the built-in definitions", () => {
     expect(calls).toEqual([["run", ["check", "style"], { by: PRESS }]]);
     // Run fills the others.
     expect(runOutputs(declared).map((o) => o.id)).toEqual(["run"]);
+  });
+
+  test("a phrase marks its place in the code: a glimpse while it is pointed at, kept by a press until the next (D261)", async () => {
+    const page = "total = 0\nfor x in xs:\n    total += x\n";
+    const at = (code: string, markedAs?: string) =>
+      snap({ original: page, code, markedAs, fixed: {} } as Partial<ControlSnapshot> as object);
+    const link = vi.fn();
+    const mark = vi.fn();
+    const bound = (s: ControlSnapshot, markers = "{2-3}") => {
+      const { pg } = fakePlayground({ snapshot: s, feature: async () => ({ link, mark }) });
+      return control(pg, "mark", () => ({ markers }));
+    };
+    // Where a press goes, as the reader counts the lines; the prelude's too, once it is shown.
+    const line2 = { label: "Go to line 2", description: "Go to line 2", pressed: false };
+    expect(bound(at(page)).state(t)).toEqual(line2);
+    expect(bound(at(`# a\n${page}`, "{2-3}")).state(t)).toMatchObject({ pressed: true });
+    const fixed = { prelude: { text: "import a\nimport b", tokens: [] } };
+    const shown = { ...at(page), fixed } as unknown as ControlSnapshot;
+    expect(bound(shown).state(t).label).toBe("Go to line 4");
+    // Nothing of it is left in the code: a press does nothing.
+    const gone = bound(at("total = 0\n", "{2-3}"));
+    expect(gone.state(t)).toEqual({ label: "{2-3}", disabled: true, pressed: false });
+    await gone.press(PRESS);
+    expect(stateOf("mark", at(page)).hidden).toBe(true);
+    expect(mark).not.toHaveBeenCalled();
+
+    // The focus is on one phrase while the pointer comes to another and leaves it.
+    const { pg } = fakePlayground({ snapshot: at(page), feature: async () => ({ link, mark }) });
+    const linked = (as?: string) => Object.assign(pg.snapshot, { linkedAs: as });
+    link.mockImplementation((as) => linked(as ?? undefined));
+    const [loop, sum] = ["{2-3}", '"total"'].map((m) =>
+      control(pg, "mark", () => ({ markers: m })),
+    );
+    for (const [phrase, on] of [
+      [loop, true],
+      [sum, true],
+      [sum, false],
+      [loop, false],
+    ] as const)
+      await phrase?.point(on);
+    expect(link.mock.calls).toEqual([["{2-3}"], ['"total"'], ["{2-3}"], [null]]);
+    // What an output links meanwhile is not the phrase's to take away.
+    await loop?.point(true);
+    linked();
+    await loop?.point(false);
+    expect(link).toHaveBeenLastCalledWith("{2-3}");
+
+    await bound(at(page)).press(PRESS);
+    expect(mark).toHaveBeenLastCalledWith("{2-3}", { scroll: "always" });
+    // Another phrase takes the place of the one that is kept; the same one goes, and what it points at.
+    await bound(at(page, "{2-3}"), '"total"').press(PRESS);
+    expect(mark).toHaveBeenLastCalledWith('"total"', { scroll: "always" });
+    await bound(at(page, "{2-3}")).press(PRESS);
+    expect(mark).toHaveBeenLastCalledWith(null, { scroll: "always" });
+    expect(link).toHaveBeenLastCalledWith(null);
   });
 
   test("an output's own Run, which is Refresh where it is computed on demand, and Stop (D191)", () => {

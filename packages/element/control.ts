@@ -175,6 +175,7 @@ class ControlImpl extends BoundView implements Implementation<Table, ViewHeld>, 
       const element = this.#for();
       return {
         output: this.#attr("output") ?? undefined,
+        markers: this.#attr("markers") ?? undefined,
         title: element?.getAttribute("title") || element?.getAttribute("label") || undefined,
         readOnly: wanted.readOnly,
         notice: settings().sandbox.consent === "notice",
@@ -364,6 +365,7 @@ class ControlImpl extends BoundView implements Implementation<Table, ViewHeld>, 
     htmlFor: () => this.changed(),
     name: () => this.changed(),
     output: () => this.changed(),
+    markers: () => this.#sync(),
     unstyled: () => refreshStyles(),
     load: () => this.changed(),
   };

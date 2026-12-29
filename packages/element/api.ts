@@ -252,7 +252,10 @@ const COMMAND_DOC: Readonly<Record<string, string>> = {
 };
 
 /** The built-in controls' names, in the table's order, as the reference lists them. */
-const CONTROL_NAMES = CONTROLS.map((row) => `\`${row.name}\``).join(", ");
+const named = (rows: typeof CONTROLS) => rows.map((row) => `\`${row.name}\``).join(", ");
+const CONTROL_NAMES = named(CONTROLS);
+/** Those that a toolbar draws: \`mark\` needs the \`markers\` of its `<paidia-control>`. */
+const TOOLBAR_NAMES = named(CONTROLS.filter((row) => row.name !== "mark"));
 
 /** The output's status as a state of `<paidia-output>` (`OutputSnapshot.status`). */
 const OUTPUT_STATUS_DOC: Record<OutputStatus, string> = {
@@ -522,7 +525,7 @@ With \`none\` no output follows, also one that a \`<paidia-output>\` shows: it s
           default: "`default`: `run stop reset`",
           text: `The toolbar's items, in order, separated by spaces.
 
-An item is a built-in control (${CONTROL_NAMES}) or one that the site defined (\`defineControl\`, \`acme.submit\`). \`default\` stands for the stock toolbar, which is also what stands there without the attribute or with an empty one: \`run stop reset\`, with \`check\` after \`run\` where the page has tests that the package answers. So \`default copy\` adds Copy, \`default -reset\` leaves Reset out, \`run copy\` names every control, and \`none\` leaves out all. Any other name is left out, with one console warning.
+An item is a built-in control (${TOOLBAR_NAMES}) or one that the site defined (\`defineControl\`, \`acme.submit\`). \`default\` stands for the stock toolbar, which is also what stands there without the attribute or with an empty one: \`run stop reset\`, with \`check\` after \`run\` where the page has tests that the package answers. So \`default copy\` adds Copy, \`default -reset\` leaves Reset out, \`run copy\` names every control, and \`none\` leaves out all. Any other name is left out, with one console warning.
 
 The row of \`hint\` and \`solution\` below the code of an exercise stays unless the list names one of the two, or is \`none\`. A word with a minus names it too, so \`default -solution\` takes the whole row away, the hints with it. To keep one of the two, name that one: \`default hint\` has Hint in the toolbar and no Solution.
 
@@ -1331,8 +1334,8 @@ A fence sets it only where the site's build allows it (\`allow: ["notes"]\`), \`
       m("wrap-label", "", "Replaces Wrap lines' label."),
     ],
     commands: [
-      // The examples' menu is a choice, not a press.
-      ...CONTROLS.filter((row) => row.name !== "examples").map((row) =>
+      // The examples' menu is a choice, not a press, and a command names no `markers`.
+      ...CONTROLS.filter((row) => row.name !== "examples" && row.name !== "mark").map((row) =>
         m(`--${row.name}`, "", COMMAND_DOC[row.name] ?? ""),
       ),
       m(
@@ -1347,7 +1350,7 @@ A fence sets it only where the site's build allows it (\`allow: ["notes"]\`), \`
     className: "PaidiaControl",
     is: "one control of a playground, such as Run, anywhere on the page",
     summary:
-      "One control of a `paidia-playground`, anywhere on the page: Run, Check, Stop, Reset, Undo reset, Undo, Redo, Edit, Examples, Keymap, Format, Rename, Code actions, Copy, Download, Expand, Step back, Step or Step to cursor, or one a site defined. It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled` (`aria-disabled` while that has the focus), `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.",
+      "One control of a `paidia-playground`, anywhere on the page: Run, Check, Stop, Reset, Undo reset, Undo, Redo, Edit, Examples, Keymap, Format, Rename, Code actions, Copy, Download, Expand, Step back, Step or Step to cursor, a phrase that marks its place in the code (`mark`), or one a site defined. It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled` (`aria-disabled` while that has the focus), `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.",
     attributes: attributesOf(
       CONTROL_ATTRIBUTES,
       {
@@ -1368,6 +1371,13 @@ The name is a built-in's (${CONTROL_NAMES}) or one the site defined with \`defin
           default: "every output",
           text: "The output a control such as Run or Copy is for, or several and their parts, named as on `<paidia-output>`.\n\nRun then produces each of those outputs once, and Pin holds them whole. Copy then copies the text of what is named (its items' text form, plain text only), and is disabled while it has none.",
         },
+        markers: {
+          takes: "the notation of `<paidia-playground markers>`",
+          default: "none",
+          text: `For \`name="mark"\`: the lines and words of the code that the button inside points at, as \`{2-3} "total"\`.
+
+They are marked while the pointer rests on the button or the keyboard's focus is there. A press brings the first of them into view and keeps the mark, until it is pressed again or another \`mark\` of the same playground is. Lines count the page's own text from 1, and are found where the reader's edits moved them; \`"word"\` and \`/re/\` mean every match in the code as it is. \`ins\`, \`del\` and labels change nothing here. While nothing of it is left in the code, the button is disabled.`,
+        },
         unstyled: "Leaves out the default look; what function needs stays.",
         load: { default: "`visible`", text: LOAD_DOC },
       },
@@ -1380,6 +1390,7 @@ The name is a built-in's (${CONTROL_NAMES}) or one the site defined with \`defin
       m("htmlFor", "string", "As the `for` attribute."),
       m("name", "string", "As the `name` attribute."),
       m("output", "string", "As the `output` attribute."),
+      m("markers", "string", "As the `markers` attribute."),
       m("unstyled", "boolean", "As the `unstyled` attribute."),
       m("load", "string", "As the `load` attribute."),
     ],
@@ -1402,7 +1413,7 @@ The name is a built-in's (${CONTROL_NAMES}) or one the site defined with \`defin
         "",
         "The control does not apply now (an Edit while the code is editable, Examples with none).",
       ),
-      m("pressed", "", "A toggle control is on (Keymap)."),
+      m("pressed", "", "A toggle control is on (Keymap; `mark` while its mark is kept)."),
     ],
     parts: [
       m("root", "", "The outer container."),
@@ -1437,6 +1448,8 @@ The name is a built-in's (${CONTROL_NAMES}) or one the site defined with \`defin
       m("keymap", "", "The Vim keys checkbox and its label."),
       m("wrap", "", "The Wrap lines button."),
       m("wrap-label", "", "Wrap lines' label."),
+      m("mark", "", "The button of `mark` where nothing is inside: it names the line it goes to."),
+      m("mark-label", "", "Its label."),
     ],
     slots: [
       m(

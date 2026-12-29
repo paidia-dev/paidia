@@ -181,7 +181,7 @@ describe("the elements' documented API", () => {
     }
     used.add("button");
     // The view's buttons: Run and Check have a size (the download), and Hint (how many are left).
-    for (const name of BUTTONS) {
+    for (const name of [...BUTTONS, "mark"]) {
       used.add(name);
       used.add(`${name}-label`);
     }
@@ -204,10 +204,12 @@ describe("the elements' documented API", () => {
     expect(own.filter((b) => !b.named)).toEqual([]);
   });
 
-  test("the commands table is each built-in control's command but the menu's, then a site's", () => {
+  test("the commands table is each built-in control's command but the menu's and the text's, then a site's", () => {
     const playground = API.find((e) => e.tag === "paidia-playground");
     expect(playground?.commands.map((c) => c.name)).toEqual([
-      ...CONTROLS.map((row) => `--${row.name}`).filter((name) => name !== "--examples"),
+      ...CONTROLS.map((row) => `--${row.name}`).filter(
+        (name) => name !== "--examples" && name !== "--mark",
+      ),
       "--<name>",
     ]);
     for (const c of playground?.commands ?? []) expect(c.description).not.toBe("");

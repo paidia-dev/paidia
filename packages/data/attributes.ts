@@ -354,6 +354,7 @@ export const CONTROL_ATTRIBUTES = /* @__PURE__ */ table({
   for: FOR,
   name: { type: "string", live: "view" },
   output: { type: "string", live: "view" },
+  markers: { type: "string", live: "view" },
   unstyled: { type: "boolean", live: "view" },
   load: { type: "string", live: "view", values: LOAD },
 } as const satisfies Readonly<Record<string, AttributeRow>>);

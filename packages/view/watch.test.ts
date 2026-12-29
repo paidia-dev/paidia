@@ -229,7 +229,8 @@ describe("the view's parts", () => {
         return Reflect.get(from, key);
       },
     });
-    for (const { name } of CONTROLS)
+    // No toolbar draws `mark`, which reads the code: it needs the `markers` of a `<paidia-control>`.
+    for (const { name } of CONTROLS.filter((row) => row.name !== "mark"))
       (await loadControl(name))?.state(snapshot, createTranslator("en"));
     expect([...read].filter((key) => !(CONTROL_READS as readonly string[]).includes(key))).toEqual(
       [],

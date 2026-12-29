@@ -153,7 +153,7 @@ export function refusal({ key, problem }: Extract<FragmentReading, { ok: false }
 
 /**
  * The built-in controls that an address may place. The others need what this page has not (tests,
- * hints, a session, a share link), and Reset would go back to the page's own text, which is empty.
+ * hints, a session, a share link, a text beside it), and Reset would go back to the page's own text, which is empty.
  * `docs/framed-embed.md` lists them too.
  */
 export const PLACED: readonly string[] = [

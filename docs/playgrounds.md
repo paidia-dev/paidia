@@ -15,6 +15,7 @@ it uses.
 | a result that follows the typing, or a slider of yours | [Run again as the reader types](#run-again-as-the-reader-types) |
 | a module, a header or a data file | [Files beside the code](#files-beside-the-code) |
 | an explanation at a line | [Notes on lines](#notes-on-lines) |
+| a phrase of your text that marks its lines | [Words of the text that point at code](#words-of-the-text-that-point-at-code) |
 | symbols that no keyboard has | [Symbols by name](#symbols-by-name) |
 | programs that build on each other | [Cells](#cells-that-build-on-earlier-cells), [a notebook](#a-notebook-with-its-results-in-the-page) |
 | outputs in another place, marked lines, a comparison | [Outputs apart, marks and comparisons](#outputs-apart-marks-and-comparisons) |
@@ -827,6 +828,55 @@ editor and the static view alike (not with `editor="plain"`), and they follow th
 `bands` colours the ranges of the source that an output links to, with the same number beside the line and in
 the output.
 
+### Words of the text that point at code
+
+A phrase of your text can show the place in the code that it is about:
+
+```html
+<p>
+  Here <paidia-control for="sum" name="mark" markers="{2-3}"><button type="button">the loop</button></paidia-control>
+  adds up <paidia-control for="sum" name="mark" markers='"total"'><button type="button">the total</button></paidia-control>.
+</p>
+<paidia-playground id="sum" language="python">
+  <pre><code>total = 0
+for x in range(10):
+    total += x
+print(total)</code></pre>
+</paidia-playground>
+```
+
+- **While the reader points at it,** with the pointer or by moving the keyboard's focus there, its lines and words are
+  marked. So are the parts of an output that come from them.
+- **A press** brings the place into view and keeps the mark, until the reader presses the phrase again or another
+  one of the same playground. On a touch screen that is all there is, since a finger does not hover.
+- **`markers`** has the notation of [marked lines](#marked-lines-and-words): `{2-3}`, `"total"`, `/re/`, or several of
+  them. `ins`, `del` and labels change nothing here.
+- **The reader may edit the code.** Lines count your own text, and are marked where they are now: the loop is
+  still the loop with a comment above it. A word is marked wherever the code has it. If nothing of the
+  place is left, the button is `disabled` until it is back.
+- **Every `editor` marks it,** `plain` and `none` too, and the code before its editor has loaded. A site's
+  [own editor](model.md#an-editor-of-your-own) marks if it takes the features' parts.
+- **A press before all is loaded** is kept and done then. Only until the page's own script (`define.js`) has run
+  does the button do nothing.
+- **Only the code** can be pointed at, not a [file beside it](#files-beside-the-code).
+- **For a screen reader** the button has `aria-pressed` and the description "Go to line 2".
+
+The button is yours to style. This makes it look like a word of the sentence:
+
+```css
+paidia-control[name="mark"] button {
+  all: unset;
+  cursor: pointer;
+  text-decoration: underline dotted;
+}
+paidia-control[name="mark"] button:focus-visible { outline: 2px solid; }
+paidia-control[name="mark"] button[aria-pressed="true"] { text-decoration-style: solid; }
+paidia-control[name="mark"] button:disabled { cursor: default; text-decoration: none; }
+```
+
+A browser does not break a button's words over two lines as it does a sentence, so keep the phrase short. Markdown has no
+short form of its own for this: write the HTML.
+
 ### What changed
 
 `<paidia-output compare="pinned">` shows what changed against the pinned result. The control `pin`, or
@@ -901,6 +951,7 @@ These are the names, for `toolbar`, for `<paidia-control name>` and as `command=
 | `undo`, `redo`, `format`, `rename`, `code-actions` | steps of [the editor](#what-the-language-server-gives) |
 | `hint`, `solution` | the help of [an exercise](#hints-and-a-solution) |
 | `pin` | keeps a result to compare with ([What changed](#what-changed)) |
+| `mark` | marks a place in the code. It is for [a phrase of your text](#words-of-the-text-that-point-at-code), and no toolbar or command has it |
 | `step`, `step-back`, `step-to` | for a language that checks its code sentence by sentence, such as a proof assistant |
 | `reset-session`, `rerun-session` | for [cells that share an environment](#one-environment-for-several-cells) |
 

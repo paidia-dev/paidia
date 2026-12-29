@@ -660,7 +660,7 @@ export const MODULES = {
   "marks-places": {
     holds:
       "where the notation of `markers` points in the code as the reader's edits left it (D261), and a line diff",
-    by: ['`feature("marks")` with a notation for its places'],
+    by: ['`<paidia-control name="mark">`, `feature("marks")` with a notation for its places'],
     loads: "use",
     needs: ["marks"],
     entry: "core/features/marks.places.ts",
@@ -989,6 +989,14 @@ export const MODULES = {
     loads: "use",
     needs: ["playground"],
     entry: "core/controls/expand.ts",
+    reach: "page",
+  },
+  "control-mark": {
+    holds: "the `mark` control (D261): a phrase of the text that marks its place in the code",
+    by: ['`<paidia-control name="mark">`'],
+    loads: "use",
+    needs: ["playground", "marks-places"],
+    entry: "core/controls/mark.ts",
     reach: "page",
   },
   "control-pin": {

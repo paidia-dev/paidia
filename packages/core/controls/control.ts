@@ -75,6 +75,8 @@ export type ControlSnapshot = Omit<ModelSnapshot, "pinned"> & {
   readonly shown?: readonly Shown[] | undefined;
   /** The playground's title: what Download names its file after (D91). */
   readonly title?: string | undefined;
+  /** What `mark` marks, in the notation of `markers` (D261). */
+  readonly markers?: string | undefined;
   /**
    * What this control's last press said ("Copied"), for `ACKNOWLEDGED_MS` after it; undefined
    * before, after, and once another control's press said something (D143).
@@ -213,6 +215,8 @@ export interface ViewFacts {
   readonly output?: string | undefined;
   /** The playground's title (the element's `title`, else its `label`). */
   readonly title?: string | undefined;
+  /** What the control named `mark` marks (`ControlSnapshot.markers`). */
+  readonly markers?: string | undefined;
   readonly readOnly?: boolean | undefined;
   readonly examples?: number | undefined;
   /** The view names the site's remote in Run (`ControlSnapshot.notice`). */
@@ -620,6 +624,7 @@ export function controlSnapshot(pg: Model, view: ViewFacts = {}): ControlSnapsho
     ...(view.output === undefined ? {} : { output: view.output }),
     ...(shown && { shown }),
     ...(view.title === undefined ? {} : { title: view.title }),
+    ...(view.markers === undefined ? {} : { markers: view.markers }),
     ...(view.notice === undefined ? {} : { notice: view.notice }),
   };
 }

@@ -183,12 +183,12 @@ export const TOKENS: Token[] = [
   {
     name: "linked",
     light: `color-mix(in oklab, ${YELLOW} ${percent(LINKED_SHARE)}%, transparent)`,
-    doc: "Code linked to a hovered item.",
+    doc: 'Code linked to a hovered item, or to a phrase of the text (`<paidia-control name="mark">`).',
   },
   {
     name: "pointed",
     light: `color-mix(in oklab, ${ACCENT} ${percent(TINT_SHARE)}%, transparent)`,
-    doc: "Code the page's script points at (`mark()`).",
+    doc: "Code that a script marks (`mark()`), or a press of such a phrase.",
   },
   {
     name: "checked",

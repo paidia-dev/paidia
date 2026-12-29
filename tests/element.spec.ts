@@ -1098,6 +1098,8 @@ test("every attribute is live: a change does what its row's `live` says (D139)",
     name: "shadow",
     // The output a press concerns: read when pressed.
     output: null,
+    // What a phrase marks in the code, of the control `mark` alone.
+    markers: null,
     unstyled: "sheets",
     load: null,
   });

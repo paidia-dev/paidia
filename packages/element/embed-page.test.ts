@@ -32,7 +32,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 it("says of every built-in control whether a stranger's address may place it (D101)", () => {
   const names = CONTROLS.map((row) => row.name);
   const exercise = ["check", "hint", "solution"];
-  const others = ["reset", "undo-reset", "rerun-session", "reset-session", "share"];
+  const others = ["reset", "undo-reset", "rerun-session", "reset-session", "share", "mark"];
   expect([...PLACED, ...exercise, ...others].sort()).toEqual(names.sort());
 });
 
