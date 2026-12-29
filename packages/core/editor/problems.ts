@@ -31,6 +31,7 @@ import {
   keymap,
   WidgetType,
 } from "@codemirror/view";
+import { severityWord } from "../../data/severity.ts";
 import type { Diagnostic } from "../../protocol/index.ts";
 import { readersCode } from "./code.ts";
 
@@ -242,9 +243,13 @@ const PHRASES = {
   others: "other places: $",
 };
 
-/** A problem's text after the word for its severity. */
-const said = (state: EditorState, problem: Problem): string =>
-  state.phrase(PHRASES[severityName(problem)], problem.message);
+/** A problem's text after the word for its severity, which a text that begins with it does not get twice. */
+function said(state: EditorState, problem: Problem): string {
+  const { message } = problem;
+  const phrase = PHRASES[severityName(problem)];
+  const word = severityWord(state.phrase(phrase, ""), message);
+  return word ? state.phrase(phrase, message) : message;
+}
 
 /** One problem in words: its severity and text, then its source and code, and how many `others` it names. */
 export function inWords(state: EditorState, problem: Problem, others = 0): string {

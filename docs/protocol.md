@@ -2055,6 +2055,9 @@ A list linked to the editor, which underlines them; a `code` follows the message
 types still go by `textDocument/publishDiagnostics`. What follows holds in both places. Of more than 100 that lie over each
 other in the code, 100 are underlined, and the list has all.
 
+The page writes a word for the `severity` before the message, in its own language. It leaves the word out where the
+message begins with the same one, whatever its case.
+
 - **A page about the code.** A diagnostic with a `code` may name the page that describes it, LSP's
   `codeDescription: { href }`. The host makes the code a link and shows the link's host. It does so where `href`
   is an `http(s)` URL with no user name and at most 64 characters of query and fragment, and the code at most 64

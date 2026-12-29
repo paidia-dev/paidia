@@ -2,13 +2,14 @@
 /// <reference types="vite/client" />
 /**
  * Diagnostics, each linked to its range of the document (docs/plan.md D39, D126): its place, its
- * severity in the words that the editor's list of problems says (D169, D185), its message, and its
- * code. The first three are one button, beside the code, which may be a link. A problem whose message the
+ * severity in the words that the editor's list of problems says (D169, D185), unless the message begins
+ * with that word, its message, and its code. The first three are one button, beside the code, which may be a link. A problem whose message the
  * program's error stream has said already, a traceback's last line, is not told twice: the button says
  * which line it goes to.
  */
 import type { Translator } from "../../core/i18n.ts";
 import { addDefaultSheet } from "../../core/styles.ts";
+import { severityWord } from "../../data/severity.ts";
 import { parseAnsi } from "../../protocol/ansi.ts";
 import type { Diagnostic, Item, KindData } from "../../protocol/index.ts";
 import type { Linker } from "../linker.ts";
@@ -75,6 +76,9 @@ const view: ItemViewFactory = (host, _first, ctx) => {
             const code = codeOf(d, () => ctx.foreign);
             const severity = d.severity ?? 1;
             const line = lineOf(d.range.start, ctx.linker);
+            // The word alone: the message is the package's, a text of its own (D160).
+            const phrase = t(SAID[severity - 1] ?? SAID[0], { text: "" }).trim();
+            const word = severityWord(phrase, d.message);
             const problem =
               ctx.linker && line > 0 && said(d.message)
                 ? h("span", { class: "pg-place" }, t("goToLine", { line }))
@@ -83,13 +87,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
                     {},
                     h("span", { class: "pg-place" }, lines[i]),
                     " ",
-                    // The word alone: the message is the package's, a text of its own (D160).
-                    h(
-                      "span",
-                      { class: "pg-severity" },
-                      t(SAID[severity - 1] ?? SAID[0], { text: "" }).trim(),
-                    ),
-                    " ",
+                    ...(word ? [h("span", { class: "pg-severity" }, word), " "] : []),
                     h("span", { class: "pg-message", lang: item.lang }, d.message),
                   );
             const li = h(

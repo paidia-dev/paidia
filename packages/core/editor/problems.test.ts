@@ -123,6 +123,10 @@ describe("the editor's problems", () => {
     });
     expect(problemsOf(state)).toEqual([{ ...page, others }]);
     expect(problemsAtCursor(state)).toBe("Error: p (E1; other places: 2)");
+    // A message that names its severity is heard as it stands.
+    const warning = problem("Warning 8: not every case", 0, 3, { severity: 2 });
+    const named = empty.update({ effects: giveProblems.of({ by: SERVER, problems: [warning] }) });
+    expect(problemsAtCursor(named.state)).toBe("Warning 8: not every case");
   });
 
   it("draw what their tags say, a hint by it alone, whoever of two that are the same says it", () => {

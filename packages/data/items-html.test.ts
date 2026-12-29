@@ -253,6 +253,19 @@ describe("itemsToHtml", () => {
     );
     expect(html).toContain('<span class="pg-sr">bestanden</span>');
     expect(html).toContain('<span class="pg-severity">Fehler:</span>');
+    // The word is left out before a message that begins with it, in the page's language alone.
+    const named = (words: object) =>
+      itemsToHtml(
+        [
+          {
+            kind: "application/vnd.playground.diagnostics+json",
+            data: [{ range, message: "Error 3: x" }],
+          },
+        ],
+        { words },
+      );
+    expect(named({})).toContain('1:1</span> <span class="pg-message">Error 3: x</span>');
+    expect(named({ error: "Fehler:" })).toContain('Fehler:</span> <span class="pg-message">Error');
     expect(html).toContain('<span class="pg-sr">&lt;Fehlerausgabe&gt;:</span><pre');
   });
 

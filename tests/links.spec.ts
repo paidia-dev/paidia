@@ -578,6 +578,8 @@ test("an error that the program printed is told once: the row below it goes to i
           // In the stream as a part of other words, and not there at all.
           { range: at(2), message: "Index" },
           { range: at(2), message: "" },
+          // It names its severity itself.
+          { range: at(2), message: "Warning 8: not every case", severity: 2 },
         ],
       },
     ],
@@ -588,6 +590,7 @@ test("an error that the program printed is told once: the row below it goes to i
     "3:2 Warning: never used",
     "3:2 Error: Index",
     /^3:2 Error:\s*$/,
+    "3:2 Warning 8: not every case",
   ]);
   // Away from Run: the focus scrolls the page, and the pointer would come onto another linked item.
   await page.mouse.move(0, 0);

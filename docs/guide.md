@@ -389,8 +389,9 @@ it. Both npm packages, `@paidia/worker` and `@paidia/protocol` (the types), are 
 **Errors.** `diagnose` returns LSP's diagnostics: a range, a severity and a message each. An empty list says that the
 code is fine. A mistake that has to do with another place, such as the first of two declarations, can name it in LSP's
 `relatedInformation`: `[{ location: { uri: document.uri, range }, message: "first declared here" }]`. The reader goes there
-from the problem. If `diagnose` throws, or returns a list that does not fit the protocol, the reader sees one diagnostic,
-"The checker failed", and the kit fails on it.
+from the problem. The page writes "Error:" or "Warning:" before the message in its own language, so the message need not
+say so. If it does begin with that word, as some compilers' do, the page leaves its own out. If `diagnose` throws, or
+returns a list that does not fit the protocol, the reader sees one diagnostic, "The checker failed", and the kit fails on it.
 
 **A slow check.** If a check takes longer than a key press, set `diagnoseAfter: 250`. A changed text is then checked
 once the reader has stopped typing for that many milliseconds, and only the last text is. A document that opens is

@@ -37,6 +37,7 @@ import { PAGE_ROWS } from "./long-table.ts";
 import { stateGroupClass } from "./state-class.ts";
 import { TREE_LEVELS } from "./tree-levels.ts";
 import { oneLine } from "./one-line.ts";
+import { severityWord } from "./severity.ts";
 import { svgSize, svgTitle } from "./svg-title.ts";
 import { tableClasses } from "./table-columns.ts";
 import { turnsHtml } from "./turns.ts";
@@ -381,7 +382,8 @@ function itemHtml(
         .map((d) => {
           // The page's view makes a link of a code that a page describes; here it is text (D169).
           const code = String(d.code ?? "");
-          return `<li class="pg-severity-${SEVERITY[d.severity ?? 1]}"><span class="pg-place">${d.range.start.line + 1}:${d.range.start.character + 1}</span> <span class="pg-severity">${escapeText(words[SAID[d.severity ?? 1] ?? "error"])}</span> <span class="pg-message"${lang}>${escapeText(d.message)}</span>${code && ` <span class="pg-diagnostic-code">${escapeText(code)}</span>`}</li>`;
+          const word = severityWord(words[SAID[d.severity ?? 1] ?? "error"], d.message);
+          return `<li class="pg-severity-${SEVERITY[d.severity ?? 1]}"><span class="pg-place">${d.range.start.line + 1}:${d.range.start.character + 1}</span> ${word && `<span class="pg-severity">${escapeText(word)}</span> `}<span class="pg-message"${lang}>${escapeText(d.message)}</span>${code && ` <span class="pg-diagnostic-code">${escapeText(code)}</span>`}</li>`;
         })
         .join("")}</ul>`;
     case "application/vnd.playground.verdicts+json": {
