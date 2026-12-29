@@ -220,7 +220,11 @@ export function installWorld(scope: WorldScope, options: WorldOptions): () => Pr
           : platformFetch(href, { ...(init as object), ...safe });
       }
       options.refused(String(input instanceof URL ? input.href : input));
-      return Promise.reject(new TypeError("a playground's worker fetches only its own files"));
+      return Promise.reject(
+        new TypeError(
+          "no network: a program here can fetch only the files that came with its language",
+        ),
+      );
     }
     const blob = files.get(path);
     return blob === undefined
