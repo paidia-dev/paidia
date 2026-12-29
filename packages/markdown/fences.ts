@@ -48,7 +48,12 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { defaultJavaScriptRegexConstructor } from "@shikijs/engine-javascript";
 import { type Grammar, Highlighter } from "../core/highlight.ts";
-import { ATTRIBUTES, contentRow, type ShownPart } from "../data/attributes.ts";
+import {
+  ATTRIBUTES,
+  type AttributeTable,
+  GLOBAL_CONTENT,
+  type ShownPart,
+} from "../data/attributes.ts";
 import {
   defaultText,
   FENCE_DEFAULTS,
@@ -73,8 +78,12 @@ import {
   readFence,
   resolveMarkers,
 } from "../data/fence.ts";
+import { wrongArgs } from "../data/page-args.ts";
 import { printableLine } from "../data/printable.ts";
 import { keepsStop } from "../data/toolbar.ts";
+import { parseVariant } from "../data/variant.ts";
+import type { Manifest } from "../protocol/manifest.ts";
+import { isPlainObject } from "../protocol/schema.ts";
 import { renderStatic, type StaticInput, type StaticWords } from "../static/index.ts";
 
 export type { FenceDefaults };
@@ -259,6 +268,8 @@ export interface Language {
   wraps: boolean;
   /** `data-pg-numbers="none"` for the manifest's `editor.lineNumbers: false`: the static view keeps no place for them (D259). */
   numbers: { "data-pg-numbers"?: "none" };
+  /** What the manifest declares of its outputs, by which the component's `args` are checked. */
+  declares: Pick<Manifest, "id" | "outputs">;
 }
 
 /** The languages of a directory, by id and by alias. */
@@ -279,6 +290,8 @@ interface Made {
   outputs?: readonly unknown[];
   /** What the site's own markup says of this one, checked as its `defaults` are: no content gives it. */
   own: Readonly<Record<string, string | boolean>>;
+  /** The settings of its outputs' runs (D264): the site's own markup too. */
+  args?: Readonly<Record<string, unknown>>;
 }
 
 /**
@@ -292,7 +305,7 @@ export function load(dir: string): Languages {
       grammar: { path: string };
       editor?: { comments?: { line?: string }; lineNumbers?: boolean; wrap?: boolean };
       document?: { terminator?: string };
-      outputs?: unknown[];
+      outputs?: Manifest["outputs"];
     };
     const grammar = JSON.parse(
       readFileSync(join(dir, entry.path, manifest.grammar.path), "utf8"),
@@ -307,6 +320,7 @@ export function load(dir: string): Languages {
       wraps: manifest.editor?.wrap === true,
       numbers:
         manifest.editor?.lineNumbers === false ? ({ "data-pg-numbers": "none" } as const) : {},
+      declares: { id: entry.id, outputs: manifest.outputs ?? [] },
     };
   });
   // Build time, in Node: every grammar is translated, whatever compiled forms its package has (D121).
@@ -315,17 +329,13 @@ export function load(dir: string): Languages {
     { translate: (p) => defaultJavaScriptRegexConstructor(p, { target: "auto" }) },
   );
   const languages: Languages = new Map();
-  for (const { entry, grammar, comment, terminator, tabs, wraps, numbers } of entries) {
+  for (const { entry, grammar, ...read } of entries) {
     const language = {
       id: entry.id,
       name: entry.name ?? entry.id,
       highlighter,
       grammar: grammar.scopeName,
-      comment,
-      terminator,
-      tabs,
-      wraps,
-      numbers,
+      ...read,
     };
     for (const name of [entry.id, ...entry.aliases]) languages.set(name, language);
   }
@@ -687,7 +697,7 @@ export class Fences {
    */
   element(language: Language, made: Made): string {
     const { base, defaults, precompute } = this;
-    const { code, markers, attributes, flags, off, build, parts, outputs, own } = made;
+    const { code, markers, attributes, flags, off, build, parts, outputs, own, args } = made;
     // A package with no outputs has no tabs, whoever asks for them.
     const site: Record<string, string | boolean> = { ...own, ...language.tabs };
     const isFlag = (name: string) => (FLAGS as readonly string[]).includes(name);
@@ -748,6 +758,7 @@ export class Fences {
           ...language.numbers,
           ...(build.length > 0 ? { "data-build": build.join(" ") } : {}),
         },
+        ...(args === undefined ? {} : { args }),
         ...(flags.notes && language.comment ? { notes: { comment: language.comment } } : {}),
         ...(language.terminator ? { terminator: language.terminator } : {}),
         ...(this.options.words ? { words: this.options.words } : {}),
@@ -761,11 +772,13 @@ export class Fences {
    * The element for the props of `<Playground>` (the Astro component): what a fence with its parts says,
    * and more, since the site's own page writes it. `allow` holds content back, not the site, and so does
    * what content may write in an option: a prop takes what the attribute takes from the site, as a key of
-   * `defaults` does (D228). A prop it does not know, or a value that the attribute does not take, is a
-   * `TypeError`: the site's own mistake.
+   * `defaults` does (D228). Every attribute is a prop but `base`, which the integration gives, and so are the
+   * outputs' `args` (D264). A prop it does not know, or a value that the attribute or the package does not take, is
+   * a `TypeError`: the site's own mistake.
    */
   component(props: Readonly<Record<string, unknown>>): string {
-    const { language: name, code, markers = "", outputs, shown = [], hints = [], ...rest } = props;
+    const { language: name, code, markers = "", outputs, args, ...more } = props;
+    const { shown = [], hints = [], ...rest } = more;
     const wrong = (why: string) =>
       new TypeError(`<Playground language=${JSON.stringify(name)}>: ${why}`);
     const language = this.languages.get(String(name));
@@ -777,6 +790,10 @@ export class Fences {
     skipped.push(...marks.flags, ...Object.keys(marks.attributes));
     if (skipped.length > 0) throw wrong(`markers: ${JSON.stringify(skipped[0])} is no mark`);
     if (outputs !== undefined && !Array.isArray(outputs)) throw wrong("outputs is a list");
+    if (args !== undefined && !isPlainObject(args))
+      throw wrong("args is an object by the outputs' ids, as {{ run: { seed: 7 } }}");
+    const refused = args && wrongArgs(language.declares, args);
+    if (refused !== undefined) throw wrong(`args: ${refused}`);
     if (!isTexts(hints)) throw wrong("hints is a list of texts");
     if (!isTexts(shown) || !shown.every((part) => part === "prelude" || part === "after"))
       throw wrong('shown is a list of "prelude" and "after"');
@@ -795,24 +812,24 @@ export class Fences {
         texts[part] = value;
       } else if (oneOf(FLAG_PROPS, prop) !== undefined) {
         if (typeof value !== "boolean") throw wrong(`${prop} is true or false`);
-        if (prop === "share") own[prop] = value;
-        else flags[prop] = value;
+        if (oneOf(OWN_FLAGS, prop) === undefined) flags[prop] = value;
+        else own[prop] = value;
         // `wrap={false}` turns off what the site's `defaults` say for all.
         if (!value) off.push(prop);
-      } else if (prop === "storage") {
-        const kinds: readonly unknown[] = ATTRIBUTES.storage.values;
-        if (!kinds.includes(value)) throw wrong(`storage is one of ${kinds.join(", ")}`);
-        own[prop] = value as string;
-      } else if (TEXT_PROPS.has(prop)) {
-        const [, row] = TEXT_PROPS.get(prop) as readonly [string, SiteRow];
+      } else if (VALUE_PROPS.has(prop)) {
+        const [, row] = VALUE_PROPS.get(prop) as readonly [string, SiteRow];
         // `inputs="false"`: none, also where the site's `defaults` ask for them.
         if (typeof value === "string" && contentOff(prop, value)) off.push(prop);
         else {
           // `inputs=""` is the attribute alone: every field.
           const said = row.flag && value === "" ? true : value;
-          const must = wrongDefaults({ [prop]: said }, TEXT_PROPS);
+          const must = wrongDefaults({ [prop]: said }, VALUE_PROPS);
           if (must !== undefined) throw wrong(must);
           own[prop] = defaultText(row, said);
+          if (prop === "variant" && parseVariant(own[prop]) === undefined)
+            throw wrong(
+              `variant ${JSON.stringify(value)} must be "auto", "single", "threads" or the numbers of variants in the package's order, from 0`,
+            );
         }
       } else
         throw wrong(
@@ -845,6 +862,7 @@ export class Fences {
         ...(solution === undefined ? {} : { solution }),
       },
       ...(outputs === undefined ? {} : { outputs }),
+      ...(args === undefined ? {} : { args }),
       own,
     });
   }
@@ -860,14 +878,23 @@ const PART_PROPS = [
   "expected",
   "solution",
 ] as const;
-/** The props that are true or false: a fence's flags, the words for the build, and `share`. */
-const FLAG_PROPS = [...FLAGS, ...BUILD_WORDS, "share"] as const;
-/** The props that are an attribute's text, each with its row: what a fence gives as `name=value`, allowed or not. */
-const TEXT_PROPS: ReadonlyMap<string, readonly [string, SiteRow]> = new Map(
-  [...FENCE_ATTRIBUTES, ...ALLOWABLE_FENCE_ATTRIBUTES].flatMap((name) => {
-    const row = contentRow(name);
-    return row && row.type !== "boolean" ? [[name, [name, row]] as const] : [];
-  }),
+/**
+ * The attributes of the element (D264): each is a prop by its row, but those that the integration gives
+ * (`base`) or that `component` reads by itself.
+ */
+const ROWS = Object.entries<SiteRow>({
+  ...GLOBAL_CONTENT,
+  ...(ATTRIBUTES as AttributeTable),
+}).filter(([name]) => !["base", "language", "markers", "shown"].includes(name));
+/** The true or false ones that no fence has. */
+const OWN_FLAGS = ROWS.flatMap(([name, { type }]) =>
+  type === "boolean" && !(FLAGS as readonly string[]).includes(name) ? [name] : [],
+);
+/** The props that are true or false: a fence's flags, the words for the build, and the site's own. */
+const FLAG_PROPS: readonly string[] = [...FLAGS, ...BUILD_WORDS, ...OWN_FLAGS];
+/** The props that are an attribute's text or number, each with its row. */
+const VALUE_PROPS: ReadonlyMap<string, readonly [string, SiteRow]> = new Map(
+  ROWS.flatMap(([name, row]) => (row.type === "boolean" ? [] : [[name, [name, row]] as const])),
 );
 const isTexts = (given: unknown): given is readonly string[] =>
   Array.isArray(given) && given.every((text) => typeof text === "string");

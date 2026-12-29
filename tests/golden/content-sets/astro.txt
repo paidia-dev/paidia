@@ -1,8 +1,10 @@
 # the Astro component's props (each but language, code, markers and outputs is checked as a site's default is, and written as the site's own attribute)
 afterCode?: string
+args?: Readonly<Record<string, unknown>>
 argv?: string
 autorun?: boolean
 bands?: boolean
+chrome?: "none" | "full"
 code: string
 depends-on?: string
 diff?: boolean
@@ -10,6 +12,7 @@ disable?: string
 editor?: "none" | "plain" | "basic" | "full"
 expected?: string
 fails?: boolean
+follow-delay?: number
 hints?: readonly string[]
 id?: string
 inputs?: string
@@ -17,12 +20,18 @@ keymap?: "default" | "vim"
 label?: string
 language: string
 live?: string
+load?: "visible" | "idle" | "click" | "eager"
 markers?: string
+name?: string
 notes?: boolean
 outputs?: readonly unknown[]
 precompute?: boolean
+preload?: "none" | "files" | "engine"
 prelude?: string
 readonly?: boolean
+remote?: string
+run-timeout?: number
+scope?: string
 session?: string
 setup?: string
 share?: boolean
@@ -31,10 +40,13 @@ solution?: string
 start?: "run" | "edit" | "focus"
 states?: boolean
 stdin?: string
+storage-key?: string
 storage?: "none" | "local" | "session" | "indexeddb"
 tabs?: string
 tests?: string
 title?: string
 toolbar?: string
+unstyled?: boolean
 untested?: boolean
+variant?: string
 wrap?: boolean

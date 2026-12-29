@@ -358,6 +358,19 @@ describe("what content may set", () => {
         return `${p.name}${optional}: ${shape}`;
       })
       .sort();
+    // Every attribute of the element is a prop but `base`, which the integration gives (D264).
+    const rows = Object.keys({ ...GLOBAL_CONTENT, ...ATTRIBUTES }).filter(
+      (name) => name !== "base",
+    );
+    const names = lines.map((line) => line.replace(/\??: .*/, ""));
+    expect(names).toEqual(expect.arrayContaining(rows));
+    const fences = new Fences({ dir, base: "/" });
+    // The component's own code knows the same: it says of a wrong value what it takes.
+    for (const name of [...names, "base", "class"])
+      expect(
+        () => fences.component({ language: "echo", code: "x", [name]: Symbol() }),
+        name,
+      ).toThrow(names.includes(name) ? /^(?!.*is no prop of it)/ : "is no prop of it");
     golden(
       "astro.txt",
       `# the Astro component's props (each but language, code, markers and outputs is checked as a site's default is, and written as the site's own attribute)\n${lines.join("\n")}\n`,

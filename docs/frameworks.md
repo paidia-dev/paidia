@@ -453,6 +453,17 @@ import Playground from "@paidia/astro/Playground.astro";
 />
 ```
 
+**Write each prop out, and do not spread a stranger's data into them** (`<Playground {...entry.data} />`). The props are
+your site's own code, so nothing holds one back, and that data could choose what no fence may:
+
+- `remote`: the code goes to a server of yours, once the reader agrees;
+- `storage-key`: which of the reader's saved texts opens here, and which one an edit replaces;
+- `variant`: which build of the language runs;
+- `args`: what the program is told.
+
+The same goes for `start`, `session` and `share`. If a prop has to hold such data, check it yourself first. `title`, `label` and
+`argv` are not shortened or cleaned here, as a fence's are.
+
 | Props | What |
 |---|---|
 | `language`, `code` | required; `code` is a text |
@@ -462,7 +473,9 @@ import Playground from "@paidia/astro/Playground.astro";
 | `markers` | the marks as a fence writes them: `{2} "name"` |
 | `id`, `title`, `label`, `argv`, `depends-on`, `tabs`, `editor`, `inputs`, `toolbar`, `keymap`, `live`, `start`, `disable`, `session` | the options of a fence ([fences.md](fences.md#what-reaches-the-element)). The integration's options hold none back, since the page is your own, and each takes what the element's attribute takes ([elements.md](elements.md#attributes)), whatever a fence may write: `tabs="run.figures"` |
 | `readonly`, `autorun`, `wrap`, `diff`, `bands`, `precompute`, `notes`, `fails`, `untested`, `states` | true or false, as the word in a fence |
-| `share`, `storage` | a button for a link to the reader's code, and where edits are kept ([playgrounds.md](playgrounds.md)): no fence sets these |
+| `share`, `storage` | a button for a link to the reader's code, and where edits are kept ([playgrounds.md](playgrounds.md)): no fence sets these, nor the ones in the next two rows |
+| `args` | the settings of the outputs' runs, by the output's id: `args={{ run: { seed: 7 } }}` ([playgrounds.md](playgrounds.md#parameters-that-stand-in-no-code)). The build checks them against what the language declares |
+| `variant`, `remote`, `scope`, `name`, `storage-key`, `chrome`, `unstyled`, `load`, `preload`, `run-timeout`, `follow-delay` | the element's other attributes ([elements.md](elements.md#attributes)), all but `base`, which the integration gives. `unstyled` is true or false, `run-timeout={5000}` and `follow-delay` are numbers of milliseconds, the others texts |
 | `outputs` | snapshots computed in advance |
 
 Any other prop, and a value it does not take, is an error in the build.
@@ -471,11 +484,6 @@ For [tabs](playgrounds.md#several-playgrounds-in-tabs), write `<paidia-tabs>` ar
 
 The integration's `defaults` hold for this component too, where a prop does not say (`wrap={false}` and
 `inputs="false"` say so), and so does its `precompute: "all"` (`precompute={false}`).
-
-The props are your site's own code, so nothing holds one back. Write each out, and do not spread a stranger's
-data into them (`<Playground {...entry.data} />`): that data could then choose `storage`, `share`, `start` and
-`session`, which a fence gets only where your `allow` names it, or never. If a prop has to hold such data,
-check it yourself first: `title`, `label` and `argv` are not shortened or cleaned here, as a fence's are.
 
 ## The npm packages
 

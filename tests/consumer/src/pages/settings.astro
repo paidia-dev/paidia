@@ -1,0 +1,26 @@
+---
+/** What the component takes beside a fence's words: the outputs' settings, and the element's other attributes. */
+import Playground from "@paidia/astro/Playground.astro";
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>The Astro component's settings</title>
+  </head>
+  <body>
+    <main>
+      <Playground
+        language="echo"
+        code="echo three"
+        id="told"
+        precompute
+        args={{ run: { mode: "upper" } }}
+        variant="single"
+        run-timeout={5000}
+        name="answer"
+        load="idle"
+      />
+    </main>
+  </body>
+</html>

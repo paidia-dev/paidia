@@ -41,7 +41,7 @@ import type { PackageClient, Produced } from "../conformance/index.ts";
 import { type ChainDocument, composeChain, contextFor } from "../data/chain.ts";
 import type { StatesFile, StatesSource } from "../data/states.ts";
 import type { ItemsHtmlOptions } from "../data/items-html.ts";
-import { argsFault } from "../data/page-args.ts";
+import { argsFault, wrongArgs } from "../data/page-args.ts";
 import { documentHash, madeOf } from "../data/prefix.ts";
 import type { OutputSnapshot } from "../data/snapshot.ts";
 import { type DeclaredOutputs, outputCopies } from "../data/static-outputs.ts";
@@ -54,7 +54,6 @@ import {
   keepsSession,
   PlaygroundError,
   type ProduceParams,
-  wrongSettings,
 } from "../protocol/index.ts";
 import { templateJson } from "../static/template-json.ts";
 import type { Span } from "./html.ts";
@@ -640,13 +639,8 @@ export class Precomputer implements PageRunner {
         );
     const clash = pathClash((parts.files ?? []).map(({ name }) => name));
     if (clash) throw new PageError(`of the files beside the code, ${clash}`);
-    for (const [id, given] of Object.entries(parts.args ?? {})) {
-      const output = manifest.outputs.find((one) => one.id === id);
-      const wrong = output
-        ? wrongSettings(output, given)
-        : `the package ${manifest.id} has no output ${quoted(id)}`;
-      if (wrong !== undefined) throw new PageError(`of its data-args, ${wrong}`);
-    }
+    const wrong = wrongArgs(manifest, parts.args ?? {});
+    if (wrong !== undefined) throw new PageError(`of its data-args, ${wrong}`);
     // The tests, as the element sends them, whatever the output is.
     const sent: Sent = parts.tests ? { tests: parts.tests } : {};
     const document = composeChain([...uses, parts], manifest);

@@ -653,11 +653,8 @@ document.querySelector("#seed").addEventListener("input", (event) => {
   parameter and choice that the language declares, and it begins with your page's value. A value that they set goes before
   yours, and is kept and shared with their code.
 - **Yours stay on the page.** No share link and no storage holds them.
-- **In a component** they are the prop `args`, and for `renderStatic` the option `args`. The build runs a marked
-  playground with them too (`precompute`). A Markdown fence cannot set them.
-- **In Astro,** `<Playground>` has no such prop. Write `<paidia-playground>` itself in the page, with
-  `<template data-args set:text={JSON.stringify({ run: { seed: 7 } })} />` in it. Without a `<Playground>` beside it, the
-  page also needs `<script>import "@paidia/core/element/define";</script>`.
+- **In a component** they are the prop `args`, in Astro too: `args={{ run: { seed: 7 } }}`. For `renderStatic` they are the
+  option `args`. The build runs a marked playground with them too (`precompute`). A Markdown fence cannot set them.
 - **A wrong value** of a parameter or a choice is left out. The browser's console says so once, and `paidia pages` fails.
 
 ### The result of an earlier run

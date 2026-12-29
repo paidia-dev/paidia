@@ -11,7 +11,8 @@
 #                           three browsers (E2E_CONSUMER, modules/dev/e2e.nix)
 #   checks.consumer         the island's static shell, the Markdown fence as
 #                           <paidia-playground>, a precompute fence's outputs
-#                           computed at build time, the CSP meta element, no
+#                           computed at build time, those of the Astro component
+#                           with its args, the CSP meta element, no
 #                           style attribute and no inline script on the Markdown
 #                           page, the playgrounds directory at /paidia/,
 #                           its header rules in _headers
@@ -249,6 +250,7 @@
         grep -q '<paidia-playground' $site/fence/index.html || fail "the fence did not become <paidia-playground>"
         grep -q '<template data-outputs>' $site/fence/index.html || fail "the precompute fence got no outputs at build time"
         grep -q 'content-security-policy' $site/index.html || fail "no CSP meta element"
+        grep -q 'ECHO THREE' $site/settings/index.html || fail "the output of the Astro component is not of its args"
         [ -f $site/paidia/index.json ] || fail "no playgrounds directory at /paidia/"
         grep -q 'frame-ancestors' $site/_headers || fail "no header rules in _headers"
         # The island's page has Astro's hashed inline script and style; the Markdown page has none.

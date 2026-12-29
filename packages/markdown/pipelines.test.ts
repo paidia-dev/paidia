@@ -29,7 +29,16 @@ async function playgroundsDir(): Promise<string> {
   );
   await writeFile(
     join(dir, "packages", "echo.abc", "manifest.json"),
-    JSON.stringify({ grammar: { path: "g.json" }, editor: { comments: { line: "//" } } }),
+    JSON.stringify({
+      grammar: { path: "g.json" },
+      editor: { comments: { line: "//" } },
+      outputs: [
+        {
+          ...{ id: "run", title: "Output", triggers: ["run"], kinds: ["text/plain"] },
+          options: [{ id: "mode", title: "Mode", values: [{ id: "upper", title: "Upper case" }] }],
+        },
+      ],
+    }),
   );
   await writeFile(
     join(dir, "packages", "echo.abc", "g.json"),
@@ -263,7 +272,7 @@ describe("the three pipelines", () => {
     for (const [props, why] of [
       [{ language: "cobol" }, "have no such language"],
       [{ code: undefined }, "code is a text"],
-      [{ remote: "wss://a.example" }, '"remote" is no prop of it'],
+      [{ remote: "" }, 'remote "" must be a text'],
       [{ base: "https://a.example/" }, '"base" is no prop of it'],
       [{ class: "x" }, '"class" is no prop of it'],
       [{ id: "1a" }, 'id "1a" must be a text that fits /^[A-Za-z]'],
@@ -271,8 +280,14 @@ describe("the three pipelines", () => {
       [{ readonly: "true" }, "readonly is true or false"],
       [{ hints: "one" }, "hints is a list of texts"],
       [{ tests: ["a"] }, "tests is a text"],
-      [{ storage: "cookies" }, "storage is one of none, local"],
-      [{ load: "click" }, '"load" is no prop of it'],
+      [{ storage: "cookies" }, 'storage "cookies" must be "none", "local"'],
+      [{ load: "never" }, 'load "never" must be "visible", "idle"'],
+      [{ unstyled: "" }, "unstyled is true or false"],
+      [{ "run-timeout": "5000" }, 'run-timeout "5000" must be a number of milliseconds above 0'],
+      [{ variant: "fast" }, 'variant "fast" must be "auto", "single", "threads"'],
+      [{ args: '{"run":{}}' }, "args is an object by the outputs' ids"],
+      [{ args: { check: {} } }, 'args: the package echo has no output "check"'],
+      [{ args: { run: { mode: "loud" } } }, "args: "],
       [{ markers: "/a+/" }, 'markers: "/a+/" is no mark'],
       [{ markers: "readonly2" }, 'markers: "readonly2" is no mark'],
       [{ afterCode: "x" }, 'afterCode needs shown={["after"]}'],
@@ -303,6 +318,20 @@ describe("the three pipelines", () => {
       ' depends-on="a b" label="A  b"',
     );
     expect(element({ inputs: "false" })).not.toContain(" inputs");
+    // What no fence may say (D264): the attributes that are the site's alone, and the outputs' settings.
+    expect(
+      element({
+        remote: "lab",
+        variant: "0 1",
+        "run-timeout": 5000,
+        load: "click",
+        unstyled: true,
+      }),
+    ).toMatch(/ remote="lab" variant="0 1" run-timeout="5000" load="click" unstyled/);
+    const args = { run: { mode: "upper", depth: 3 } };
+    expect(fences.component({ language: "echo", code: "x", args })).toContain(
+      `<template data-args>${JSON.stringify(args)}</template>`,
+    );
     expect(() => element({ tabs: "run figures!" })).toThrow(
       'tabs "run figures!" must be a text of the words that the attribute `tabs` takes, not "figures!"',
     );

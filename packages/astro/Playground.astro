@@ -10,11 +10,11 @@
  * Needs the integration (`@paidia/astro`), which tells it what a fence of the site is given: where the
  * playgrounds directory is, and whether the page loads the elements itself. The props are what a fence
  * says with the part fences before it (docs/fences.md), under the names of the wrappers (`tests`,
- * `hints`, `afterCode`), and `share` and `storage`, which only a site's own code may set. An option
- * takes what the element's attribute takes (`tabs="run.figures"`), whatever a fence may write: the page
- * is the site's own (D228). The same exercise gives the same HTML as fences and here
- * (`Fences.component`). Another prop, or a value it does not take, is an error. `outputs` are snapshots
- * computed in advance.
+ * `hints`, `afterCode`), and what only a site's own code may set: the element's other attributes but
+ * `base` (`storage`, `variant`, `name`) and the outputs' `args` (D264). An option takes what the
+ * element's attribute takes (`tabs="run.figures"`), whatever a fence may write: the page is the site's
+ * own (D228). The same exercise gives the same HTML as fences and here (`Fences.component`). Another
+ * prop, or a value it does not take, is an error. `outputs` are snapshots computed in advance.
  */
 import config, { firstOn } from "virtual:paidia";
 import { fencesFor } from "@paidia/core/fences";
@@ -56,6 +56,28 @@ interface Props extends StaticAttributes {
   share?: boolean;
   /** Where the reader's edits are kept. */
   storage?: "none" | "local" | "session" | "indexeddb";
+  /** What the edits are kept under, in place of the `id`. */
+  "storage-key"?: string;
+  /** The settings of the outputs' runs, by the output's id: `{ run: { seed: 7 } }`. */
+  args?: Readonly<Record<string, unknown>>;
+  /** The variants of the package that may run it: `auto`, `single`, `threads`, or their numbers from 0. */
+  variant?: string;
+  /** The remote of `configure({ remotes })` that may run it; the reader is asked before code goes there. */
+  remote?: string;
+  /** An engine of its own, shared by the playgrounds of the same word. */
+  scope?: string;
+  /** The field's name in a form, which sends the code under it. */
+  name?: string;
+  chrome?: "full" | "none";
+  unstyled?: boolean;
+  /** When the playground loads its code. */
+  load?: "visible" | "idle" | "click" | "eager";
+  /** What is made ready before the reader does anything. */
+  preload?: "none" | "files" | "engine";
+  /** The longest a run may take, in ms. */
+  "run-timeout"?: number;
+  /** How long an output that follows the cursor waits, in ms. */
+  "follow-delay"?: number;
 }
 const fences = fencesFor(config);
 const html = fences.component(Astro.props);
