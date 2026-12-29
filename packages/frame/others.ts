@@ -36,7 +36,8 @@ export class Others<Worker> {
     const now = performance.now();
     let lacking = 0;
     for (const left of this.#left.values()) lacking += OTHERS_AT_ONCE - left;
-    const back = ((now - this.#at) / 1000) * OTHERS_PER_SECOND;
+    // Never less than nothing: a test that takes the clock into its own hands begins it anew.
+    const back = (Math.max(0, now - this.#at) / 1000) * OTHERS_PER_SECOND;
     this.#spare = Math.min(lacking, this.#spare + back);
     this.#at = now;
     const had = this.#left.get(worker) ?? 0;
