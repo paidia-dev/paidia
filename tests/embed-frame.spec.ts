@@ -228,6 +228,15 @@ test("embedFrame() frames the page without a sandbox attribute, its calls and ev
   await expect(element).toHaveAttribute("remote", "off");
   await expect(element).toHaveAttribute("toolbar", "run stop");
   expect(await frame.evaluate(() => document.documentElement.lang)).toBe("en");
+  // Light or dark as the framing page says of the iframe, again when that changes. In Chromium a scheme that
+  // Playwright emulates goes before it.
+  await page.emulateMedia({ colorScheme: null });
+  for (const scheme of ["dark", "light"]) {
+    await iframe.evaluate((node, scheme) => {
+      node.style.colorScheme = scheme;
+    }, scheme);
+    await expect(frame.locator("html")).toHaveCSS("color-scheme", scheme);
+  }
   expect(await call(page, "getCode")).toBe('echo "hi"');
   expect(await call(page, "setCode", 'echo "bye"')).toBeUndefined();
   expect(await call(page, "getCode")).toBe('echo "bye"');
@@ -578,10 +587,11 @@ test("the page leaves out a key it does not know, and says which known one is wr
     if (colorScheme === "dark") expect(ground).toBeLessThan(64);
     else expect(ground).toBe(255);
   }
-  // Reset alone names nothing that is left: Run and Stop, not the element's default.
+  // Reset alone names nothing that is left: Run and Stop, not the element's default. And the ground is the address's.
   await page.goto("about:blank");
-  await openPage(page, `${PAGE}#language=echo&code=x&toolbar=reset`);
+  await openPage(page, `${PAGE}#language=echo&code=x&toolbar=reset&color-scheme=light`);
   await expect(element.locator(".pg-toolbar .pg-run")).toBeVisible();
+  expect(Math.max(...(await pixelAt(page, 10, 700)))).toBe(255);
   await expect(element.locator(".pg-toolbar .pg-reset")).toHaveCount(0);
   await page.goto("about:blank");
   await openPage(page, `${PAGE}#language=echo&code=x&toolbar=default+copy+-stop`);

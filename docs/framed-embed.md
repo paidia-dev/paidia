@@ -51,12 +51,16 @@ https://play.example.org/paidia/embed/#language=python&code=print(1)&lang=de
 | `lang` | the language of the texts that the reader meets, as a language tag (`de`, `pt-BR`) |
 | `editor` | how the code is shown and edited: `none`, `plain`, `basic` or `full` (the default), as the element's [`editor`](elements.md) |
 | `toolbar` | the controls, separated by spaces (`+` in an address), as the element's [`toolbar`](elements.md): `run+stop+copy`. Default `run stop` |
+| `color-scheme` | `light` or `dark`, where you cannot say it in CSS (below) |
 
 - **A key that the page does not know** is left out, with a warning on the console. So an address written for
   a newer release still shows its playground on a host with an older one.
 - **A known key with a value it cannot have,** or one that is there twice: the frame shows a sentence that
   names the key.
-- **The colours** are light or dark as the reader's system is.
+- **The colours** are light or dark as the reader's system is. On a page that is always light, or has a switch of its
+  own, some readers would see a dark box. So give the iframe itself the CSS property `color-scheme`, such as
+  `iframe { color-scheme: light; }`. The frame follows it, also when it changes. Where a platform takes an address and
+  no CSS, write `&color-scheme=light` in the address.
 - **The sandbox** is the default one, whatever the fragment or a message says: no remote (`remote="off"`), no
   base, no setting. So `--embed-page` refuses a directory built with a sandbox setting (its index records the
   setting, and the page would not load it).
@@ -85,7 +89,7 @@ const pg = embedFrame("#here", {
   language: "python",
   code: 'print("hi")',
 });
-pg.frame.classList.add("playground"); // the iframe: its width is the page's CSS
+pg.frame.classList.add("playground"); // the iframe: its width and its `color-scheme` are the page's CSS
 pg.addEventListener("input", (e) => save(e.detail.value)); // the reader edited
 pg.addEventListener("output", (e) => console.log(e.detail.output, e.detail.status));
 await pg.ready;
@@ -194,7 +198,7 @@ the bandwidth of the host, since the languages are its files.
 
 It can:
 
-- choose the language, the code, the editor and the toolbar, read the code, replace it;
+- choose the language, the code, the editor, the toolbar and light or dark colours, read the code, replace it;
 - hear the reader's edits, the end of each run and the height of what the frame shows. A program it wrote can
   tell it more through that height, by how many lines it prints: what the reader typed as the program's input,
   say;

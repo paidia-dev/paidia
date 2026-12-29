@@ -238,6 +238,8 @@ const FRAGMENT = {
   lang: optional(lang),
   editor: optional(editor),
   toolbar: optional(toolbar),
+  /** As CSS's property, for a page that is always light or always dark, and cannot give its `<iframe>` that. */
+  "color-scheme": optional(oneOf(["light", "dark"])),
 } as const;
 const fragment = object(FRAGMENT, strict);
 export type EmbedFragment = Infer<typeof fragment>;

@@ -434,7 +434,7 @@ export function embedFrame(target: Element | string, options: EmbedFrameOptions)
   const own = document.documentElement.lang;
   const lang = options.lang ?? (own && isLang(own) ? own : undefined);
   const { language, code, editor, toolbar } = options;
-  const given = { language, code, lang, editor, toolbar };
+  const given: Parameters<typeof fragmentOf>[0] = { language, code, lang, editor, toolbar };
   page.hash = fragmentOf(given);
   const read = readFragment(page.hash);
   if (!read.ok)

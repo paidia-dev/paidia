@@ -169,6 +169,7 @@ describe("the framed embed's messages (D101)", () => {
       lang: "de-CH",
       editor: "plain",
       toolbar: "run copy",
+      "color-scheme": "dark",
     } as const;
     expect(readFragment(fragmentOf(value))).toEqual({ ok: true, value, unknown: [] });
     expect(fragmentOf({ language: "echo" })).toBe("#language=echo");
@@ -191,6 +192,7 @@ describe("the framed embed's messages (D101)", () => {
       ["#language=echo&editor=huge", "editor", "value"],
       ["#language=echo&toolbar=", "toolbar", "value"],
       ["#language=echo&toolbar=run,stop", "toolbar", "value"],
+      ["#language=echo&color-scheme=dark;}", "color-scheme", "value"],
     ])
       expect(readFragment(hash as string), hash).toEqual({ ok: false, key, problem });
   });

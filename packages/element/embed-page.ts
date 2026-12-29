@@ -23,7 +23,8 @@
  *   its first answer: the client drops an event that comes before.
  * - The toolbar is the address's, else Run and Stop. A stranger wrote it, so it places the controls of
  *   `PLACED` alone.
- * - The colours follow the reader's scheme: the document says `color-scheme` (`embedPageDocument()`).
+ * - The colours follow the reader's scheme or, where the framing page gives its `<iframe>` a `color-scheme`, that:
+ *   the browser hands it on as the reader's. The address's `color-scheme` goes before both. It is one of two words.
  */
 import type { RunResult } from "../data/snapshot.ts";
 import { toolbarNames } from "../data/toolbar.ts";
@@ -198,7 +199,7 @@ function start(): void {
     console.error(`embed page: ${text.textContent}`);
     return;
   }
-  const { language, code, lang, editor, toolbar = "" } = read.value;
+  const { language, code, lang, editor, toolbar = "", "color-scheme": scheme } = read.value;
   const named = toolbar.split(/\s+/).filter((name) => name !== "");
   const words = ["default", "none", ...PLACED];
   const strange = named.filter((name) => !name.startsWith("-") && !words.includes(name));
@@ -212,7 +213,11 @@ function start(): void {
   // the page's policy allows no inline style.
   const sheet = new CSSStyleSheet();
   // `flow-root`: a margin inside counts for the height that the page tells.
-  sheet.replaceSync("body{margin:0;display:flow-root}");
+  // The query, and not `light dark`: WebKit tells it alone what the framing page says of its `<iframe>`.
+  const colours = scheme
+    ? `:root{color-scheme:${scheme}}`
+    : ":root{color-scheme:light}@media(prefers-color-scheme:dark){:root{color-scheme:dark}}";
+  sheet.replaceSync(`${colours}body{margin:0;display:flow-root}`);
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
   const element = document.createElement("paidia-playground") as PaidiaPlaygroundElement;
   element.setAttribute("language", language);
