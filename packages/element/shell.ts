@@ -916,8 +916,13 @@ let warned = false;
  */
 export function defineOnce(tag: string, element: CustomElementConstructor): void {
   if (typeof customElements === "undefined") return;
-  if (!customElements.get(tag)) customElements.define(tag, element);
-  else if (!warned) {
+  if (!customElements.get(tag)) {
+    customElements.define(tag, element);
+    // WebKit (27.2, measured 2026-12-29) leaves out an element that a script copied from a template with
+    // `importNode()` before any had read `customElements`: it belongs to no registry. Svelte and Solid copy theirs so.
+    for (const left of globalThis.document?.querySelectorAll(`${tag}:not(:defined)`) ?? [])
+      customElements.initialize?.(left);
+  } else if (!warned) {
     warned = true;
     console.warn(
       `paidia: another copy of the framework defined <${tag}>, and this copy's elements are not used. Load the elements once on a page.`,
