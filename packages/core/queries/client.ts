@@ -7,9 +7,12 @@ import { PAGE_KINDS, PROTOCOL_VERSION } from "../../protocol/index.ts";
 
 /**
  * A page's `ClientCapabilities`. `features`: the host features (`docs/protocol.md` §4.1) that the caller
- * serves; without them it names none, and the kernel does.
+ * serves; without them it names none, and the kernel does. `kinds`: those that it can show, a page's by default.
  */
-export function clientCapabilities(features?: readonly string[]): Record<string, unknown> {
+export function clientCapabilities(
+  features?: readonly string[],
+  kinds: readonly string[] = PAGE_KINDS,
+): Record<string, unknown> {
   const markdown = ["markdown", "plaintext"];
   return {
     general: { positionEncodings: ["utf-16"] },
@@ -101,7 +104,7 @@ export function clientCapabilities(features?: readonly string[]): Record<string,
     experimental: {
       playground: {
         version: PROTOCOL_VERSION,
-        kinds: [...PAGE_KINDS],
+        kinds: [...kinds],
         ...(features ? { features } : {}),
       },
     },

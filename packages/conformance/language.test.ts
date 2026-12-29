@@ -308,6 +308,49 @@ describe.concurrent("a language's own checks, through @paidia/core/conformance",
     expect(declaresChecking(remoteOnly(), 0)).toBe(false);
   });
 
+  it("is a host of the kinds that it is told, and rejects an item that such a host refuses", async () => {
+    // A formula that comes to every host, with or without a text, alone or in the step of a trace.
+    const dir = await built(join(import.meta.dirname, "fixtures", "echo"), undefined, (server) =>
+      server.replace(
+        "return either(",
+        `var sum = { kind: "application/mathml+xml", data: { mathml: "<math><mi>x</mi></math>", alt: "x" } };
+  if (words === "said") return Object.assign({ text: "x" }, sum);
+  if (words === "bare") return sum;
+  if (words === "step") return { kind: "application/vnd.playground.trace+json", data: { steps: [{ items: [sum] }] }, text: "x" };
+  return either(`,
+      ),
+    );
+    const [plain, trace] = ["text/x-ansi", "application/vnd.playground.trace+json"];
+    const old = await startPackage(dir, { kinds: ["text/plain", plain] });
+    const later = await startPackage(dir, { kinds: ["text/plain", plain, trace] });
+    const now = await startPackage(dir);
+    const kindsOf = async (pkg: typeof now, text: string) =>
+      (await pkg.run(text)).items.slice(2).map((item) => item.kind);
+    try {
+      // The package looks at the host's kinds itself.
+      expect(await kindsOf(now, "image x")).toEqual(["image/png"]);
+      expect(await kindsOf(old, "image x")).toEqual(["text/plain"]);
+      for (const words of ["said", "step"])
+        expect(await kindsOf(old, `image ${words}`)).toHaveLength(1);
+      expect(await kindsOf(now, "image bare")).toEqual(["application/mathml+xml"]);
+      for (const [pkg, words] of [
+        [old, "bare"],
+        [later, "step"],
+      ] as const) {
+        const refused = await pkg.run(`image ${words}`).catch((error: unknown) => error);
+        expect(refused).toMatchObject({
+          name: "PlaygroundError",
+          code: "protocol",
+          output: "run",
+          message: expect.stringContaining("application/mathml+xml without a `text`"),
+          shown: { stdout: `image ${words}` },
+        });
+      }
+    } finally {
+      await Promise.all([old, later, now].map((pkg) => pkg.close()));
+    }
+  });
+
   it("refuses a directory that is not a package's, and options outside their schema", async () => {
     await expect(startPackage(1 as unknown as string)).rejects.toThrow(
       new TypeError("startPackage: dir must be the path of a built package's directory"),

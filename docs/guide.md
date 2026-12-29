@@ -577,7 +577,8 @@ of your own. Protocol §5.3 has the exact shape of each.
 | the goals of a proof | `application/vnd.playground.goals+json` ([Stepping and goals](#stepping-and-goals)) |
 
 - **Name each kind in the output's `kinds`** in `source.json`. Send a goals, state, image, sound, formula, file or trace
-  kind only where `ctx.host.kinds` lists it: an older page may not know it.
+  kind only where `ctx.host.kinds` lists it: an older page may not know it. A check of your own plays such a page with
+  `startPackage(dir, { kinds: ["text/plain", "text/x-ansi"] })`.
 - **Say which part of the code a thing is about,** and the reader finds one from the other: `range` on a node of a tree
   or a graph, `mappings` on code, `ranges` beside a table's `rows`.
 - **Give an item whose kind is no text a `text`:** what it says, in plain text. A page that does not know the kind shows
@@ -2119,6 +2120,7 @@ try {
 | `variant` | runs that variant, whatever this Node.js lacks, and rejects if it does not start. By default the first runs whose requirements hold and whose probes pass, with the page's fallback. (`threads` holds in Node.js) |
 | `remote` | `{ url, ticket? }`: runs every worker through that remote. A worker with no browser variant runs only so |
 | `features` | the features of a page to name and to serve (below); without it, none |
+| `kinds` | the kinds of items that the page can show, by default all of this version. With fewer the package runs as on an older page, and a run rejects once it gives an item of another kind without a `text` (`code` `protocol`) |
 | `roles`, `locale`, `timeoutMs` | the roles whose workers start; the page's language; how long `initialize` may take |
 
 - `features: { input: [lines] }` answers each `playground/input` with the next line of the one list, which every run

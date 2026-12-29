@@ -42,6 +42,8 @@ import {
   ROLES,
   type Role,
   sha256Hex,
+  type StepItem,
+  TRACE_KIND,
   type Trigger,
   validate,
   variantCount,
@@ -91,6 +93,12 @@ export interface StartOptions {
    * §4.1). Without it the host names none.
    */
   features?: StartFeatures;
+  /**
+   * The kinds of items that `initialize` names (docs/protocol.md §4.1), such as those of an older page; by default all
+   * that a page of this version shows. With it a run rejects (`protocol`) once it gave an item of another kind that has no
+   * `text`, which such a page refuses.
+   */
+  kinds?: readonly string[];
 }
 
 /** `StartOptions.features`: the host features a language's own checks name, as a page would. */
@@ -193,6 +201,30 @@ const shownBy = (all: readonly Item[]): Shown => {
   };
 };
 
+/** `error`, as a `RunError` where it is one, with what the run showed. */
+const withShown = (error: unknown, items: readonly Item[]): unknown => {
+  // Not enumerable: an assertion that prints the error need not print the output.
+  if (error instanceof PlaygroundError || error instanceof RpcError)
+    Object.defineProperty(error, "shown", { value: shownBy(items) });
+  return error;
+};
+
+/** The kind of the first item, one in a step of a trace included, that a host of these `kinds` refuses. */
+function unshown(items: readonly StepItem[], kinds: readonly string[]): string | undefined {
+  for (const item of items) {
+    if (!kinds.includes(item.kind)) {
+      if (item.text === undefined) return item.kind;
+      continue;
+    }
+    if (item.kind !== TRACE_KIND) continue;
+    for (const step of (item.data as KindData<typeof TRACE_KIND>).steps) {
+      const lost = unshown(step.items, kinds);
+      if (lost !== undefined) return lost;
+    }
+  }
+  return undefined;
+}
+
 /** A built package's workers, running under Node.js. */
 export interface PackageClient {
   /** The package's manifest, checked against its schema. */
@@ -260,6 +292,7 @@ const startOptions = object({
   features: optional(
     object({ checking: optional(boolean()), input: optional(array(string())) }, { strict: true }),
   ),
+  kinds: optional(array(string())),
 });
 
 /** `RunTextOptions`, checked at the call: every key it has, and no other. */
@@ -417,7 +450,7 @@ export async function startPackage(
     throw new TypeError("startPackage: dir must be the path of a built package's directory");
   const given = validate(startOptions, options);
   if (!given.ok) throw new TypeError(`startPackage: options: ${formatIssues(given.issues)}`);
-  const { variant, roles = ROLES, locale = "en", timeoutMs, features } = given.value;
+  const { variant, roles = ROLES, locale = "en", timeoutMs, features, kinds } = given.value;
   // Its functions as given: the schema checked that they are functions.
   const { remote } = options;
   if (variant !== undefined && remote !== undefined)
@@ -528,7 +561,7 @@ export async function startPackage(
       processId: null,
       rootUri: null,
       locale,
-      capabilities: clientCapabilities(engine.hostFeatures()),
+      capabilities: clientCapabilities(engine.hostFeatures(), kinds),
     };
     if (engine.state.kind === "ready")
       checked = new CheckedDiagnostics(
@@ -561,13 +594,15 @@ export async function startPackage(
       { ...(timeoutMs === undefined ? {} : { timeoutMs }), ...(onStep ? { onStep } : {}) },
     ).catch((error: unknown) => {
       if (signal?.aborted && error instanceof DOMException) throw signal.reason;
-      const failed = asTimeout(error, output);
-      // Not enumerable: an assertion that prints the error need not print the output.
-      if (failed instanceof PlaygroundError || failed instanceof RpcError)
-        Object.defineProperty(failed, "shown", { value: shownBy(items) });
-      throw failed;
+      throw withShown(asTimeout(error, output), items);
     });
-    return { status: result.status, items: [...items, ...(result.items ?? [])] };
+    items.push(...(result.items ?? []));
+    const lost = kinds && unshown(items, kinds);
+    if (lost !== undefined) {
+      const message = `the output "${output}" gave an item of the kind ${lost} without a \`text\`: a host whose \`kinds\` do not list it refuses it (docs/protocol.md §5.3)`;
+      throw withShown(new PlaygroundError("protocol", message, { output }), items);
+    }
+    return { status: result.status, items };
   };
   const open: PackageClient["open"] = (text, given = {}) => {
     const { context = NO_CONTEXT } = own(given);
