@@ -93,6 +93,16 @@ export function variantsAt(
   return manifest.workers.map((w) => w.variants[Math.min(index, w.variants.length - 1)]);
 }
 
+/** Whether the variants at `index` need an isolated frame, together (`requires: ["threads"]`, D160). */
+export const threadsAt = (manifest: Pick<Manifest, "workers">, index: number): boolean =>
+  variantsAt(manifest, index).some((v) => v?.requires?.includes("threads"));
+
+/** Whether the package runs nowhere without an isolated frame. */
+export const needsThreads = (manifest: Pick<Manifest, "workers">): boolean =>
+  Array.from({ length: variantCount(manifest) }, (_, index) => threadsAt(manifest, index)).every(
+    Boolean,
+  );
+
 /**
  * The features a worker declares wherever it runs (D84, D160): each variant's `features` and its
  * remote's, each once. What a page loads before the first start and what the kit checks read

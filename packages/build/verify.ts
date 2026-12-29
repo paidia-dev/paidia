@@ -105,10 +105,9 @@ import {
   l10nFile,
   type Manifest,
   manifestSchema,
+  needsThreads,
   validate,
   validateIndex,
-  variantCount,
-  variantsAt,
 } from "../protocol/index.ts";
 import { FRAME_HEADERS, type FrameKind, policyMatches } from "../sandbox/frame/policy.ts";
 import { connectSrc } from "../sandbox/network/policy.ts";
@@ -699,12 +698,6 @@ function remoteMayRun({ workers }: Manifest): boolean {
   const outputs = workers.filter((w) => w.serves.includes("outputs"));
   return (outputs.length > 0 ? outputs : workers).every((w) => w.remote !== undefined);
 }
-
-/** Whether every variant of the package needs an isolated frame. */
-const needsThreads = (manifest: Manifest): boolean =>
-  Array.from({ length: variantCount(manifest) }, (_, index) =>
-    variantsAt(manifest, index).some((v) => v?.requires?.includes("threads")),
-  ).every(Boolean);
 
 /**
  * Each package has a variant that can run where the site is served (D160): one whose every variant
