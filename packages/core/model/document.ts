@@ -6,7 +6,7 @@
  */
 
 import { type ChainPart, composeChain, readDocuments, usedDocuments } from "../../data/chain.ts";
-import { documentHash, type Prefix } from "../../data/prefix.ts";
+import { documentHash, madeOf, type Prefix } from "../../data/prefix.ts";
 import { type By, isReaderPress, type Why, type WhyDocument } from "../../kernel/index.ts";
 import { own } from "../../protocol/freeze.ts";
 import {
@@ -581,7 +581,7 @@ export function composedDocument(me: Parts, code?: string): ComposedDocument {
     : composed;
   return {
     ...composed,
-    hash: documentHash(run.text),
+    hash: documentHash(run.text, madeOf(parts.files)),
     provenance: trustOf(me, parts),
   };
 }

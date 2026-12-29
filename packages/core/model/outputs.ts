@@ -1205,7 +1205,7 @@ async function produce(
     [controller.signal, options.signal, extra.ceiling?.signal].filter((s) => s !== undefined),
   );
   const fresh = !extra.action;
-  const doc = composedDocument(me);
+  let doc = composedDocument(me);
   // A run of an output that keeps a session names it on any trigger but `change`, which runs in
   // a fresh environment (D145).
   const keeps = fresh && keepsSession(decl) && kind !== "change";
@@ -1396,6 +1396,12 @@ async function produce(
     // goes with it, and the positions that follow are counted in it.
     const sent = runDocument(me, session !== undefined);
     const admitted = admittedWith(me, sent);
+    // A file that another playground makes came while the run waited for it (D262): the result is of that one.
+    const now = composedDocument(me);
+    if (now.text === doc.text) {
+      doc = now;
+      (state.next ?? state).documentHash = now.hash;
+    }
     const firstLine = (sent ?? doc).firstLine;
     (state.next ?? state).firstLine = firstLine;
     const whole = decl.needs ? needsRange(me, options.range, selection, decl) : undefined;

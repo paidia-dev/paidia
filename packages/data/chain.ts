@@ -110,7 +110,12 @@ export function composeChain(parts: readonly ChainPart[], manifest?: DocumentRul
 export const contextFor = (
   { text, firstLine, codeStart, codeEnd = text.length }: ComposedText & { codeEnd?: number },
   files: DocumentContext["files"] = [],
-): DocumentContext => ({ firstLine, codeStart, afterLength: text.length - codeEnd, files });
+): DocumentContext => ({
+  firstLine,
+  codeStart,
+  afterLength: text.length - codeEnd,
+  files: files.map(({ name, text }) => ({ name, text })),
+});
 
 /** Why a cell's dependencies cannot be ordered. */
 export interface DependencyFailure {

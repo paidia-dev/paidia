@@ -131,17 +131,35 @@ export function composeDocument(parts: DocumentParts, manifest?: DocumentRules):
   };
 }
 
+/** A file beside the code that another playground makes, as a document's hash counts it. */
+export interface MadeFile {
+  readonly name: string;
+  readonly text: string;
+  readonly made?: "new" | "old" | undefined;
+}
+
+/** Of the files beside the code those that another playground makes. */
+export const madeOf = <T extends Partial<MadeFile>>(files: readonly T[] = []): T[] =>
+  files.filter((file) => file.made !== undefined);
+
 /**
  * A short hash of a document's text, to tell whether an output was made from
  * the document now in the playground (hidden parts included). Not
  * cryptographic: 53 bits (cyrb53), the same in every runtime, synchronous. It decides nothing about
  * trust: anyone can make a text with a given hash.
+ *
+ * `files`: those beside the code that another playground makes (D262), which change as the reader works; with
+ * none the hash is the text's. `old`: what the file was made of has changed since.
  */
-export function documentHash(text: string): string {
+export function documentHash(text: string, files: readonly MadeFile[] = []): string {
+  const all =
+    files.length === 0
+      ? text
+      : JSON.stringify([text, ...files.map((f) => [f.name, f.text, f.made === "old"])]);
   let h1 = 0xdeadbeef;
   let h2 = 0x41c6ce57;
-  for (let i = 0; i < text.length; i++) {
-    const c = text.charCodeAt(i);
+  for (let i = 0; i < all.length; i++) {
+    const c = all.charCodeAt(i);
     h1 = Math.imul(h1 ^ c, 2654435761);
     h2 = Math.imul(h2 ^ c, 1597334677);
   }

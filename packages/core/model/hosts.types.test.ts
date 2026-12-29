@@ -311,7 +311,9 @@ describe("a feature's host, by concern", () => {
     expectTypeOf(notes).returns.toEqualTypeOf<Contribution>();
     expectTypeOf<DocumentContribution["after"]>().toEqualTypeOf<readonly AfterPart[] | undefined>();
     expectTypeOf<DocumentContribution["files"]>().toEqualTypeOf<readonly FilePart[] | undefined>();
-    expectTypeOf<keyof FilePart>().toEqualTypeOf<"name" | "text" | "provenance" | "since">();
+    expectTypeOf<keyof FilePart>().toEqualTypeOf<
+      "name" | "text" | "provenance" | "since" | "made"
+    >();
     expectTypeOf<keyof AfterPart>().toEqualTypeOf<"name" | "code" | "provenance" | "since">();
     expectTypeOf<ComposedDocument["codeEnd"]>().toBeNumber();
   });

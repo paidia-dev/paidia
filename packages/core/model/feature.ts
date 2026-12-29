@@ -148,6 +148,11 @@ export interface FilePart {
   readonly provenance?: Provenance | undefined;
   /** `performance.now()` when its text last changed, for the admission a press carries (D115). */
   readonly since?: number | undefined;
+  /**
+   * Another playground makes it, so its text changes as the reader works (D262), and a result that is of another text
+   * is stale. `old`: what it was made of has changed since. Absent: the file is taken to stay as it is.
+   */
+  readonly made?: "new" | "old" | undefined;
 }
 
 /** What a feature adds to the reader's document, or why that cannot be done. */
@@ -189,7 +194,7 @@ export interface ComposedDocument {
   readonly usesEnd: number;
   /** The lines the contributed parts take. */
   readonly usesLines: number;
-  /** `documentHash(text)`: what an output's staleness compares. */
+  /** What an output's staleness compares: of the text, and of the files that another playground makes (`FilePart.made`). */
   readonly hash: string;
   /** Who wrote it: its most foreign part, a part that does not say counting as `foreign` (D109, D115). */
   readonly provenance: Provenance;
