@@ -157,7 +157,7 @@ export interface StaticWords extends ItemWords {
   run: string;
 }
 
-export interface StaticOptions extends Omit<ItemsHtmlOptions, "words"> {
+export interface StaticOptions extends Omit<ItemsHtmlOptions, "words" | "view"> {
   /** The words before the element's script is there; English by default. */
   words?: Partial<StaticWords>;
   /**

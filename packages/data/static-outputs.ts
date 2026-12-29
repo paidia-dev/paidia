@@ -26,7 +26,7 @@ export interface ComputedOutput {
   readonly items: readonly Item[];
 }
 
-export interface OutputCopiesOptions extends ItemsHtmlOptions {
+export interface OutputCopiesOptions extends Omit<ItemsHtmlOptions, "view"> {
   /** What the package declares; none: a copy for each output, as for a package with no groups. */
   declared?: DeclaredOutputs | undefined;
   /** The element's `tabs`: the element shows the first of them when it mounts, so its copy comes first. */

@@ -10,7 +10,7 @@
  * tags as nothing). An image of pixels (D168) is an `<img>` of the file the caller wrote for it
  * (`imageUrl`), with the item's `text` beside it for a screen reader (D185), and its `alt` as text without one:
  * the address is the caller's, never the item's.
- * A file (D194) is its name: the page that draws the item saves it. A formula is MathML written from
+ * A file (D194) is its name: the page that draws the item saves it. A sound (D258) is its words. A formula is MathML written from
  * the tree that `formula.ts` reads, or its words.
  * Item data is never put in markup: every string is escaped, and the classes
  * and attribute values the data would reach are cut to `[A-Za-z0-9_-]`.
@@ -237,7 +237,7 @@ export interface ItemsHtmlOptions {
    * page's view does not give the browser (`images.ts`).
    */
   imageUrl?: (image: ItemImage) => string | undefined;
-  /** How a part shows its items (`view` in the manifest, D174), so that the copy keeps the room of that. */
+  /** The `view` of the part that shows these items, if it has one (D269): the copy keeps the room of that. */
   view?: PartView | undefined;
 }
 

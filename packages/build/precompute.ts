@@ -133,7 +133,7 @@ export interface PageRunner {
 }
 
 /** What `runPage` does, and how it writes. */
-export interface PageRunOptions extends ItemsHtmlOptions {
+export interface PageRunOptions extends Omit<ItemsHtmlOptions, "view"> {
   /** Write the outputs of the playgrounds marked `precompute` (default true). */
   write?: boolean;
   /** Run every playground, and say of each that does not go as its page says. */
