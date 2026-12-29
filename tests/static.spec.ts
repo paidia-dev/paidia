@@ -615,11 +615,11 @@ test("an output a build wrote stays visible when the element mounts, and nothing
   await expect(element.locator(".pg-output")).toContainText('echo "ahead"');
 });
 
-test("what comes late has its place from the first paint: the output that the tabs name, a picture, the files, a site's heights, an output on its own (D80, D86, D106)", {
+test("what comes late has its place from the first paint: the output that the tabs name, a picture, the files, a site's heights, the input fields, an output on its own (D80, D86, D106)", {
   tag: "@cross-browser",
 }, async ({ page, browserName }) => {
   const high = ["high", "high-empty", "high-group"];
-  const ids = ["second", "uncomputed", "nowhere", "pictures", "filed", ...high];
+  const ids = ["second", "uncomputed", "nowhere", "pictures", "filed", ...high, "fields"];
   const apart = ["apart", "apart-controls"];
   await page.setViewportSize({ width: 1000, height: 5000 });
   await watchPositions(
@@ -628,6 +628,7 @@ test("what comes late has its place from the first paint: the output that the ta
   );
   await openPage(page, `${FULL}/static-places.html`);
   for (const id of ids) await expect(page.locator(`#${id} .cm-editor`)).toBeVisible();
+  await expect(page.locator("#fields .pg-input")).toHaveCSS("height", "160px");
   await expect(page.locator("#apart .pg-output")).toHaveText("Press Run.");
   await expect(page.locator("#apart-controls .pg-pane-toolbar .pg-run")).toBeVisible();
   await expect(page.locator("#second .pg-output")).toContainText("three");

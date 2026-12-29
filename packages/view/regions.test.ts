@@ -366,8 +366,8 @@ describe("the regions' loop", () => {
     const host = () => regions.hosts("above-code")[0] as unknown as FakeElement | undefined;
     draw({ promised: true });
     expect(host()?.hasAttribute("data-held")).toBe(true);
-    expect(loads).toBe(0);
-    // The value comes, the chunk loads: the place stays held meanwhile.
+    // The chunk loads beside what the value waits for, and once; the place stays held until it is there.
+    expect(loads).toBe(1);
     draw({ promised: false, v: 1 });
     expect(loads).toBe(1);
     expect(host()?.hasAttribute("data-held")).toBe(true);

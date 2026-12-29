@@ -40,6 +40,7 @@ import type { LanguageInfo } from "../core/model/types.ts";
 import { onTold, replaceSaid } from "../core/said.ts";
 import { placesHelp, STOCK_TOOLBAR, TESTS_TOOLBAR, toolbarNames } from "../data/toolbar.ts";
 import { settings } from "../kernel/index.ts";
+import { hasFields } from "../protocol/index.ts";
 import { codeLines } from "./code-lines.ts";
 import { type DrawnControl, drawControl, type ExampleEntry, standsIn } from "./controls.ts";
 import { buttonNames, type Entry, h, keyedList, set, setText } from "./dom.ts";
@@ -434,7 +435,8 @@ export function mountPlayground(
   /** The output the regions speak of: of a group, the first that has input fields (D91). */
   function fieldsOf(s: PlaygroundSnapshot): string | undefined {
     const ids = shownIn();
-    return ids.find((id) => s.input[id]) ?? ids[0];
+    const asks = (id: string) => s.language?.outputs.some((o) => o.id === id && hasFields(o));
+    return ids.find(asks) ?? ids[0];
   }
   /** Shows a tab a press fills: the selected one if the press produces it, else the first. */
   function showTabOf(outputs: readonly { id: string }[]): void {
@@ -1048,6 +1050,7 @@ export function mountPlayground(
             ? undefined
             : {
                 output: fieldsOf(s),
+                awaited: shown.held,
                 page: options.host,
                 asks,
                 placesHelp: placesHelp(options.toolbar),

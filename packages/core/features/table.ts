@@ -48,6 +48,11 @@ export interface FeatureWhen {
 export interface FeatureRow<N extends keyof FeatureApis = keyof FeatureApis> {
   readonly name: N;
   readonly when: FeatureWhen;
+  /**
+   * On the options, while the package is not in: its manifest will likely ask for the feature. The chunk is
+   * fetched beside the package, not behind it, and installed only once `when` holds (D106).
+   */
+  readonly ahead?: (options: Readonly<PlaygroundOptions>) => boolean;
   readonly load: () => Promise<Feature<FeatureApis[N]>>;
   /** What the playground's state says of the reader's work while the options ask for the feature and it did not load (D246). */
   readonly missed?: (options: Readonly<PlaygroundOptions>) => WorkState;
@@ -60,6 +65,7 @@ export type AnyFeatureRow = { [N in keyof FeatureApis]: FeatureRow<N> }[keyof Fe
 export interface LoadableFeature {
   readonly name: string;
   readonly when: FeatureWhen;
+  readonly ahead?: FeatureRow["ahead"];
   readonly load: () => Promise<Feature>;
   readonly missed?: (options: Readonly<PlaygroundOptions>) => WorkState;
 }
@@ -149,6 +155,7 @@ export const FEATURES: readonly AnyFeatureRow[] = [
     name: "input",
     // An output that asks the reader for input up front gets its fields (D91).
     when: { manifest: (m, o) => asks(o, "inputs") && asksInput(m) },
+    ahead: (o) => asks(o, "inputs"),
     load: () => import("./input.ts").then((m) => m.input),
   },
   {

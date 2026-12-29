@@ -558,7 +558,7 @@ A site's control is drawn as a button with its label, state and press once it is
 
 Present and empty, it shows every field the selected output declares; with a list, only those. A change keeps what the reader typed. Without it no field is drawn, a run sends only the page's \`argv\` and \`stdin\`, and nothing stored or shared is applied.
 
-A fence's \`inputs\` and a block's \`data-pg-inputs\` set it too. The fields appear when the manifest arrives, and their place is not kept before; \`<paidia-output>\` has none.`,
+A fence's \`inputs\` and a block's \`data-pg-inputs\` set it too. The fields appear when the manifest arrives; the token \`--pg-input-min-height\` keeps their place until then. \`<paidia-output>\` has none.`,
         },
         argv: {
           default: "none",

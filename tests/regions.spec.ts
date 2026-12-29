@@ -21,22 +21,27 @@ test("a lazy control's and a region's chunks arrive late: the code's box stays w
   tag: "@cross-browser",
 }, async ({ page }) => {
   await servePage(page, `${FULL}/regions-test.html`, PAGE);
-  // Copy's chunk and the fields' chunk are held until the code's box is measured.
+  // Copy's chunk, the fields' two and the package are held until the code's box is measured.
   let release = () => {};
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
   const holding = new Set<string>();
-  const chunk = /\/chunks\/(copy|input-fields)-[\w-]{8}\.js$/;
+  const chunk = /\/chunks\/(copy|input|input-fields)-[\w-]{8}\.js$/;
   await page.route(chunk, async (route) => {
     holding.add(chunk.exec(route.request().url())?.[1] ?? "");
+    await held;
+    await route.continue();
+  });
+  await page.route("**/manifest.json", async (route) => {
     await held;
     await route.continue();
   });
   await openPage(page, `${FULL}/regions-test.html`);
   const p = page.locator("#p");
   await expect(p.locator(".pg-toolbar")).toBeVisible();
-  await expect.poll(() => [...holding].sort()).toEqual(["copy", "input-fields"]);
+  // `inputs` asks for the fields' files by itself, beside the package.
+  await expect.poll(() => [...holding].sort()).toEqual(["copy", "input", "input-fields"]);
   // Where the code starts: the editor may replace the page's text meanwhile, as tall or not.
   const code = async () => {
     const box = await p.locator(".pg-editor").boundingBox();

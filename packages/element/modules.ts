@@ -865,7 +865,7 @@ export const MODULES = {
     holds:
       "the `input` feature (D91): the values of an output's fields (stdin, argv, options and parameters), handed to every run and kept with the code",
     by: [
-      "a playground with `inputs` and an output that `takes` input or declares `options` or `params`, once its package is loaded",
+      "a playground with `inputs`, beside its package; it acts where an output `takes` input or declares `options` or `params`",
     ],
     loads: "near",
     needs: ["playground"],
@@ -955,7 +955,9 @@ export const MODULES = {
   "input-fields": {
     holds:
       "a region: the fields of an output that asks for input up front (a text area, a line, radio groups, lists) and their layout (D140)",
-    by: ["a playground with `inputs`, once its selected output declares input"],
+    by: [
+      "a playground with `inputs` that shows outputs, beside its package; drawn once the selected output declares input",
+    ],
     loads: "mount",
     needs: ["playground", "input"],
     entry: "view/input-fields.ts",

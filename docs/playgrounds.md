@@ -506,6 +506,8 @@ in the page: one that passes there passes for the reader.
 - **`inputs`** alone shows every field that the language takes. A list of `stdin`, `argv` and `options`
   chooses, and `options` stands for the parameters too. Without `inputs` a playground has no field and keeps its
   height. An output has fields if its package declares `takes`, `options` or `params`.
+- **The fields move what is below them** when they come, since only the package says which there are. Set `--pg-input-min-height` to the
+  height they have on your page, and they have their place from the first paint ([how to find it](styling.md#a-place-for-the-input-fields)).
 - **`argv`** is the arguments, and the text of their field until the reader types in it.
 - **`<template data-stdin>`** is the standard input, and the text of its field. In Markdown it is a fence
   marked `stdin`. A script's option, the element's property and each component's prop have the name `stdin`.
@@ -1286,7 +1288,8 @@ The static view is your code as it stands in the page's HTML, before a script ha
   in the box that the playground will have.
 - **Nothing moves when the playground loads.** The sheet keeps the place of the toolbar, of one row of tabs,
   of the empty output pane and, on `basic` and `full`, of the line numbers, for up to three digits, and of up to
-  four files beside the code. Tabs that wrap to a second row and the input fields (`inputs`) still appear below the code.
+  four files beside the code. Tabs that wrap to a second row still appear below the code, and so do
+  the input fields (`inputs`) unless you [say how high they are](#input).
 - **An output elsewhere on the page** has its place too: an empty `<paidia-output for="…">` is as high as its empty pane will be,
   with `controls` and its toolbar. One with `compare`, or that gets its playground or its `items` from a script, has none.
 - **A higher tab or output** has its place too if you set its height with a token (`--pg-tab-height`,

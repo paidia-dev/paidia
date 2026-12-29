@@ -142,6 +142,7 @@
       )
     );
     --pgd-output-min-height: var(--pgt-output-min-height, var(--pg-space-6, var(--pgd-space-6)));
+    --pgd-input-min-height: var(--pgt-input-min-height, 0px);
     --pgd-editor-bg: var(--pgt-editor-bg, var(--pg-code-bg, var(--pgd-code-bg)));
     --pgd-editor-padding-block: var(
       --pgt-editor-padding-block,
@@ -465,9 +466,17 @@
         }
       }
     }
+    /* The input fields (D91): the height that a site gives them, below the code. No output's tab, no fields. */
+    paidia-playground[inputs]:not([inputs="false"], [tabs="none"], [chrome="none"], :state(mounted))
+      > pre {
+      @media not print {
+        --_fields: var(--pg-input-min-height, var(--pgd-input-min-height));
+        margin-bottom: var(--_fields);
+      }
+    }
     /*
      * An exercise's Hint and Solution (D172): their row below the code is as tall as the toolbar, for a
-     * page that wrote the templates, unless its toolbar says where they stand.
+     * page that wrote the templates, unless its toolbar says where they stand. The input fields come below it.
      */
     paidia-playground:not(
         [toolbar~="hint"],
@@ -479,7 +488,11 @@
         :state(mounted)
       )
       > pre {
-      margin-bottom: calc(var(--_bar) - var(--pg-border-width, var(--pgd-border-width)));
+      margin-bottom: calc(
+        var(--_bar) -
+        var(--pg-border-width, var(--pgd-border-width)) +
+        var(--_fields, 0px)
+      );
       border-bottom: var(--_line);
     }
     /*

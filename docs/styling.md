@@ -120,6 +120,26 @@ playground's script. Several outputs in one place have it together:
 
 For no frame around it, add `border: 0; border-radius: 0` to the rule for `root`.
 
+### A place for the input fields
+
+A playground with [`inputs`](playgrounds.md#input) gets its fields when its package has loaded, since only that says which there are. They
+then move what is below them. Say how high they are, and they have their place from the first paint:
+
+```css
+#greeting {
+  --pg-input-min-height: 7rem;
+}
+/* In a narrow column they take a second row. */
+@media (width < 40rem) {
+  #greeting {
+    --pg-input-min-height: 11rem;
+  }
+}
+```
+
+**To find the height,** select the element with `part="input"` in the browser's inspector once the fields are drawn, and do so at each width where
+they take another number of rows. Browsers differ by a few pixels, so take the greatest. Fields that are higher than the place make it grow.
+
 ### Another name for a language
 
 The name of a language in the toolbar is its package's. Say another in the site's script, by the language and the tag of the page's language:

@@ -4,9 +4,9 @@
  */
 @layer paidia {
   .pg-input {
-    font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
     display: flex;
     flex-wrap: wrap;
+    align-content: flex-start;
     gap: var(--pg-space-2, var(--pgd-space-2)) var(--pg-space-4, var(--pgd-space-4));
     padding: var(--pg-space-2, var(--pgd-space-2)) var(--pg-pad, var(--pgd-pad));
   }

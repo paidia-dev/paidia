@@ -172,6 +172,7 @@
       )
     );
     --pgd-output-min-height: var(--pgt-output-min-height, var(--pg-space-6, var(--pgd-space-6)));
+    --pgd-input-min-height: var(--pgt-input-min-height, 0px);
     --pgd-editor-bg: var(--pgt-editor-bg, var(--pg-code-bg, var(--pgd-code-bg)));
     --pgd-editor-border: var(--pgt-editor-border, none);
     --pgd-editor-radius: var(--pgt-editor-radius, 0);
@@ -1024,6 +1025,14 @@
     padding-block: var(--pg-space-2, var(--pgd-space-2));
     border-top: var(--pg-border-width, var(--pgd-border-width)) solid
       var(--pg-border, var(--pgd-border));
+  }
+
+  /* The input fields (D91): the height that a site gives them, held in the same way. */
+  .pg-region[data-region="input-fields"][data-held],
+  .pg-input {
+    box-sizing: border-box;
+    min-block-size: var(--pg-input-min-height, var(--pgd-input-min-height));
+    font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
   }
 
   /* Tabs: text, the selected one underlined over the hairline below. */

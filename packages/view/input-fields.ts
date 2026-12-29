@@ -3,8 +3,9 @@
 /**
  * The fields an output asks the reader for up front (docs/plan.md D91, D255): a text area for its
  * standard input, a line for its command-line arguments, a radio group or, of many values, a list for each option,
- * and a field for each parameter, by its type, below the code. A region (D140, `regions.ts`): its chunk loads for the selected
- * output once it asks for something and the `input` feature holds values for it. The values
+ * and a field for each parameter, by its type, below the code. A region (D140, `regions.ts`): its chunk loads with
+ * the playground's first drawing where the page has `inputs`, and it draws the selected output's once the `input` feature holds values
+ * for it (D106). The values
  * live in the model (the snapshot's `input` key); typing writes them through the feature, and
  * every run of the output sends them. Where the variant that runs can pause a program for input, the
  * empty stdin field says the program will ask (D177); where it lacks that (D94, D97), a note under

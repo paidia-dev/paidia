@@ -382,6 +382,8 @@ export async function loadWanted(me: Parts): Promise<void> {
       failed(row.name, "failed in when", error);
     }
     if (wanted) loads.push(brought(me, row.name as keyof FeatureApis));
+    // Whether it came shows when it is wanted: it is asked for again then.
+    else if (!conn && row.ahead?.(options)) row.load().catch(() => {});
   }
   await Promise.all(loads);
 }

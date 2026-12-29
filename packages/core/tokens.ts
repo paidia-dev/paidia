@@ -306,6 +306,11 @@ export const TOKENS: Token[] = [
     from: "space-6",
     doc: "Least height of an output, or of several in one place together, without the space around it, from the first paint: a result up to this height moves nothing below it.",
   },
+  {
+    name: "input-min-height",
+    light: "0px",
+    doc: "Least height of the input fields together (`inputs`), with the space around them, from the first paint: at the height they have once drawn, they move nothing below them when they come.",
+  },
   // The editor.
   { name: "editor-bg", light: ink(4), from: "code-bg", doc: "The editor's background." },
   { name: "editor-border", light: "none", doc: "The editor's border (a `border` shorthand)." },

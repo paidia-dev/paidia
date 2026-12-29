@@ -3,9 +3,10 @@
  * Regions (docs/plan.md D140): the parts of a playground's view that only some pages draw, one
  * row each of `REGIONS`. A row says where its region goes, when it shows (a pick of the snapshot)
  * and how its chunk loads; the chunk loads the first time the region shows. A row whose region the
- * page's markup announces (`holds`) keeps its place from the view's first paint (D106). The views run one
- * loop over the rows of their places (`createRegions`); nothing else imports a region's module. One whose
- * chunk did not come is asked for again as what the playground itself misses is (D247).
+ * page's markup announces (`holds`) keeps its place from the view's first paint, and its chunk loads then
+ * (D106). The views run one loop over the rows of their places (`createRegions`); nothing else imports a
+ * region's module. One whose chunk did not come is asked for again as what the playground itself misses is
+ * (D247).
  *
  * A region's view has an item view's contract (D126): `view(host, ctx)` draws into `host`, an
  * element whose inside it owns, and returns `{ update(value), destroy() }`. Its `ctx` is an item
@@ -43,6 +44,8 @@ export type RegionPlace =
 /** What the place knows that the snapshot does not: the output it shows, and the page's element. */
 export interface RegionAt {
   readonly output?: string | undefined;
+  /** Which outputs are shown here is not known before the package is: their place is held (D80). */
+  readonly awaited?: boolean | undefined;
   /** The element whose light DOM holds what the page wrote with its code; none in an output's pane. */
   readonly page?: Element | undefined;
   /** Where a question for the reader would be asked here (D174). */
@@ -132,7 +135,7 @@ export interface RegionRow<T> {
    * gives nothing yet and `holds` is true, the place keeps the region's host, empty and marked
    * `data-held`, and the base sheet gives it the view's size. Once `when` gives a value it stays
    * held until the view is there, also where the first drawing has that value (D182); once both give
-   * nothing, it goes.
+   * nothing, it goes. The chunk loads as soon as the place is held.
    */
   readonly holds?: (s: PlaygroundSnapshot, at: RegionAt) => boolean;
 }
@@ -298,6 +301,13 @@ const inputFields: RegionRow<InputFields> = {
       cannotPause: s.degraded.includes("input"),
     };
   },
+  // The page asks for fields, and the package that says whether the output has some is not in yet, or the
+  // feature that has their values. How high they will be only the site can say (`--pg-input-min-height`).
+  holds(s, at) {
+    if (!(at.page as { inputs?: unknown } | undefined)?.inputs) return false;
+    const decl = s.language?.outputs.find((o) => o.id === at.output);
+    return decl ? hasFields(decl) : at.awaited === true;
+  },
   load: () => import("./input-fields.ts").then((m) => m.view),
 };
 
@@ -432,6 +442,8 @@ export function createRegions(
     words?: Translator;
     view?: ReturnType<RegionView<unknown>>;
     loading?: boolean;
+    /** The chunk on its way or there, asked for as soon as the place is held; none after it did not come. */
+    chunk?: Promise<RegionView<unknown>> | undefined;
   }
   const drawn = new Map<RegionRow<unknown>, Drawn>();
   let destroyed = false;
@@ -448,13 +460,22 @@ export function createRegions(
     else d.host.removeAttribute("data-held");
   };
 
+  /** The chunk of a region, asked for once unless it does not come. */
+  const chunk = (row: RegionRow<unknown>, d: Drawn): Promise<RegionView<unknown>> => {
+    d.chunk ??= row.load().catch((error) => {
+      d.chunk = undefined;
+      throw error;
+    });
+    return d.chunk;
+  };
+
   /** Loads the view of a region that shows; one that does not come is asked for again while it still shows. */
   const load = async (row: RegionRow<unknown>, at: Drawn): Promise<void> => {
     if (destroyed || at.view || at.loading || at.value === undefined) return;
     at.loading = true;
     let view: RegionView<unknown>;
     try {
-      view = await row.load();
+      view = await chunk(row, at);
     } catch (error) {
       at.loading = false;
       if (!destroyed) ctx.notCome(() => load(row, at), `the region "${row.name}"`, error);
@@ -496,6 +517,8 @@ export function createRegions(
         // Held while the page says so, and from then on until the view is there.
         const kept = d.held || (first && row.holds !== undefined);
         hold(d, !d.view && (given === HELD || (value !== undefined && kept)));
+        // One that does not come is asked for again, and told of, once the region shows.
+        if (given === HELD && !d.view) chunk(row, d).catch(() => {});
         const was = d.value;
         const next = share(was, value, true);
         const said = next === undefined || d.words === ctx.translator;

@@ -938,8 +938,8 @@ await writeFile(
 );
 
 // What has a place before its script (D80, D86): an output that is not the package's first, one that was not
-// computed, one that the page shows nowhere, pictures, the files beside the code, the heights that a site sets, and
-// an output on its own.
+// computed, one that the page shows nowhere, pictures, the files beside the code, the heights that a site sets (the
+// input fields' among them), and an output on its own.
 const place = (
   id: string,
   outputs: Record<string, unknown[]>,
@@ -1013,6 +1013,7 @@ await pageOfPlaces(
   place("high", { run: words("one line") }),
   place("high-empty", {}),
   place("high-group", {}, {}, "out hi", "parts"),
+  place("fields", {}, { inputs: "" }),
   apart("apart", 'for="high-empty"'),
   apart("apart-controls", 'for="high-empty" controls'),
 );
@@ -1055,6 +1056,7 @@ await writeFile(
   `main { max-width: 40rem }
 #high, #high-empty { --pg-tab-height: 3.5rem; --pg-output-min-height: 6rem; --pg-line-height: 1.6 }
 #high-group { --pg-output-min-height: 16rem }
+#fields { --pg-input-min-height: 10rem }
 #apart-controls { --pg-output-min-height: 14rem; --pg-border-width: 3px }
 #parts::part(tab) { min-height: 4rem }
 :is(#parts-one, #parts-empty)::part(caption) { display: none }
