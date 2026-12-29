@@ -348,7 +348,7 @@ JavaScript at build time, which a page reads in place of `path` (§6).
 
 #### `examples`
 
-`{ name, path, hash?, expected?, status?, setup?, prelude?, tests?, files?, stdin?, argv? }`
+`{ name, path, hash?, expected?, status?, fails?, setup?, prelude?, tests?, files?, stdin?, argv? }`
 
 The conformance kit runs each example. It composes the document as a host does (§4.2), and sends the files, the
 tests and the input as a page would.
@@ -358,6 +358,8 @@ tests and the input as a page would.
   each output, whatever its triggers. One for an output that is not there is refused.
 - **`status`** is `ok` by default, and `error` for an example that shows an error. The kit compares it with the
   status of each output of Run, whether or not the example has an expected text.
+- **`fails`** is a list of outputs of Run, by their ids, that end with `error` where the rest end with `ok`: a program
+  that compiles and then fails has `["run"]`.
 - **`setup`, `prelude`, `tests`** are hidden parts, as a page gives its own. The program of an example with
   `tests` must pass them, and no code at all must not.
 - **`files`** is a list of `{ path, source }`: a file of the package that is beside the example's code under
@@ -2476,6 +2478,7 @@ none. Each later addition adds its row.
 | a language without line numbers | manifest `editor.lineNumbers?` (§2) | declared | numbers the lines | says nothing: the lines have numbers |
 | an extension with `_` | manifest `extensions` (§2) | declared | refuses the package | has none |
 | a language whose long lines wrap | manifest `editor.wrap?` (§2) | declared | scrolls them | says nothing: they scroll |
+| an example of which one output fails | manifest `examples[].fails?` (§2) | declared | knows no such key | says one `status` for all |
 | an example's files | manifest `examples[].files?` (§2) | declared | shows and runs the example's code alone | has none |
 | interrupt word | `self.playground.interrupt` (§4.4); `interrupt` in `variants[].features` (§3), beside `requires: ["threads"]` | declared, and only in an isolated frame; the worker feature `interrupt` says it too | gives no word: a computation that yields to nothing ends with a restart | declares none, gets none, is restarted as before |
 | parts and groups | `outputs[].parts?`, manifest `groups?`; their titles in the `l10n` files (§2, §5.1) | declared | ignores them: each output in its tab | declares none: each output is shown whole |

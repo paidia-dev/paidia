@@ -1932,6 +1932,7 @@ An entry of `examples` in `source.json` has a `name` and a `path`, and may say:
 |---|---|
 | `expected` | a file with all that Run prints, or `{ <output id>: path }`, a file for each output, of any trigger; as `itemsToText` prints it (protocol §5.3) |
 | `status` | `error` for an example that shows an error; without it `ok` |
+| `fails` | the outputs of Run that show an error where the others do not: `["run"]` for a program that compiles and then fails |
 | `setup`, `prelude`, `tests` | the hidden parts, as a page gives its own |
 | `files` | the files beside its code, a list of `{ path, source }`: its name there, the package's file |
 | `stdin`, `argv` | the input it runs with: a file's path, a list of strings |

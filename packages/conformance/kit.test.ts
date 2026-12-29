@@ -688,6 +688,13 @@ describe.concurrent("the conformance kit", () => {
     for (const given of [{ expected: all }, { expected }, {}])
       expect(await expecting({ ...given, status: "error" })).toMatch(wrong);
     expect(await expecting({ expected, status: "ok" })).not.toContain("FAIL");
+    // For one output of Run otherwise than for the rest.
+    expect(await expecting({ fails: ["run"] })).toMatch(
+      /FAIL server:js: Run on world: statuses run: ok, expected run: error/,
+    );
+    expect(await expecting({ fails: ["lines"] })).toMatch(
+      /FAIL example world: its `fails` names lines, which is no output of Run/,
+    );
   });
 
   it("runs an example with the input and the arguments it brings, for the outputs that take them", async () => {

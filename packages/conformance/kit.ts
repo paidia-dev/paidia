@@ -424,6 +424,10 @@ type Example = Manifest["examples"][number];
 const expectedFiles = ({ expected }: Example): [string | undefined, string][] =>
   typeof expected === "string" ? [[undefined, expected]] : Object.entries(expected ?? {});
 
+/** The status that an output of Run is to end with. */
+const statusOf = ({ status = "ok", fails }: Example, output: string): string =>
+  fails?.includes(output) ? "error" : status;
+
 export async function checkPackage(dir: string, options: KitOptions = {}): Promise<Finding[]> {
   const problem = kitOptionsProblem(options);
   if (problem !== undefined) throw new TypeError(`checkPackage: the options: ${problem}`);
@@ -456,6 +460,9 @@ export async function checkPackage(dir: string, options: KitOptions = {}): Promi
     for (const [id] of expectedFiles(e))
       if (id !== undefined && !manifest.outputs.some((o) => o.id === id))
         note(`example ${e.name}`, false, `its \`expected\` names ${id}, which is no output`);
+    for (const id of e.fails ?? [])
+      if (!manifest.outputs.some((o) => o.id === id && o.triggers.includes("run") && !o.tests))
+        note(`example ${e.name}`, false, `its \`fails\` names ${id}, which is no output of Run`);
     for (const extra of [e.setup, e.prelude, e.tests, inputOf(e)?.path])
       if (extra) paths.add(extra);
     for (const file of e.files ?? []) paths.add(file.source);
@@ -1305,6 +1312,7 @@ async function checkVariant(
       // What Run shows: the text of every output that runs on Run, in order (D56).
       let printed = "";
       const statuses: string[] = [];
+      const wanted: string[] = [];
       let ran = true;
       for (const output of manifest.outputs) {
         // Every trigger the output declares is produced once, as a host would ask.
@@ -1329,7 +1337,8 @@ async function checkVariant(
             if (trigger === "run" && !output.tests) {
               printed += itemsToText(items);
               statuses.push(`${output.id}: ${result.status}`);
-              if (result.status !== (example.status ?? "ok")) ran = false;
+              wanted.push(`${output.id}: ${statusOf(example, output.id)}`);
+              if (result.status !== statusOf(example, output.id)) ran = false;
             }
             note(check, true);
             // The output's printed text, from its first trigger's answer.
@@ -1352,7 +1361,7 @@ async function checkVariant(
           path === undefined ? { ok: true } : await compare(example, path, printed);
         const wrong = ran
           ? undefined
-          : `statuses ${statuses.join(", ")}, expected ${example.status ?? "ok"}`;
+          : `statuses ${statuses.join(", ")}, expected ${example.fails ? wanted.join(", ") : (example.status ?? "ok")}`;
         note(at(`Run on ${example.name}`), ok && ran, ok ? (wrong ?? message) : message);
       }
     }
@@ -1854,7 +1863,7 @@ async function checkOutputsAlone(
             if (typeof item !== "string") items.push(item);
           }
           printed += itemsToText(items);
-          if (result.status !== (example.status ?? "ok")) ran = false;
+          if (result.status !== statusOf(example, output.id)) ran = false;
         } catch (error) {
           ran = false;
           note(at(`${output.id} on ${example.name}`), false, String(error));

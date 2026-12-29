@@ -515,6 +515,11 @@ const written = refine(
          * The kit compares it whether or not the example names an expected text.
          */
         status: optional(oneOf(["ok", "error"] as const)),
+        /**
+         * The outputs of Run that end with `error` where the rest end with `ok`: a program that compiles and then
+         * fails. A key beside `status`: an older host refuses a package whose `status` is no word.
+         */
+        fails: optional(array(string({ maxLength: 64 }), { maxItems: MAX_OUTPUTS })),
         /** Hidden parts for this example, as a playground gives its own: the kit composes them. */
         setup: optional(packagePath),
         prelude: optional(packagePath),
