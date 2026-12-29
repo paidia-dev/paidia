@@ -20,7 +20,7 @@ type Pg = HTMLElement & {
   value: string;
   playground: {
     code: string;
-    update(changes: { prelude: string }): void;
+    update(changes: { label: string }): void;
     loadText(text: string, options?: { provenance?: "site" | "foreign" }): void;
     feature(name: "notes"): Promise<{ list(): { kind: string }[] }>;
   };
@@ -209,11 +209,11 @@ test("each rung draws the notes, hides the span and keeps its text (D96)", {
   await page.locator("#noted-full").scrollIntoViewIfNeeded();
   await expect.poll(() => highlights(page)).toBe(2);
 
-  await test.step("a prelude remakes the editor, and the notes stay", async () => {
+  await test.step("a new label makes the editor again, and the notes stay", async () => {
     const el = page.locator("#noted-basic");
     const before = await el.locator(".cm-content").elementHandle();
     await el.evaluate((e) => {
-      (e as Pg).playground.update({ prelude: "pre" });
+      (e as Pg).playground.update({ label: "Another" });
     });
     await expect
       .poll(async () =>
@@ -270,7 +270,7 @@ test("an edit that touches a hidden span is made whole and shows the span from t
     // An editor made again draws the span no more: the feature keeps it shown.
     const before = await el.locator(".cm-content").elementHandle();
     await el.evaluate((e) => {
-      (e as Pg).playground.update({ prelude: "pre" });
+      (e as Pg).playground.update({ label: "Another" });
     });
     await expect
       .poll(async () =>

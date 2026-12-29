@@ -3032,6 +3032,26 @@ describe("the model: an editor of the site's own that shows no code before the r
     expect(warn).toHaveBeenCalledTimes(1);
     warn.mockRestore();
   });
+
+  it("is not made again for them where it does: the reader keeps their Undo", async () => {
+    const { pg } = rig();
+    const setPrefix = vi.fn();
+    const make = vi.fn(
+      ({ doc }: EditorOptions) =>
+        ({
+          text: () => doc,
+          selection: () => ({ from: 0, to: 0 }),
+          setPrefix,
+          destroy() {},
+        }) as Partial<EditorAdapter> as EditorAdapter,
+    );
+    await pg.attach({} as HTMLElement, { editor: make });
+    pg.update({ setup: "s\n", prelude: "p" });
+    expect(setPrefix.mock.calls).toEqual([[{ setup: "s", prelude: "p" }]]);
+    pg.update({ setup: undefined, prelude: undefined });
+    expect(setPrefix).toHaveBeenLastCalledWith({});
+    expect(make).toHaveBeenCalledOnce();
+  });
 });
 
 describe("the model: workers by role (D113)", () => {

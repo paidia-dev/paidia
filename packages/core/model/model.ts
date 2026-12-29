@@ -66,6 +66,8 @@ import {
   insertText,
   loadText,
   pageCode,
+  prefixNow,
+  prefixSoon,
   putText,
   resetCode,
   resetStands,
@@ -259,7 +261,8 @@ export class ModelCore extends EventTarget implements Model {
    * program at once; the next run names a new `session`; `locale` changes the titles, and the next
    * start tells the worker. `readOnly`, `wrap` and `editor` change the editor in place (D114: the
    * selection, scroll and history stay; a higher rung loads its chunk now, a lower one keeps the
-   * text); the editor is made again for `label`, `disable`, `shown` and the hidden parts.
+   * text), and so do `setup` and `prelude`; the editor is made again for `label`, `disable`, `shown` and the
+   * text after the code where it is shown.
    */
   update(given: PlaygroundUpdate): void {
     const me = this.#m;
@@ -295,13 +298,21 @@ export class ModelCore extends EventTarget implements Model {
     // Also one that is the page's language now: from here on it does not follow the page.
     if ("locale" in changes) chooseLanguage(me);
     void optionsChanged(me, changed);
+    const before = some("setup", "prelude");
+    const { editor } = me.attach;
     // An editor holds these in its document or its frame; the text after the code only while it is
     // shown (D197).
     if (
-      some("label", "disable", "shown", "setup", "prelude") ||
+      some("label", "disable", "shown") ||
+      (before && !editor?.setPrefix) ||
       (some("afterCode") && me.options.shown?.includes("after"))
     )
       remakeEditor(me);
+    else if (before) {
+      // In place: the reader keeps their Undo, the cursor and where they scrolled to.
+      prefixSoon(me);
+      prefixNow(me);
+    }
     touched(me, true);
   }
 
