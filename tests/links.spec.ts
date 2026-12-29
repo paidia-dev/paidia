@@ -448,6 +448,9 @@ test("a graph is one picture on every page: read from the right, with larger tex
   await expect(svg).toBeVisible();
   const before = await drawn();
   expect(before.labels).toHaveLength(5);
+  // The button to save it stands beside it where there is room, and takes no row of its own.
+  const topOf = async (part: string) => (await el.locator(part).boundingBox())?.y;
+  expect(await topOf(".pg-graph-save")).toBe(await topOf(".pg-graph"));
 
   await test.step("read from the right, each label stands where it stood", async () => {
     await page.evaluate(() => Object.assign(document.documentElement, { dir: "rtl" }));

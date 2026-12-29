@@ -109,7 +109,10 @@ test("fits a 320 px screen before and after a run, with every output open and a 
         { kind: "application/vnd.playground.table+json", data: { columns: names, rows: [names] } },
         {
           kind: "application/vnd.playground.graph+json",
-          data: { nodes: names.map((id) => ({ id, label: id })), edges: [] },
+          data: {
+            nodes: ["top", ...names].map((id) => ({ id, label: id })),
+            edges: names.map((to) => ({ from: "top", to })),
+          },
         },
         { kind: "text/x-ansi", data: { stream: "stdout", text: "long".repeat(100) } },
       ];
@@ -118,13 +121,17 @@ test("fits a 320 px screen before and after a run, with every output open and a 
     const items = page.locator("paidia-output");
     const wide = [
       items.getByRole("table", { name: /^column 0, column 1/ }),
-      items.getByRole("img", { name: /9/ }),
+      items.getByRole("img", { name: /10/ }),
     ];
+    // The graph's first node stands in the middle of a wide picture: it opens there.
+    await items.getByRole("img", { name: /10/ }).scrollIntoViewIfNeeded();
+    await expect(items.locator(".pg-graph-node", { hasText: "top" })).toBeInViewport({ ratio: 1 });
     for (const box of wide) {
       await expect(box).toHaveAttribute("tabindex", "0");
       await box.focus();
+      const from = await box.evaluate((e) => e.scrollLeft);
       await page.keyboard.press("ArrowRight");
-      await expect.poll(() => box.evaluate((e) => e.scrollLeft)).toBeGreaterThan(0);
+      await expect.poll(() => box.evaluate((e) => e.scrollLeft)).toBeGreaterThan(from);
     }
     // A long word of a text wraps.
     expect(await overflow(page)).toBe(0);
@@ -132,7 +139,7 @@ test("fits a 320 px screen before and after a run, with every output open and a 
     await page.setViewportSize({ width: 2000, height: 640 });
     await expect(items.locator("[tabindex]")).toHaveCount(0);
     await page.setViewportSize({ width: 320, height: 640 });
-    await expect(items.locator("[tabindex]")).toHaveCount(2);
+    await expect(items.locator(".pg-item[tabindex]")).toHaveCount(2);
   });
 
   await test.step("a picture wider than the screen is seen whole, and at its full size by key (WCAG 1.4.5, 1.4.10)", async () => {

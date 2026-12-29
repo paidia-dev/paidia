@@ -5,7 +5,7 @@
  * on the first graph) and drawn as SVG with classes. The whole picture grows with the text around it
  * (D241). It shrinks to fit down to three quarters
  * of its size; a wider one scrolls in its own box (`pg-graph-wide`), so its labels stay
- * readable on a phone (D34), and is a tab stop while it does. To a screen reader that box is an image,
+ * readable on a phone (D34), opens at its first node, and is a tab stop while it does. To a screen reader that box is an image,
  * with a hidden list beside it: each node, and what its edges go to. What stands out has a line twice as wide and
  * bold words, in the picture and in the list. Where nodes are buttons it is a
  * group, and the list describes them (D185). A graph too large to lay out is that list, in sight, under
@@ -165,8 +165,17 @@ const view: ItemViewFactory = async (host, first, ctx) => {
   const resize = () => {
     if (!svg?.isConnected) return;
     const wide = svg.width.baseVal.value * 0.75 > space;
+    if (wide === box.classList.contains("pg-graph-wide")) return;
     box.classList.toggle("pg-graph-wide", wide);
     set(box, "tabindex", wide && 0);
+    // It opens where the graph begins, at its first node from the top: a corner may be empty.
+    const { nodes = [], width = 1 } = layout ?? {};
+    const top = nodes.reduce<Layout["nodes"][number] | undefined>(
+      (best, node) => (best && best.y - best.height / 2 <= node.y - node.height / 2 ? best : node),
+      undefined,
+    );
+    if (wide && top)
+      box.scrollLeft = (top.x / width) * svg.getBoundingClientRect().width - box.clientWidth / 2;
   };
 
   save.addEventListener("click", (event) => {
@@ -268,7 +277,7 @@ const view: ItemViewFactory = async (host, first, ctx) => {
     const list = graphList(laid, laid.undirected, described);
     list.classList.add("pg-sr");
     set(list, "lang", lang);
-    host.replaceChildren(save, box, list);
+    host.replaceChildren(h("div", { class: "pg-graph-frame" }, save, box), list);
     resize();
     observer.disconnect();
     observer.observe(box);

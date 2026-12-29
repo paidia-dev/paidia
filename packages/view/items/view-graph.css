@@ -62,12 +62,20 @@
   .pg-graph-arrow.pg-graph-strong {
     fill: var(--pg-fg, var(--pgd-fg));
   }
+  /* The button stands beside a picture that leaves room for it, else above. */
+  .pg-graph-frame {
+    display: flex;
+    flex-flow: row-reverse wrap;
+    align-items: start;
+    gap: var(--pg-space-2, var(--pgd-space-2));
+    margin-bottom: var(--pg-space-3, var(--pgd-space-3));
+  }
+  .pg-graph-frame > .pg-graph {
+    flex: 1 1 auto;
+    margin-bottom: 0;
+  }
   .pg-graph-save {
     --_side: var(--pg-space-2, var(--pgd-space-2));
-    display: flex;
-    width: fit-content;
-    margin-inline-start: auto;
-    margin-bottom: var(--pg-space-2, var(--pgd-space-2));
     font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
   }
   .pg-graph-node.pg-linked rect,
