@@ -370,7 +370,7 @@ field. Without that field (`inputs`) it leaves the example out.
 
 #### `editor`
 
-`{ comments?, brackets?, quotes?, indentAfter?, indentUnit?, wordChars?, lineNumbers? }`
+`{ comments?, brackets?, quotes?, indentAfter?, indentUnit?, wordChars?, lineNumbers?, abbreviations? }`
 
 | Key | Meaning | Absent |
 |---|---|---|
@@ -381,6 +381,21 @@ field. Without that field (`inputs`) it leaves the example out.
 | `indentUnit` | one step of an indent: one to eight spaces, or a tab. A formatting request names it in its `options` | two spaces |
 | `wordChars` | the characters a word has besides letters, digits and `_` (Koka's `-'?`, OCaml's `'`): completion filters by the word at the cursor | |
 | `lineNumbers` | `false` for a text that nobody reads by its lines, or that has numbers of its own, such as a chess game: the editor then shows none | `true` |
+| `abbreviations` | `{ path, hash?, leader? }`: symbols that the reader types by a name, such as `→` by `\to`. `path` is a JSON file of the package, `leader` the character that begins a name: no letter, digit or white space | none; the leader, `\` |
+
+The file of `abbreviations` has the schema `schemas/abbreviations.v1.json`. It is an object from each name, without
+the leader, to its symbol:
+
+```json
+{ "to": "→", "bN": "ℕ", "<>": "⟨$0⟩" }
+```
+
+- **A name** has 1 to 64 characters, none of them white space. There are at most 8192.
+- **A symbol** is one line of 1 to 64 characters. `$0` in it, at most once, is where the reader types on; without it,
+  that is after the symbol. No character in it turns the direction of the text (U+202A to U+202E, U+2066 to U+2069).
+
+A host reads the file when it makes the editor, and puts a symbol in place of its name as the reader types it. The
+worker sees the text as it is then: the symbol, or the name until it is whole.
 
 #### `readsFiles`
 
@@ -2452,6 +2467,7 @@ none. Each later addition adds its row.
 | goal names | `name?` on a goal of the goals kind (§5.3) | the goals kind by `kinds` (§4.1) | shows the goal without its name | names none |
 | files beside the code | the notification `playground/documentContext`, host to worker (§4.2), for checks and runs | none: every worker is told it | tells nothing: the worker sees the one document | ignores it |
 | a language that reads files | manifest `readsFiles?` (§2) | declared | says nothing to the site's author | declares none: a page that gives it files says that it works on one |
+| symbols typed by name | manifest `editor.abbreviations?` and its file (§2) | declared | leaves the names as they are typed | declares none |
 | a language without line numbers | manifest `editor.lineNumbers?` (§2) | declared | numbers the lines | says nothing: the lines have numbers |
 | an example's files | manifest `examples[].files?` (§2) | declared | shows and runs the example's code alone | has none |
 | interrupt word | `self.playground.interrupt` (§4.4); `interrupt` in `variants[].features` (§3), beside `requires: ["threads"]` | declared, and only in an isolated frame; the worker feature `interrupt` says it too | gives no word: a computation that yields to nothing ends with a restart | declares none, gets none, is restarted as before |

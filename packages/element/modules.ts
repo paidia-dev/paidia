@@ -565,6 +565,24 @@ export const MODULES = {
     entry: "core/editor/library.ts",
     reach: "page",
   },
+  abbreviations: {
+    holds:
+      "the `abbreviations` feature (D260): the package's table of symbols, fetched and checked",
+    by: ["a package with `editor.abbreviations`, once its connection is made"],
+    loads: "near",
+    needs: ["playground"],
+    entry: "core/features/abbreviations.ts",
+    reach: "page",
+  },
+  "abbreviations-editor": {
+    holds:
+      "the `abbreviations` feature's part of the editor (D260): a symbol for the name typed, their list, and how to type the symbol under the pointer",
+    by: ["the `abbreviations` feature, with an editor above `plain`"],
+    loads: "edit",
+    needs: ["abbreviations", "editor-basic"],
+    entry: "core/features/abbreviations.editor.ts",
+    reach: "page",
+  },
   degradations: {
     holds:
       "the `degradations` feature (D94): the features the package's first variant declares that the variant that runs here lacks",

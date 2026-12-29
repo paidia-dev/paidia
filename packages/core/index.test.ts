@@ -14,6 +14,7 @@ const CORE_EXPORTS = [
   "Conflict",
   "METHOD",
   "PlaygroundError",
+  "abbreviationsFeature",
   "addStyleSheet",
   "argvFeature",
   "autorunFeature",

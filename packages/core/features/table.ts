@@ -86,6 +86,12 @@ const asksInput = (manifest: Manifest) => manifest.outputs.some(hasFields);
 
 export const FEATURES: readonly AnyFeatureRow[] = [
   {
+    name: "abbreviations",
+    // The package has symbols that a reader types by name (D260).
+    when: { manifest: (m) => m.editor?.abbreviations !== undefined },
+    load: () => import("./abbreviations.ts").then((m) => m.abbreviations),
+  },
+  {
     name: "argv",
     // The page's own `argv` and `stdin` reach a run; with `inputs` the `input` feature
     // holds them (D91, D152).

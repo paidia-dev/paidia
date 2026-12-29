@@ -15,6 +15,7 @@ it uses.
 | a result that follows the typing, or a slider of yours | [Run again as the reader types](#run-again-as-the-reader-types) |
 | a module, a header or a data file | [Files beside the code](#files-beside-the-code) |
 | an explanation at a line | [Notes on lines](#notes-on-lines) |
+| symbols that no keyboard has | [Symbols by name](#symbols-by-name) |
 | programs that build on each other | [Cells](#cells-that-build-on-earlier-cells), [a notebook](#a-notebook-with-its-results-in-the-page) |
 | outputs in another place, marked lines, a comparison | [Outputs apart, marks and comparisons](#outputs-apart-marks-and-comparisons) |
 | the same example in several languages | [Several playgrounds in tabs](#several-playgrounds-in-tabs) |
@@ -125,7 +126,7 @@ On `basic` and `full`, beside the usual ones for editing:
 | Key | Does |
 |---|---|
 | Escape, then Tab | leaves the editor |
-| Ctrl/⌘+I | reads the problem at the cursor to a screen reader, or the type there |
+| Ctrl/⌘+I | reads the problem at the cursor to a screen reader, or the type there, and how a [symbol](#symbols-by-name) is typed |
 | F8, Shift+F8 | goes to the next or the previous problem, the language server's or a run's |
 | Ctrl/⌘+Shift+M | lists the problems; the arrows, Page Up, Page Down, Home and End choose one, Enter goes to it, the same key or Escape closes the list |
 | Ctrl/⌘+F | searches the code; pressed again in the search field, the browser searches the page |
@@ -230,6 +231,21 @@ when a dialog around it closes.
 - An output that the page draws elsewhere (`<paidia-output for>`) stays in the page, behind the window. With
   `tabs="none"` the reader sees no result there, so leave `expand` out.
 - A page that limits the code's height lifts the limit for the window ([styling.md](styling.md)).
+
+### Symbols by name
+
+Some languages are written with symbols that no keyboard has, such as Agda's `→` and `ℕ`. Where the language's package
+brings a table of names, the reader types a leader, mostly `\`, and the name: `\to` becomes `→`. You set nothing for it.
+
+- **The list.** After the leader stand all symbols with their names. It gets shorter as the reader types, and Tab,
+  Enter or a press takes the chosen one. After the leader alone none is chosen until the reader moves in the list with
+  the arrow keys.
+- **When.** The name is replaced once no other name goes on from it, or else with the next character that ends it, such
+  as a space. One undo gives back what was typed, and Escape leaves it.
+- **How to type a symbol** says the pointer on it, and Ctrl/⌘+I to a screen reader.
+- **Not in a string**, where a `\` is mostly the language's own. Ctrl+Space after a name offers its symbols there too.
+- `disable="completion"` takes the list away and `disable="hover"` what the pointer says. The names stay.
+- `plain` and `none` go without all of it, and so does an editor of your own.
 
 ### What the editor leaves out
 

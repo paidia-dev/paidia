@@ -31,6 +31,7 @@ export const submit: Control = {
 
 /** Every feature of the core's table: a name missing here or added there fails to compile. */
 const NAMES: Record<keyof FeatureApis, true> = {
+  abbreviations: true,
   argv: true,
   autorun: true,
   canvas: true,

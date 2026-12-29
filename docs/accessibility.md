@@ -103,8 +103,8 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 | 1.4.10 Reflow (AA) | met | At 320 px the page does not scroll sideways: what is wide scrolls in its own box. [More](#1410-reflow-aa) | T8, T26, T50, T61, T80 |
 | 1.4.11 Non-text Contrast (AA) | met | The status icon, the focus ring, the borders of the editor's fields and the lines that mark a text reach 3:1. [More](#1411-non-text-contrast-aa) | T34, T35, T36, T87, T109 |
 | 1.4.12 Text Spacing (AA) | met | With the spacing the criterion asks for, no word is cut, 1000 and 320 px wide (tested in English). | T26 |
-| 1.4.13 Content on Hover or Focus (AA) | met | Escape closes the editor's tooltip, which stays while the pointer is on it, and the detail of a term in an output, which is drawn below the item or at the lower edge of its output. The pointer need not move. | T33, T49, T97 |
-| 2.1.1 Keyboard (A) | met | The controls, the editor, tabs, lists, terms and sliders work by key. A program that reads the pointer alone does not. [More](#211-keyboard-a) | T1, T3, T6, T9, T16, T26, T28, T33, T43, T45, T52, T56, T60, T61, T69, T71, T75, T81, T84, T89, T90, T91, T115 |
+| 1.4.13 Content on Hover or Focus (AA) | met | Escape closes the editor's tooltip, which stays while the pointer is on it, and the detail of a term in an output, which is drawn below the item or at the lower edge of its output. The pointer need not move. | T33, T49, T97, T119 |
+| 2.1.1 Keyboard (A) | met | The controls, the editor, tabs, lists, terms and sliders work by key. A program that reads the pointer alone does not. [More](#211-keyboard-a) | T1, T3, T6, T9, T16, T26, T28, T33, T43, T45, T52, T56, T60, T61, T69, T71, T75, T81, T84, T89, T90, T91, T115, T118 |
 | 2.1.2 No Keyboard Trap (A) | met | Escape, then Tab, leaves the editor, and its description says so. [More](#212-no-keyboard-trap-a) | T1, T6, T10, T71, T81, T90 |
 | 2.1.4 Character Key Shortcuts (A) | met | No control takes a bare letter as its key: a letter typed in the code is text. A program that draws hears letters only while its canvas has the focus. | T7, T40, T71 |
 | 2.2.1 Timing Adjustable (A) | partly | A program that asks for a line waits ten minutes. Then its own time limit counts and a note says so, but the reader cannot extend it. | T39 |
@@ -128,7 +128,7 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 | 3.3.3 Error Suggestion (AA) | met | The fixes that the language's server offers are listed at the cursor. | T32 |
 | 3.3.4 Error Prevention (Legal, Financial, Data) (AA) | met | Reset can be undone: the same button brings the reader's text back. | T16 |
 | 4.1.2 Name, Role, Value (A) | met | Controls, fields, tabs, terms and the parts of an output that link to the code have a name, a role and a state. [More](#412-name-role-value-a) | T5, T6, T28, T33, T43, T46, T56, T68, T69, T71, T73, T75, T76, T81, T115 |
-| 4.1.3 Status Messages (AA) | partly | The start, end and failure of a run and the results of a press are said, and the focus stays. What is said of a growing output depends on the browser ([below](#known-limits)). [More](#413-status-messages-aa) | T2, T9, T14, T16, T18, T20, T53, T54, T60, T73, T75, T90, T102, T104 |
+| 4.1.3 Status Messages (AA) | partly | The start, end and failure of a run and the results of a press are said, and the focus stays. What is said of a growing output depends on the browser ([below](#known-limits)). [More](#413-status-messages-aa) | T2, T9, T14, T16, T18, T20, T53, T54, T60, T73, T75, T90, T102, T104, T119 |
 
 **Not on the list**, as a playground has none of it or it is the page's own: 1.2.2 to 1.2.5, 1.3.5,
 2.4.1, 2.4.2, 2.4.5, 2.5.1, 2.5.4, 3.1.1, 3.2.3, 3.2.6, 3.3.7 and 3.3.8.
@@ -204,6 +204,7 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
   goes where the slider goes too, so the words are no tab stops.
 - **A canvas** whose program reads keys is a tab stop while it runs. A program that reads the pointer alone cannot be used by key.
 - **A completion with places to fill:** Tab goes through them, and Shift+Tab back.
+- **A symbol typed by name:** Tab and Enter take the one chosen in the list, whose arrows are those of every completion.
 
 ### 2.1.2 No Keyboard Trap (A)
 
@@ -212,6 +213,7 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 - **A tooltip** that is open under the pointer takes an Escape too, and closes. So does the text of a note on a line.
 - **A program's canvas:** Tab leaves it, and so does Escape, to the Pause button above; the line there says so.
 - **A completion with places to fill:** while Tab goes through them, Escape ends them and the next Tab leaves, as ever.
+- **A symbol typed by name:** Escape leaves the name as it is and closes the list. After that Escape, then Tab, leaves the editor.
 
 ### 2.2.2 Pause, Stop, Hide (A)
 
@@ -280,6 +282,7 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 - **The steps of a run:** the step that Back or Next reaches is said. The slider's own value text changes when a key or the end of a drag
   settles, never at each value a drag passes.
 - **A completion with places to fill:** the place that Tab reaches is said: which of how many, and its text.
+- **A symbol typed by name** is said when it takes the place of its name.
 - **A program's canvas:** a new description is said, at most every five seconds.
 - **Not said:** a run that follows the typing, and a result that the build computed. The words of a long run stand in its pane and are not
   announced.
@@ -422,3 +425,5 @@ A change to one of these changes the rows that name it. "Three" is Chromium, Fir
 | T115 | `tests/sound.spec.ts` | a press plays it, and what is heard is marked in its words and in the code | three |
 | T116 | `tests/sound.spec.ts` | Stop ends the sound of a run that goes on | Chromium |
 | T117 | `tests/sound.spec.ts` | a page's own sounds: one plays at a time, a new item and the element's leaving end it, and what cannot be played is told | three |
+| T118 | `tests/abbreviations.spec.ts` | a name becomes its symbol as it is typed, from the list and by Tab, and one undo gives it back (D260) | three |
+| T119 | `tests/abbreviations.spec.ts` | a symbol says how it is typed, under the pointer and to a screen reader (D260) | Chromium |

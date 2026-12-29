@@ -752,6 +752,7 @@ the others are as in [Sums](#a-small-language-whole).
 | gives the reader a choice, such as an optimisation level | `options` on the output | the same |
 | takes a number, a switch or a text, such as a bound or a seed | `params` on the output | [Parameters](#parameters) |
 | asks for a line while the program runs | `features: ["input"]` on the variant | [Input during a run](#input-during-a-run) |
+| is written with symbols that no keyboard has | `editor.abbreviations` | [Symbols by name](#symbols-by-name) |
 | uses files beside the code | `readsFiles` | [Files beside the code](#files-beside-the-code) |
 | keeps what earlier runs defined | `session` on the output | [Sessions](#sessions) |
 | can check an exercise | `tests` on the output | [Tests](#tests) |
@@ -1774,6 +1775,37 @@ option `wordCompletion` checks it.
 The editor numbers the lines. Set `editor.lineNumbers` to `false` where those numbers would mislead: in a text with
 numbers of its own, such as the moves of a chess game, or in one that nobody reads by its lines. Keep them where a
 message names a line, as a compiler's do.
+
+### Symbols by name
+
+If your language is written with symbols that no keyboard has, let the reader type them by name. Name a table in
+`source.json`, and put it beside the grammar:
+
+```json
+"editor": { "abbreviations": { "path": "symbols.json" } }
+```
+
+```json
+{ "to": "→", "r": "→", "bN": "ℕ", "<>": "⟨$0⟩" }
+```
+
+The reader now types `\to` and gets `→`. `$0` is where they type on: `\<>` puts the cursor between the two brackets.
+The editor shows them the names, so nobody needs to know one: a `\` opens a list of all symbols, in the order of your
+table, and the pointer on a symbol says how it is typed. [playgrounds.md](playgrounds.md#symbols-by-name) describes
+what the reader sees.
+
+- **Take the names that your readers know**, from the language's other editors (Lean's extension, Agda's input
+  method). Put the most useful symbols first. Several names may give one symbol.
+- **`leader`** is another character than `\` where that one is often used in your language: ``"leader": "`"``.
+- **Names may be as short as one character**, so a table serves for the keys of a language like APL too.
+- A name that begins a longer one (`to` and `top`) is replaced when the reader types a character that ends it, such as
+  a space. The space stays.
+- In a string nothing is replaced, since `\n` is the language's own there. The grammar says what a string is.
+- In a program from a shared link, outputs that follow the typing stop at a symbol until the reader presses Run again, as
+  they do at any completion that is taken.
+
+The symbols that a completion of your language server offers after a `\` would be there twice: leave them out.
+`paidia check` reads the table. Its form is in protocol §2, `editor`.
 
 ## 5. Build it and check it
 

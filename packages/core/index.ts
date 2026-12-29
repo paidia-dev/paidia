@@ -125,6 +125,10 @@ export type {
   StartQuestion,
   Trigger,
 } from "./model/feature.ts";
+export {
+  type AbbreviationsApi,
+  abbreviations as abbreviationsFeature,
+} from "./features/abbreviations.ts";
 export { type ArgvApi, argv as argvFeature } from "./features/argv.ts";
 export { type AutorunApi, autorun as autorunFeature } from "./features/autorun.ts";
 export { type CanvasApi, canvas as canvasFeature, type TakenCanvas } from "./features/canvas.ts";

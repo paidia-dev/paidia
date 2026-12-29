@@ -49,6 +49,7 @@ To use this skill in another project, copy its directory into that project's `.c
    | shows something about the place of the cursor | `follow: "cursor"` | |
    | keeps its environment between runs | `session: true` | `ctx.session`; `serve()` calls `reset` and `release` |
    | is built with files beside the program, such as a `Cargo.toml` | `project`: what a reader downloads with the code | |
+   | is written with symbols that no keyboard has | `editor.abbreviations`, a table of names ("Symbols by name" in Paidia's `docs/guide.md`) | |
    | has titles in other languages | `l10n` | |
 6. Check every file's licence; the package's `license` in `source.json` names each.
 7. Say plainly which part is missing or blocked, and ask before you choose a route that drops a promised feature.

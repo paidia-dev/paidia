@@ -791,6 +791,7 @@ of one, typed:
 
 | Name | Export | What | Loaded for a playground |
 |---|---|---|---|
+| `abbreviations` | `abbreviationsFeature` | puts a [symbol](playgrounds.md#symbols-by-name) in place of the name that the reader types | whose package has a table of them |
 | `argv` | `argvFeature` | sends the page's own `argv` and `stdin` with a run | with either, and no `inputs` |
 | `autorun` | `autorunFeature` | runs the page's own code once, near the viewport | marked `autorun` |
 | `canvas` | `canvasFeature` | a running program draws, and reads the keys and the pointer | whose package can, where the site allows it |

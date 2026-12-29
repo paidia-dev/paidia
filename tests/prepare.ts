@@ -123,6 +123,17 @@ for (const [id, dir] of Object.entries(packages)) {
   await assemble(target, { ...source, id: "places", name: "Places", outputs });
   dirs.push(target);
 }
+// A language with symbols typed by name (D260): the echo package with a table of them.
+{
+  const target = join(parts, "packages", "symbols");
+  await cp(packages["echo"] as string, target, { recursive: true });
+  const source = JSON.parse(await readFile(join(target, "source.json"), "utf8")) as ManifestSource;
+  const table = { to: "→", top: "𝕋", r: "→", alpha: "α", "()": "⦅$0⦆" };
+  await writeFile(join(target, "symbols.json"), JSON.stringify(table));
+  const editor = { ...source.editor, abbreviations: { path: "symbols.json" } };
+  await assemble(target, { ...source, id: "symbols", name: "Symbols", editor });
+  dirs.push(target);
+}
 // A package with files stored as brotli (D19).
 {
   const target = join(parts, "packages", "packed");
