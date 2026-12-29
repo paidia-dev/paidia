@@ -1305,6 +1305,15 @@
     color: var(--pg-token-changed, var(--pgd-token-changed));
   }
   /* roles:end */
+  /* Where a line wraps, a sign such as `->` stays whole, as in the editor (D170). */
+  .pg-t-keyword,
+  .pg-t-punctuation {
+    text-wrap: nowrap;
+  }
+  /* But for the code before a `plain` field, which breaks it: a field holds no tokens. */
+  .pg-static.pg-edited:not(.pg-numbered) :is(.pg-t-keyword, .pg-t-punctuation) {
+    text-wrap: inherit;
+  }
   .pg-t-type {
     color: var(--pg-token-type, var(--pgd-token-type));
   }

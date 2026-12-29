@@ -123,13 +123,17 @@ for (const [id, dir] of Object.entries(packages)) {
   await assemble(target, { ...source, id: "places", name: "Places", outputs });
   dirs.push(target);
 }
-// A language with symbols typed by name (D260) and no line numbers (D259): the echo package with a table of them.
+// A language with symbols typed by name (D260) and no line numbers (D259): the echo package with a table of them,
+// and an arrow that its grammar knows (D170).
 {
   const target = join(parts, "packages", "symbols");
   await cp(packages["echo"] as string, target, { recursive: true });
   const source = JSON.parse(await readFile(join(target, "source.json"), "utf8")) as ManifestSource;
   const table = { to: "→", top: "𝕋", r: "→", alpha: "α", "()": "⦅$0⦆" };
   await writeFile(join(target, "symbols.json"), JSON.stringify(table));
+  const grammar = JSON.parse(await readFile(join(target, "echo.tmLanguage.json"), "utf8"));
+  grammar.patterns.push({ match: "->", name: "keyword.operator.arrow" });
+  await writeFile(join(target, "echo.tmLanguage.json"), JSON.stringify(grammar));
   const editor = {
     ...source.editor,
     abbreviations: { path: "symbols.json" },
@@ -1469,6 +1473,25 @@ const wrapBlock = (id: string, more: StaticAttributes = {}, attributes = {}, lan
     },
     { base: "/", attributes },
   );
+/** Coloured code with an arrow at each place of a row, so that one meets its end, however wide the box is (D170). */
+const wrapArrows = (id: string, more: StaticAttributes = {}) =>
+  renderStatic(
+    {
+      language: "symbols",
+      code: Array.from({ length: 7 }, (_, i) => "a".repeat(i) + "abc -> ".repeat(15)).join("\n"),
+      attributes: { id, tabs: "none", wrap: true, ...more },
+    },
+    {
+      base: "/",
+      attributes: { "data-pg-numbers": "none" },
+      highlight: (_, text) =>
+        [...text.matchAll(/->/g)].map(({ index }) => ({
+          from: index,
+          to: index + 2,
+          classes: "pg-t-keyword",
+        })),
+    },
+  );
 /** The same code with a note after its first line and a hidden line after its second. */
 const wrapNoted = () => {
   const [first = "", second = "", ...rest] = wrapCode.split("\n");
@@ -1497,6 +1520,8 @@ await writeFile(
     wrapBlock("wrap-unnumbered", { wrap: true }),
     wrapBlock("wrap-gutterless", { wrap: true }, { disable: "line-numbers" }),
     wrapBlock("wrap-by-language", { wrap: true }, { "data-pg-numbers": "none" }, "symbols"),
+    wrapArrows("wrap-arrows"),
+    wrapArrows("arrows-plain", { editor: "plain" }),
     wrapBlock("wrap-plain", { wrap: true, editor: "plain" }),
     await wrapNoted(),
     wrapBlock("scrolls"),

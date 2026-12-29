@@ -830,7 +830,7 @@ async function phases<R>(
   read: (page: Page, phase: Phase) => Promise<R>,
   hasTouch = false,
 ): Promise<Record<Phase, R>> {
-  const viewport = { width, height: 7000 };
+  const viewport = { width, height: 9000 };
   const off = await browser.newContext({ viewport, hasTouch });
   const before = await (async () => {
     const page = await off.newPage();
@@ -941,6 +941,8 @@ test("code stands and breaks at the same places before the script, before the ed
     "wrap-by-language",
     // A note wider than the box and a hidden line change neither (D182).
     "wrap-noted",
+    // Its colours keep an arrow whole, in the editor too.
+    "wrap-arrows",
   ];
   for (const width of [800, 320]) {
     const seen = await phases(
@@ -971,8 +973,14 @@ test("code stands and breaks at the same places before the script, before the ed
             `${label}: ${line.text}`,
           ).toBeLessThanOrEqual(1);
       }
+      /** Whether a row ends between the two signs of an arrow. */
+      const cut = (id: string) =>
+        seen[phase].code[id]?.lines.some((line) => line.text.endsWith("-"));
+      expect(cut("wrap-arrows"), `${phase} at ${width}`).toBe(false);
+      // A field breaks it, so the code before one does too.
+      if (phase !== "after") expect(cut("arrows-plain"), `${phase} at ${width}`).toBe(true);
       // `plain` wraps as it does without `wrap`.
-      for (const id of [...WRAPPED, "wrap-plain", "scrolls"])
+      for (const id of [...WRAPPED, "wrap-plain", "arrows-plain", "scrolls"])
         expect(
           Math.abs((seen[phase].heights[id] as number) - (seen.before.heights[id] as number)),
           `${id} ${phase} at ${width}`,

@@ -180,6 +180,11 @@
     color: var(--pg-token-changed, var(--pgd-token-changed));
   }
   /* roles:end */
+  /* Where a line wraps, a sign such as `->` stays whole: browsers break after its hyphen (docs/plan.md D170). */
+  .pg-t-keyword,
+  .pg-t-punctuation {
+    text-wrap: nowrap;
+  }
   /*
    * A character in code that turns the letters after it (docs/plan.md D242): its number in a box, as the
    * static view draws it. The text keeps the character; `content` is not in it.

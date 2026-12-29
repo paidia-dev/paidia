@@ -129,7 +129,12 @@ export const NEWER: readonly Newer[] = [
   { id: "open-pseudo", since: "2026-05-11", use: /:open\b/ },
   { id: "scope", since: "2026-03-24", use: /^\s*@scope/m },
   { id: "starting-style", since: "2024-08-06", use: /@starting-style/ },
-  { id: "text-wrap", since: "2024-10-17", use: /text-wrap(?:-style)?:/ },
+  {
+    id: "text-wrap",
+    since: "2024-10-17",
+    use: /text-wrap(?:-style)?:/,
+    asks: ["core/editor.css", "element/static.css", "view/playground.css"],
+  },
   {
     id: "scrollbar-width",
     since: "2024-12-11",

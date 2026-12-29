@@ -598,6 +598,10 @@
       color: var(--pg-token-changed, var(--pgd-token-changed));
     }
     /* roles:end */
+    /* Where a line wraps, a sign such as `->` stays whole, but not before a `plain` field, which breaks it (D170). */
+    :is(.pg-t-keyword, .pg-t-punctuation):not(paidia-playground[editor="plain"] > pre *) {
+      text-wrap: nowrap;
+    }
     .pg-t-italic {
       font-style: italic;
     }
