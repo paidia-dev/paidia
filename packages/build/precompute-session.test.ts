@@ -324,6 +324,24 @@ describe("the cells of a session, computed at build time", () => {
     );
   }, 60_000);
 
+  it("give what they show as a file to a playground outside the session, and not to one in it (D262)", async () => {
+    const playgrounds = await echoDirectory({ packages: [await keeping("echo")] });
+    const file = `<template data-file="b.txt" data-from="b" data-output="session"></template>`;
+    const page = [
+      cell('id="a" session="nb"', "def w"),
+      cell('id="b" session="nb"', "use w"),
+      cell('id="c" notes precompute', `c${file}`),
+      cell('session="nb" notes precompute', `d${file}`),
+    ];
+    const site = await siteOf({ "index.html": page });
+    const heard: string[] = [];
+    await precomputeSite(site, { playgrounds, warn: (message) => heard.push(message) });
+    const html = await readFile(join(site, "index.html"), "utf8");
+    // "session build:1: run 2" and "w: defined": the environment of the session.
+    expect(html).toContain("c\\n[file b.txt: 33]");
+    expect(heard).toEqual([expect.stringContaining("both run in a session")]);
+  }, 60_000);
+
   it("run alone, and it is said, where the package keeps no session or the name is none", async () => {
     const cells = [
       cell('id="a" session="nb" precompute', "def w"),

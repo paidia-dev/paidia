@@ -268,6 +268,7 @@ export async function buildPages(site: string, options: PagesOptions): Promise<P
           return answered;
         },
         hears,
+        (language) => packages.manifestOf(language),
       );
     const write = only.includes("outputs");
     const check = only.includes("runs");

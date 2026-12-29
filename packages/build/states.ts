@@ -11,7 +11,7 @@
  */
 import type { PackageClient, Produced } from "../conformance/index.ts";
 import { type ChainDocument, contextFor } from "../data/chain.ts";
-import { documentHash } from "../data/prefix.ts";
+import { documentHash, madeOf } from "../data/prefix.ts";
 import { validateSnapshot } from "../data/snapshot.ts";
 import { MAX_STATE_STEPS, packSteps, type StateOutput, type StatesFile } from "../data/states.ts";
 import { positionOf } from "../core/code-range.ts";
@@ -178,7 +178,7 @@ export async function statesOf(
           file: {
             states: 1,
             language: manifest.id,
-            documentHash: documentHash(text),
+            documentHash: documentHash(text, madeOf(files)),
             ...(firstLine > 0 ? { firstLine } : {}),
             steps: packSteps(taken),
           },

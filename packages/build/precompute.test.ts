@@ -239,6 +239,42 @@ describe("outputs computed at build time", () => {
     expect(html).toContain("s\\n;;\\nc");
   }, 30_000);
 
+  it("give a file that another playground makes its text, for which that one runs (D262)", async () => {
+    const cell = (attributes: string, code: string) =>
+      `<paidia-playground language="echo" ${attributes}>${code}</paidia-playground>`;
+    const file = (name: string, from: string, output = "") =>
+      `<template data-file="${name}" data-from="${from}"${output && ` data-output="${output}"`}>the page's</template>`;
+    const page = [
+      cell('id="style"', "two<template data-setup>set</template>"),
+      cell('id="rows" precompute', "a"),
+      cell('id="later"', "bcd"),
+      cell(
+        'id="user" notes precompute',
+        `own${file("s.css", "style")}${file("r.csv", "rows", "lines")}${file("l.csv", "later", "lines")}`,
+      ),
+      cell('id="broken"', "!bang"),
+      cell('id="without" notes precompute', `own${file("b.csv", "broken", "lines")}`),
+    ].join("\n");
+    const site = await mkdtemp(join(tmpdir(), "site-"));
+    await writeFile(join(site, "index.html"), page);
+    const warned: string[] = [];
+    const options = { playgrounds: await playgrounds(), timeoutMs: 20_000 };
+    await precomputeSite(site, { ...options, warn: (message) => warned.push(message) });
+    const [, , user] = (await readFile(join(site, "index.html"), "utf8")).split(
+      "<template data-outputs>",
+    );
+    expect(user).toContain("own\\n[file s.css: 7]\\n[file r.csv: 7]\\n[file l.csv: 9]");
+    // The page has the rows from the start and says so, and what \`later\` shows only once it ran there.
+    const made = [
+      { name: "s.css", text: "set\ntwo", made: "new" as const },
+      { name: "r.csv", text: "line\na\n", made: "new" as const },
+    ];
+    expect(user).toContain(documentHash("own", made));
+    const why = 'playground "broken" gives no file: line 1 of the code: lines ended with an error';
+    expect(warned).toEqual([expect.stringContaining(`playground "without": ${why}`)]);
+    await expect(buildPages(site, { ...options, only: ["runs"] })).rejects.toThrow(why);
+  }, 60_000);
+
   it("send the files beside the code and the text after it, and fail the build for a file that climbs out (D96)", async () => {
     const block =
       '<paidia-playground id="f" language="echo" notes precompute>x<template data-file="lib.echo">lib\n</template><template data-after>tail</template></paidia-playground>';

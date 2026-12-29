@@ -25,13 +25,14 @@ import { type ChainPart, dependencyOrder } from "../data/chain.ts";
 import { splitDiff } from "../data/diff-fence.ts";
 import type { SiblingFile } from "../data/notes.ts";
 import { readArgs } from "../data/page-args.ts";
+import type { MadeFile } from "../data/prefix.ts";
 import { printable } from "../data/printable.ts";
 import { childOf, type ElementNode, isElement, parse, type Span } from "./html.ts";
 
 /** What an element's document is made of, the files beside its code and what a run gets as input. */
 export interface ElementParts extends ChainPart {
-  /** Its `<template data-file="<path>">` children, in order (D96). */
-  files?: SiblingFile[];
+  /** Its `<template data-file="<path>">` children, in order (D96); `made`: the text is another playground's (D262). */
+  files?: (SiblingFile & Pick<MadeFile, "made">)[];
   /** Its `<template data-tests>`: hidden tests that every run gets beside the document. */
   tests?: string;
   /** Its `<template data-stdin>`: the standard input of an output that takes one (D152). */
@@ -56,6 +57,17 @@ export const asUsed = (language: string, { after: _, ...parts }: ElementParts): 
   language,
   parts,
 });
+
+/** A playground's parts as a reader has them who solved it, if it is an exercise with a solution. */
+export const solvedParts = ({ parts, build }: PagePlayground): ElementParts =>
+  build.solution === undefined ? parts : { ...parts, code: build.solution };
+
+/** What a playground builds on, each exercise solved. */
+export const solvedOf = ({ cells, uses }: Exclude<Chain, { failure: string }>): Used[] =>
+  uses.map((used, i) => {
+    const code = cells[i]?.build.solution;
+    return code === undefined ? used : { ...used, parts: { ...used.parts, code } };
+  });
 
 /** A `<paidia-playground>` of a page. */
 export interface PagePlayground {
@@ -175,8 +187,12 @@ function playground(host: ElementNode, number: number, tree: number, lang: strin
   const files = notes
     ? host.children.flatMap((c) => {
         if (!isElement(c) || c.tag !== "template") return [];
-        const name = c.attributes.get("data-file");
-        return name ? [{ name: name.text, text: heldBy(c) }] : [];
+        const [name, from, output] = ["data-file", "data-from", "data-output"].map(
+          (attribute) => c.attributes.get(attribute)?.text,
+        );
+        if (name === undefined) return [];
+        const made = { ...(from ? { from } : {}), ...(output ? { output } : {}) };
+        return [{ name, text: heldBy(c), ...made }];
       })
     : [];
   const tests = dedented("tests");
@@ -284,17 +300,22 @@ export function codeBlocksOf(html: string): CodeBlock[] {
 }
 
 /**
- * A playground's language and what it builds on, dependencies first (`uses` is what a run needs of
- * `cells`), or why it cannot run.
+ * A playground's language, what it builds on, dependencies first (`uses` is what a run needs of
+ * `cells`), and by its name each file that another playground makes, with that one (D262); or why it cannot run.
  */
 export type Chain =
-  | { language: string; cells: PagePlayground[]; uses: Used[] }
+  | {
+      language: string;
+      cells: PagePlayground[];
+      uses: Used[];
+      makers: ReadonlyMap<string, PagePlayground>;
+    }
   | { failure: string };
 
 const NO_LANGUAGE = "it names no language";
 
 /**
- * What each playground of a page builds on by its `depends-on` (D92). One that names no
+ * What each playground of a page builds on by its `depends-on` (D92), and what makes its files. One that names no
  * language, that builds on one that names none, or whose dependencies cannot be ordered (a cycle, an
  * id no playground has) has the reason instead. Of two with one id the last counts, as on the page.
  */
@@ -302,19 +323,41 @@ export function chainsOf(page: readonly PagePlayground[]): (playground: PagePlay
   const key = (tree: number, id: string) => `${tree}\0${id}`;
   const byId = new Map<string, PagePlayground>();
   for (const p of page) if (p.id !== undefined) byId.set(key(p.tree, p.id), p);
+  const usesOf = (p: PagePlayground) =>
+    (p.attributes.get("depends-on") ?? "")
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((id) => byId.get(key(p.tree, id)) ?? id);
+  /** The playgrounds that `p` has an output of as a file. */
+  const firstOf = (p: PagePlayground) =>
+    (p.parts.files ?? []).flatMap(
+      ({ from, output }) => (from && output && byId.get(key(p.tree, from))) || [],
+    );
+  const order = (
+    root: PagePlayground,
+    dependsOn: (p: PagePlayground) => (PagePlayground | string)[],
+  ) =>
+    dependencyOrder<PagePlayground>(root, dependsOn, {
+      name: (p) => (p.id === undefined ? "this playground" : quoted(p.id)),
+      quote: quoted,
+    });
   return (playground) => {
     const { language } = playground;
     if (language === undefined) return { failure: NO_LANGUAGE };
-    const chain = dependencyOrder<PagePlayground>(
-      playground,
-      (p) =>
-        (p.attributes.get("depends-on") ?? "")
-          .split(/\s+/)
-          .filter(Boolean)
-          .map((id) => byId.get(key(p.tree, id)) ?? id),
-      { name: (p) => (p.id === undefined ? "this playground" : quoted(p.id)), quote: quoted },
-    );
+    const chain = order(playground, usesOf);
     if ("failure" in chain) return { failure: chain.failure.message };
+    const makers = new Map<string, PagePlayground>();
+    for (const { name, from } of playground.parts.files ?? []) {
+      const source = from && byId.get(key(playground.tree, from));
+      if (source) makers.set(name, source);
+      else if (from)
+        return {
+          failure: `the file ${quoted(name)} is made by ${quoted(from)}, and no playground of the page has this id`,
+        };
+    }
+    // An output is there once its playground ran, so two cannot wait for each other's.
+    const runs = order(playground, (p) => [...usesOf(p), ...firstOf(p)]);
+    if ("failure" in runs) return { failure: runs.failure.message };
     const cells = chain.order.slice(0, -1);
     const uses: Used[] = [];
     for (const cell of cells) {
@@ -322,6 +365,6 @@ export function chainsOf(page: readonly PagePlayground[]): (playground: PagePlay
         return { failure: `it builds on ${cell.name}, which cannot be read: ${NO_LANGUAGE}` };
       uses.push(asUsed(cell.language, cell.parts));
     }
-    return { language, cells, uses };
+    return { language, cells, uses, makers };
   };
 }

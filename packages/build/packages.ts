@@ -194,6 +194,12 @@ export class Packages {
     return undefined;
   }
 
+  /** The manifest of a language's package, if there is one. */
+  async manifestOf(language: string): Promise<Manifest | undefined> {
+    const entry = await this.find(language);
+    return entry && this.manifest(entry);
+  }
+
   /** The package's manifest, as its file says: no worker starts for it. */
   manifest(entry: Entry): Promise<Manifest> {
     let manifest = this.#manifests.get(entry.id);

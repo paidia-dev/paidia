@@ -14,7 +14,8 @@
  * documents come before its own, as in the editor (`composeChain`, D92).
  *
  * With `notes`, its `<template data-after>` is hidden text after the code, in the document as the
- * editor composes it, and each `<template data-file="<path>">` a file beside the code (D96, D152). The
+ * editor composes it, and each `<template data-file="<path>">` a file beside the code (D96, D152), one that another
+ * playground makes with its text from there (D262). The
  * workers are told both with the document, as on a page (D179). An element with a file whose path is
  * not relative fails the build, naming the page and the playground.
  *
@@ -38,12 +39,13 @@ import { type ChainDocument, composeChain, contextFor } from "../data/chain.ts";
 import type { StatesFile, StatesSource } from "../data/states.ts";
 import type { ItemsHtmlOptions } from "../data/items-html.ts";
 import { argsFault } from "../data/page-args.ts";
-import { documentHash } from "../data/prefix.ts";
+import { documentHash, madeOf } from "../data/prefix.ts";
 import type { OutputSnapshot } from "../data/snapshot.ts";
 import { type DeclaredOutputs, outputCopies } from "../data/static-outputs.ts";
 import {
   applyItems,
   isFilePath,
+  type Manifest,
   pageSettings,
   pathClash,
   keepsSession,
@@ -53,19 +55,21 @@ import {
 } from "../protocol/index.ts";
 import { templateJson } from "../static/template-json.ts";
 import type { Span } from "./html.ts";
+import { type FileMaker, withFiles } from "./linked-files.ts";
 import { held, type Hears, hearing, inOrder, PageError, Packages } from "./packages.ts";
 import {
-  type Chain,
   chainsOf,
   type ElementParts,
   type PagePlayground,
   playgroundsOf,
   quoted,
+  solvedOf,
   type Used,
 } from "./page.ts";
 import {
   type InSession,
   pageSessions,
+  sessionOf,
   type SessionCell,
   type SessionRuns,
   Sessions,
@@ -111,6 +115,8 @@ export interface PageRunner {
    * of its own (D174).
    */
   declared?(language: string, lang: string): Promise<DeclaredOutputs | undefined>;
+  /** The manifest of a language's package; without it a file that is another playground's output keeps the page's own text (D262). */
+  manifest?(language: string): Promise<Manifest | undefined>;
   /**
    * The states of a proof (D199): its package's workers check the playground's document a step at a
    * time, and the outputs that follow the cursor are produced at each. `fails`: the proof is meant
@@ -159,6 +165,8 @@ export const unknownWord = (name: string, word: string): string =>
  * build are taken out of the page.
  *
  * The elements that name one `session` run together, by `runner.session`.
+ *
+ * A file that another playground makes has its text from there (`linked-files.ts`), for which that one runs.
  */
 export async function runPage(
   html: string,
@@ -192,9 +200,53 @@ export async function runPage(
         tabs: playground.attributes.get("tabs"),
       });
   }
+  // What shows a file of a playground that runs is run in its session too.
+  for (const playground of [...wants.keys()]) {
+    const chain = chainOf(playground);
+    for (const { name, output } of playground.parts.files ?? []) {
+      const source = output && "makers" in chain ? chain.makers.get(name) : undefined;
+      if (source && sessionOf(source) !== undefined && !wants.has(source)) wants.set(source, {});
+    }
+  }
+  const runAlone: FileMaker["run"] = async (source, parts, uses, output) => {
+    const { language = "" } = source;
+    const want = wants.get(source) ?? {};
+    const manifest = await runner.manifest?.(language);
+    // The same run as its own, where that one produces it.
+    const produces = manifest && producedFor(manifest, want).some((p) => p.output.id === output);
+    return runner.run(language, parts, uses, produces ? want : { write: true, tabs: output });
+  };
+  const files = {
+    chainOf,
+    manifest: async (language: string) => runner.manifest?.(language),
+    holds: (source: PagePlayground) =>
+      source.template("outputs") !== undefined || wants.get(source)?.write === true,
+  };
   // Asked for all at once: each package runs in the page's order, and packages side by side.
   // What is said of the sessions comes first.
-  const inSessions = pageSessions(page, wants, chainOf, runner, hears);
+  const inSessions = pageSessions(page, wants, chainOf, runner, hears, (playground) =>
+    withFiles(playground, {
+      ...files,
+      run(source, ...asked) {
+        if (sessionOf(source) === undefined) return runAlone(source, ...asked);
+        throw new PageError(
+          `a file is what ${source.name} shows, and both run in a session, which the build cannot do: mark this one \`untested\``,
+        );
+      },
+    }),
+  );
+  const withTheirs = (playground: PagePlayground, solved = false) =>
+    withFiles(
+      playground,
+      {
+        ...files,
+        async run(source, ...asked) {
+          const together = (await inSessions).get(source);
+          return together === "alone" ? runAlone(source, ...asked) : together;
+        },
+      },
+      solved,
+    );
   const later = held(hears);
   const alone = inOrder(page, later, async (playground, own) => {
     const want = wants.get(playground);
@@ -206,7 +258,7 @@ export async function runPage(
       await judge(playground, together, own);
       return together.outputs;
     }
-    const { name, parts } = playground;
+    const { name } = playground;
     const chain = chainOf(playground);
     if ("failure" in chain) {
       const why = `${name}: ${chain.failure}`;
@@ -215,13 +267,20 @@ export async function runPage(
       return undefined;
     }
     // Held to its page, what it builds on is solved, as a reader solved it who comes this far.
-    const { language, uses } = chain;
-    const solved = want.check ? solvedOf(chain) : uses;
-    const both = JSON.stringify(solved) === JSON.stringify(uses);
-    const once = (given: readonly Used[], what: Want) =>
-      hearing(name, own, () => runner.run(language, parts, given, what));
+    const given = async (solved: boolean) => ({
+      parts: await withTheirs(playground, solved),
+      uses: solved ? solvedOf(chain) : chain.uses,
+    });
+    const solved = want.check ? await hearing(name, own, () => given(true)) : undefined;
+    // Nothing is written where a file cannot be made: a reader's Run says why (D262).
+    const asIs = want.write
+      ? await hearing(name, { ...own, fail: own.warn }, () => given(false))
+      : undefined;
+    const both = JSON.stringify(solved) === JSON.stringify(asIs);
+    const once = (of: typeof asIs, what: Want) =>
+      of && hearing(name, own, () => runner.run(chain.language, of.parts, of.uses, what));
     const [ran, checked] = await Promise.all([
-      both || want.write ? once(uses, both ? want : { ...want, check: false }) : undefined,
+      once(asIs, both ? want : { ...want, check: false }),
       both ? undefined : once(solved, { check: true }),
     ]);
     await judge(playground, checked ?? ran, own);
@@ -254,7 +313,9 @@ export async function runPage(
       }
       const ask = runner.states?.bind(runner);
       if (!ask) return;
-      const ran = await hearing(name, own, () => ask(language, parts, chain.uses, build.fails));
+      const ran = await hearing(name, own, async () =>
+        ask(language, await withTheirs(playground), chain.uses, build.fails),
+      );
       if (!ran) return;
       if (ran.unsupported) {
         if (build.states)
@@ -296,11 +357,13 @@ export async function runPage(
       say(wrongWith(ran.ended, { fails, tabs, expected: solution ? undefined : expected }));
     const chain = chainOf(playground);
     if (!solution || "failure" in chain) return;
-    const solves = await hearing(name, own, () =>
-      runner.run(chain.language, { ...parts, code: solution }, solvedOf(chain), {
-        check: true,
-        tests: parts.tests !== undefined,
-      }),
+    const solves = await hearing(name, own, async () =>
+      runner.run(
+        chain.language,
+        { ...(await withTheirs(playground, true)), code: solution },
+        solvedOf(chain),
+        { check: true, tests: parts.tests !== undefined },
+      ),
     );
     if (solves) say(solves.failed ?? wrongWithSolution(solves.ended, { expected, tabs }));
   }
@@ -339,13 +402,6 @@ export async function runPage(
   return out + html.slice(at);
 }
 
-/** What a playground builds on, each exercise with its solution for the code it starts from. */
-const solvedOf = ({ cells, uses }: Exclude<Chain, { failure: string }>): Used[] =>
-  uses.map((used, i) => {
-    const solution = cells[i]?.build.solution;
-    return solution === undefined ? used : { ...used, parts: { ...used.parts, code: solution } };
-  });
-
 let documents = 0;
 
 /** What a run sends beside the document it names. */
@@ -381,7 +437,7 @@ async function outputsOf(
     uri: `playground:///precompute/${++documents}${manifest.extensions[0] ?? ""}`,
     context: contextFor(document, files),
   });
-  const documentIs = documentHash(document.text);
+  const documentIs = documentHash(document.text, madeOf(files));
   const outputs: OutputSnapshot[] = [];
   const ended: Ended[] = [];
   let failed: string | undefined;
@@ -521,6 +577,11 @@ export class Precomputer implements PageRunner {
     fails: boolean,
   ): Promise<StatesRun> {
     return (await this.run(language, parts, uses, { states: { fails } })).states ?? {};
+  }
+
+  /** What `PageRunner.manifest` says. */
+  manifest(language: string): Promise<Manifest | undefined> {
+    return this.#packages.manifestOf(language);
   }
 
   /** What `PageRunner.declared` says: read, the package's workers stay as they are. */

@@ -33,6 +33,7 @@ import { type Note, readNotes } from "../data/notes.ts";
 import { type Diagnostic, keepsSession, PlaygroundError, type Range } from "../protocol/index.ts";
 import { templateJson } from "../static/template-json.ts";
 import { type Hears, hearing, inOrder, PageError, type Packages } from "./packages.ts";
+import { type FileMaker, withFiles } from "./linked-files.ts";
 import { asUsed, chainsOf, type ElementParts, playgroundsOf, quoted, type Used } from "./page.ts";
 
 /** How many completions a note shows. */
@@ -272,18 +273,20 @@ export class Annotator {
  * uses)`: an `Annotator`'s, or a test's. `uses` are the cells its `depends-on` names, in
  * dependency order (D92), as `runPage` gives them. An element whose notes all have answers
  * stays as it is, and so does one that names no language, whose dependencies cannot be ordered, or for
- * which `answer` rejects: `hears` is told why.
+ * which `answer` rejects: `hears` is told why. A file that is another playground's program has its text,
+ * composed as `manifest` says of its language; one that is an output keeps the page's own (D262).
  */
 export async function annotatePage(
   html: string,
   answer: Annotator["answer"],
   hears: Partial<Hears> = {},
+  manifest: FileMaker["manifest"] = async () => undefined,
 ): Promise<string> {
   const playgrounds = playgroundsOf(html);
   const chainOf = chainsOf(playgrounds);
   // Asked all at once: each package answers in the page's order, and packages side by side.
   const answers = await inOrder(playgrounds, hears, async (playground, own) => {
-    const { parts, attributes } = playground;
+    const { attributes } = playground;
     const found = playground.template("notes");
     if (!playground.flag("notes") || found === undefined) return undefined;
     const notes = readNotes(found.text);
@@ -307,6 +310,7 @@ export async function annotatePage(
           continue;
         reads.push(asUsed(earlier.language, earlier.parts));
       }
+      const parts = await withFiles(playground, { chainOf, manifest });
       return answer(chain.language, parts, notes, chain.uses, reads);
     });
     return answered && { found, answered };

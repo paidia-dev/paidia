@@ -183,6 +183,37 @@ describe("the playgrounds of a page", () => {
     ]);
   });
 
+  it("know what makes a file beside the code: a program, or an output of one that runs first (D262)", () => {
+    const cell = (id: string, files = "") =>
+      `<paidia-playground id="${id}" language="x" notes>${id}${files}</paidia-playground>`;
+    const file = (from: string, output = "") =>
+      `<template data-file="${from}.x" data-from="${from}"${output && ` data-output="${output}"`}>own</template>`;
+    const page = playgroundsOf(
+      [
+        // Two may read each other's programs, as nothing has to run for them.
+        cell("a", file("b") + file("c", "run")),
+        cell("b", file("a")),
+        cell("c", file("d", "run")),
+        cell("d", file("c", "run")),
+        cell("e", file("nope")),
+      ].join(""),
+    );
+    expect(page[0]?.parts.files).toEqual([
+      { name: "b.x", text: "own", from: "b" },
+      { name: "c.x", text: "own", from: "c", output: "run" },
+    ]);
+    const cycle = 'cells depend on each other: "c" -> "d" -> "c"';
+    expect(
+      page.map(chainsOf(page)).map((chain) => ("failure" in chain ? chain.failure : chain.makers)),
+    ).toEqual([
+      cycle,
+      new Map([["a.x", page[0]]]),
+      cycle,
+      'cells depend on each other: "d" -> "c" -> "d"',
+      'the file "nope.x" is made by "nope", and no playground of the page has this id',
+    ]);
+  });
+
   it("writes out what a terminal obeys in an id that no playground has, and in those of a cycle (D243)", () => {
     const page = playgroundsOf(
       ['id="a" depends-on="q\u001b[2J"', 'id="b\u202e" depends-on="b\u202e"']

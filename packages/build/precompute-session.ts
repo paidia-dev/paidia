@@ -362,7 +362,7 @@ export function sessionOf({ attributes }: PagePlayground): string | undefined {
 
 /**
  * The runs of the page's playgrounds that name a session: each session with one that is wanted runs
- * once, through `runner.session`. One with no run was told of; `alone` is one that shares nothing.
+ * once, through `runner.session`, each playground with the parts that `partsOf` gives. One with no run was told of; `alone` is one that shares nothing.
  */
 export async function pageSessions(
   page: readonly PagePlayground[],
@@ -370,6 +370,7 @@ export async function pageSessions(
   chainOf: (playground: PagePlayground) => Chain,
   runner: Pick<PageRunner, "session">,
   hears: Partial<Hears>,
+  partsOf: (playground: PagePlayground) => Promise<ElementParts>,
 ): Promise<Map<PagePlayground, Ran | "alone" | undefined>> {
   const all = new Map<PagePlayground, Ran | "alone" | undefined>();
   const sessions = new Map<string, { name: string; cells: PagePlayground[] }>();
@@ -391,27 +392,32 @@ export async function pageSessions(
   }
   await inOrder([...sessions.values()], hears, async ({ name, cells }, own) => {
     if (!cells.some((cell) => wants.has(cell))) return;
-    const given = cells.map((cell): SessionCell => {
-      const { id, language, parts, build } = cell;
-      const chain = chainOf(cell);
-      return {
-        name: cell.name,
-        ...(id === undefined ? {} : { id }),
-        language,
-        parts,
-        want: wants.get(cell),
-        fails: build.fails,
-        untested: build.untested,
-        ...("failure" in chain
-          ? { uses: [], failure: chain.failure }
-          : {
-              uses: chain.uses.map((used, i) => {
-                const index = cells.indexOf(at(chain.cells, i));
-                return index < 0 ? used : index;
-              }),
-            }),
-      };
-    });
+    const given = await Promise.all(
+      cells.map(async (cell): Promise<SessionCell> => {
+        const { id, language, build } = cell;
+        const chain = chainOf(cell);
+        const as = {
+          name: cell.name,
+          ...(id === undefined ? {} : { id }),
+          language,
+          parts: cell.parts,
+          want: wants.get(cell),
+          fails: build.fails,
+          untested: build.untested,
+        };
+        if ("failure" in chain) return { ...as, uses: [], failure: chain.failure };
+        const uses = chain.uses.map((used, i) => {
+          const index = cells.indexOf(at(chain.cells, i));
+          return index < 0 ? used : index;
+        });
+        try {
+          return { ...as, uses, parts: await partsOf(cell) };
+        } catch (error) {
+          if (!(error instanceof PageError || error instanceof NoWorkers)) throw error;
+          return { ...as, uses, failure: error.message };
+        }
+      }),
+    );
     const runs = await runner.session(name, given, own);
     for (const [i, cell] of cells.entries()) all.set(cell, runs[i]);
   });
