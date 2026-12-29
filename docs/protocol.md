@@ -2247,7 +2247,7 @@ A tune, a recording, words that are read aloud. It plays when the reader presses
     text?: string;    // what is said or sung then
   }[];
   tracks?: {          // what the file has mixed: instruments, voices, the two ears
-    title: string;    // the track's name, in the document's language; not empty
+    title?: string;   // the track's name, if it has one, in the document's language; not empty
     wave: number[];   // how loud it is along the whole sound, at even steps, from 0 to 1
   }[];
 }

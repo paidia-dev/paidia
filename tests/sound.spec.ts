@@ -357,7 +357,8 @@ test("its tracks have a wave each, in rows or as layers, under one line and one 
   );
   const w = page.locator("#w");
   const names = w.getByRole("listitem");
-  await expect(names).toHaveText(["Voice", "Bass"]);
+  // The second has no name: a row to see, and none to read out.
+  await expect(names).toHaveText(["Voice"]);
   await expect(slider(w)).toHaveCount(1);
   const look = (value: string) =>
     w.evaluate((w: HTMLElement, value) => w.style.setProperty("--pg-wave-tracks", value), value);
@@ -377,7 +378,7 @@ test("its tracks have a wave each, in rows or as layers, under one line and one 
         rows: spans((svg.getRootNode() as ShadowRoot).querySelectorAll("li")),
       };
     });
-  // The bass is 0.4 as loud as the voice at its loudest, and louder than that on the whole.
+  // The second is 0.4 as loud as the voice at its loudest, and louder than that on the whole.
   const rows = {
     waves: [
       [7, 9],
@@ -397,7 +398,7 @@ test("its tracks have a wave each, in rows or as layers, under one line and one 
     [0, 10],
   ];
   await expect.poll(async () => (await drawn()).waves).toEqual(layers);
-  await expect(names).toHaveText(["Voice", "Bass"]);
+  await expect(w.locator("li:visible")).toHaveText(["Voice"]);
   // Where the reader's system has few colours, no layer is told from another.
   if (browserName !== "webkit") {
     await page.emulateMedia({ forcedColors: "active" });

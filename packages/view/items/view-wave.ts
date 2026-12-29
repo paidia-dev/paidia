@@ -98,8 +98,9 @@ const view: ItemViewFactory = (host, _first, ctx) => {
         ...shown.map(({ title }, i) =>
           h(
             "li",
-            { class: colour(i) },
-            h("span", { class: "pg-wave-name", part: "sound-track", dir: "auto" }, title),
+            // One without a name is a row to see, and nothing to read out.
+            { class: colour(i), "aria-hidden": title === undefined && "true" },
+            title && h("span", { class: "pg-wave-name", part: "sound-track", dir: "auto" }, title),
             h("span", { class: "pg-wave-room" }),
           ),
         ),

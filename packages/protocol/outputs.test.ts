@@ -443,7 +443,7 @@ describe("a sound (D258)", () => {
 
   it("has the wave of each of its tracks, if the package tells it (D269)", () => {
     const track = { title: "Piano", wave: [0, 0.5, 1] };
-    expect(typeof sound({ tracks: [track, { title: "Bass", wave: [] }] })).toBe("object");
+    expect(typeof sound({ tracks: [track, { wave: [] }] })).toBe("object");
     expect(typeof sound({ tracks: Array(16).fill({ ...track, wave: Array(1000).fill(1) }) })).toBe(
       "object",
     );

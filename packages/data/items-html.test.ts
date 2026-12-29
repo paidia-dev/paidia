@@ -164,11 +164,11 @@ describe("itemsToHtml", () => {
       `<div class="pg-item pg-item-sound">${alt}<p class="pg-sound-text" dir="auto">` +
         "La &lt;li&gt;\n</p></div>",
     );
-    // In a part with its wave: the names of its tracks, and nothing said (D269).
-    const tracks = [{ title: "<b>", wave: [1] }];
+    // In a part with its wave: the names of its tracks, a row for each, and nothing said (D269).
+    const tracks = [{ title: "<b>", wave: [1] }, { wave: [1] }];
     const data = { base64: "UklGRiQAAABXQVZF", alt: "A <song>", cues, tracks };
     expect(itemsToHtml([{ kind: "audio/wav", data }], { view: "wave" })).toBe(
-      `<div class="pg-item pg-item-sound pg-item-wave">${alt}<ul class="pg-wave-names"><li dir="auto">&lt;b&gt;</li></ul></div>`,
+      `<div class="pg-item pg-item-sound pg-item-wave">${alt}<ul class="pg-wave-names"><li dir="auto">&lt;b&gt;</li><li aria-hidden="true"></li></ul></div>`,
     );
     expect(sound({ tracks })).toBe(sound({}));
   });

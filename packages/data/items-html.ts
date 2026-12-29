@@ -532,7 +532,10 @@ function itemHtml(
       const wave = options.view === "wave";
       const said = wave ? "" : escapeText(transcriptOf(sound));
       const names = ((wave && sound.tracks) || [])
-        .map(({ title }) => `<li dir="auto">${escapeText(title)}</li>`)
+        // One without a name keeps its row.
+        .map(({ title }) =>
+          title ? `<li dir="auto">${escapeText(title)}</li>` : '<li aria-hidden="true"></li>',
+        )
         .join("");
       return `<div class="pg-item pg-item-sound${wave ? " pg-item-wave" : ""}"${lang}><p class="pg-sound-alt" dir="auto">${escapeText(sound.alt)}</p>${
         said.trim() && `<p class="pg-sound-text" dir="auto">${said}</p>`

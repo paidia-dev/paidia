@@ -40,8 +40,8 @@ const cue = object({
 export type SoundCue = Infer<typeof cue>;
 
 const track = object({
-  /** Its name, in the document's language: an instrument, who speaks, the left ear. */
-  title: string({ minLength: 1, maxLength: MAX_TRACK_TITLE_LENGTH }),
+  /** Its name, if it has one, in the document's language: an instrument, who speaks, the left ear. */
+  title: optional(string({ minLength: 1, maxLength: MAX_TRACK_TITLE_LENGTH })),
   /** How loud it is along the whole sound, at even steps: shares of the loudest place of all tracks, from 0 to 1. */
   wave: array(number({ minimum: 0, maximum: 1 }), { maxItems: MAX_TRACK_HEIGHTS }),
 });

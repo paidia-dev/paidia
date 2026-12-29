@@ -1459,6 +1459,9 @@
           height: auto;
           padding-block: 0;
           padding-inline-start: 1.15em;
+          &[aria-hidden] {
+            display: none;
+          }
         }
       }
     }

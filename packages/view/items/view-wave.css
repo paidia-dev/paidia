@@ -290,6 +290,10 @@
           background: var(--_track);
           content: "";
         }
+        /* One without a name has nothing to stand here. */
+        &[aria-hidden] {
+          display: none;
+        }
       }
     }
   }
