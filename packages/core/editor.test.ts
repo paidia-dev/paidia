@@ -99,7 +99,10 @@ describe("the manifest's editor (D9, D227)", () => {
     syntaxExtension(
       new Proxy({}, { get: (_, field) => void (typeof field === "string" && read.push(field)) }),
     );
-    expect(read.sort()).toEqual(Object.keys(editorSyntax.args[0] as object).sort());
+    // The line numbers are the model's to turn off (model/aids.ts, D259).
+    expect([...read, "lineNumbers"].sort()).toEqual(
+      Object.keys(editorSyntax.args[0] as object).sort(),
+    );
   });
 
   it("comments a line and takes the mark away, by a block where the language has no other", () => {

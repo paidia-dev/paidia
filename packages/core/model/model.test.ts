@@ -1319,6 +1319,14 @@ describe("the tokens", () => {
     await vi.waitFor(() => expect(model.tokens()).toHaveLength(1));
   });
 
+  it("a language that is not read by lines has no line numbers, whatever else the page turns off (D259)", async () => {
+    const { model } = rig({ disable: ["hover"] }, { ...toy, editor: { lineNumbers: false } });
+    const make = vi.fn(siteEditor().make);
+    await model.attach({} as HTMLElement, { editor: make });
+    expect(make.mock.calls[0]?.[0].disabled).toEqual(new Set(["hover", "line-numbers"]));
+    expect(model.snapshot.disable).toEqual(["hover", "line-numbers"]);
+  });
+
   it("are made once a change, when they are read, and announced once when they can be", async () => {
     const { model } = rig({ code: "let x" });
     const settled = () => new Promise((done) => setTimeout(done));

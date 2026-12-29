@@ -370,7 +370,7 @@ field. Without that field (`inputs`) it leaves the example out.
 
 #### `editor`
 
-`{ comments?, brackets?, quotes?, indentAfter?, indentUnit?, wordChars? }`
+`{ comments?, brackets?, quotes?, indentAfter?, indentUnit?, wordChars?, lineNumbers? }`
 
 | Key | Meaning | Absent |
 |---|---|---|
@@ -380,6 +380,7 @@ field. Without that field (`inputs`) it leaves the example out.
 | `indentAfter` | texts after which, at the end of a line, the next line is one `indentUnit` further in, as after a line that leaves a bracket open (`[":"]`). Plain texts, never patterns | |
 | `indentUnit` | one step of an indent: one to eight spaces, or a tab. A formatting request names it in its `options` | two spaces |
 | `wordChars` | the characters a word has besides letters, digits and `_` (Koka's `-'?`, OCaml's `'`): completion filters by the word at the cursor | |
+| `lineNumbers` | `false` for a text that nobody reads by its lines, or that has numbers of its own, such as a chess game: the editor then shows none | `true` |
 
 #### `readsFiles`
 
@@ -2416,6 +2417,7 @@ none. Each later addition adds its row.
 | goal names | `name?` on a goal of the goals kind (§5.3) | the goals kind by `kinds` (§4.1) | shows the goal without its name | names none |
 | files beside the code | the notification `playground/documentContext`, host to worker (§4.2), for checks and runs | none: every worker is told it | tells nothing: the worker sees the one document | ignores it |
 | a language that reads files | manifest `readsFiles?` (§2) | declared | says nothing to the site's author | declares none: a page that gives it files says that it works on one |
+| a language without line numbers | manifest `editor.lineNumbers?` (§2) | declared | numbers the lines | says nothing: the lines have numbers |
 | an example's files | manifest `examples[].files?` (§2) | declared | shows and runs the example's code alone | has none |
 | interrupt word | `self.playground.interrupt` (§4.4); `interrupt` in `variants[].features` (§3), beside `requires: ["threads"]` | declared, and only in an isolated frame; the worker feature `interrupt` says it too | gives no word: a computation that yields to nothing ends with a restart | declares none, gets none, is restarted as before |
 | parts and groups | `outputs[].parts?`, manifest `groups?`; their titles in the `l10n` files (§2, §5.1) | declared | ignores them: each output in its tab | declares none: each output is shown whole |

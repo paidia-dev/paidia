@@ -20,6 +20,7 @@ import type { MessageKey } from "../i18n.ts";
 import { lineFeeds } from "../dedent.ts";
 import { watchScrolls } from "../scrolls.ts";
 import { missed, watchMissed } from "./again.ts";
+import { turnedOff } from "./aids.ts";
 import {
   codeChanged,
   editorPrefix,
@@ -280,7 +281,7 @@ function partContext(me: Parts): EditorContext | undefined {
   return {
     readersCode: (state) =>
       editor.readersCode?.(state) ?? { from: 0, to: state.doc.length, numberedFrom: 0 },
-    disabled: new Set(me.options.disable ?? []),
+    disabled: new Set(turnedOff(me)),
     rung,
   };
 }
@@ -421,7 +422,7 @@ function linesNow(me: Parts): { lines: CodeLines; context: LinesContext } | unde
     lines: guarded(me, lines),
     context: {
       rung: editorRung(me) === "plain" ? "plain" : "none",
-      disabled: new Set(me.options.disable ?? []),
+      disabled: new Set(turnedOff(me)),
     },
   };
 }
@@ -756,6 +757,7 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
   const options = me.options;
   const code = me.document.code;
   const prefix = editorPrefix(me);
+  const off = turnedOff(me);
   const editor = createEditor({
     host,
     doc: code,
@@ -769,7 +771,7 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
     readOnly: readOnly(me),
     ...(options.keymap ? { keymap: options.keymap } : {}),
     ...(options.wrap === true ? { wrap: true } : {}),
-    ...(options.disable?.length ? { disabled: new Set(options.disable) } : {}),
+    ...(off.length > 0 ? { disabled: new Set(off) } : {}),
     ...(options.label === undefined ? {} : { label: options.label }),
     name: l.manifest.name,
     syntax: l.manifest.editor,

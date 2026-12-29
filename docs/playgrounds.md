@@ -235,7 +235,7 @@ when a dialog around it closes.
 
 `disable="rename folding"` turns parts of the editor off by their names, which [elements.md](elements.md)
 lists. They are what the server is asked, and the editor's own `search`, `closing-brackets`, `active-line`,
-`line-numbers` and `problems`.
+`line-numbers` and `problems`. A few languages, such as chess games, have no line numbers of their own accord.
 
 - **Without `search`,** Ctrl/⌘+F is the browser's, which searches the page.
 - **`syntax-highlighting`** turns the code's colours off, with every `editor`. The highlighter, about 20 kB,

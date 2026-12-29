@@ -13,6 +13,7 @@ import type { OutputSnapshot } from "../../data/snapshot.ts";
 import { logOnce } from "../../data/log-once.ts";
 import type { PlaygroundError, PlaygroundErrorCode, Role } from "../../protocol/index.ts";
 import { createStore, type Store, share } from "../store.ts";
+import { turnedOff } from "./aids.ts";
 import { trackText } from "./document.ts";
 import { editorRung, readOnly } from "./editor-attach.ts";
 import type { Disposer, Slice } from "./feature.ts";
@@ -232,7 +233,7 @@ function coreSlices(me: Parts): CoreSlices {
       editorRung: editorRung(me),
       keymap: me.options.keymap,
       wrap: me.options.wrap === true,
-      disable: me.options.disable ?? [],
+      disable: turnedOff(me),
       fixed: fixedParts(me),
       language: me.model.language,
     })),

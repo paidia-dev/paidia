@@ -1723,6 +1723,12 @@ word at the cursor, which completion filters by, and word motions (Ctrl+arrow, d
 Give only the characters that an identifier really has. Letters, digits, `_` and whitespace are not allowed. The kit's
 option `wordCompletion` checks it.
 
+### Line numbers
+
+The editor numbers the lines. Set `editor.lineNumbers` to `false` where those numbers would mislead: in a text with
+numbers of its own, such as the moves of a chess game, or in one that nobody reads by its lines. Keep them where a
+message names a line, as a compiler's do.
+
 ## 5. Build it and check it
 
 Build the workers as your project builds anything. `templates/typescript/build.ts` bundles the server into one classic

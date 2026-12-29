@@ -399,7 +399,10 @@ export interface CoreKeys {
   readonly share: boolean;
   /** Long lines wrap: what the reader chose (D191), else the `wrap` option. */
   readonly wrap: boolean;
-  /** The words `disable` names: the editor features and server requests turned off. */
+  /**
+   * The editor features and server requests that are off: the words `disable` names, and
+   * `line-numbers` where the language has none (D259).
+   */
   readonly disable: readonly EditorAid[];
   /**
    * The parts that stand fixed beside the code (D197), with their text and colouring: the prelude

@@ -413,6 +413,8 @@ export const editorSyntax = object({
    * completion filters by, and word motions.
    */
   wordChars: optional(string({ maxLength: 16, pattern: /^[^\sA-Za-z0-9_]+$/ })),
+  /** `false` for a text that nobody reads by its lines, or that has numbers of its own (D259); absent, `true`. */
+  lineNumbers: optional(boolean()),
 });
 
 /** What only an author hears of `editor`: a pair that is no bracket, and the field that is gone (D9). */

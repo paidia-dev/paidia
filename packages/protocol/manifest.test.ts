@@ -26,6 +26,7 @@ describe("manifest", () => {
     // Newer packages load: unknown keys are ignored.
     expect(check({ ...toyManifest(), future: { anything: 1 } })).toBe("ok");
     expect(check({ ...toyManifest(), editor: { wordChars: "-'?" } })).toBe("ok");
+    expect(check({ ...toyManifest(), editor: { lineNumbers: false } })).toBe("ok");
     const typed = { quotes: ['"', "'"], indentAfter: [":", "of object"] };
     expect(check({ ...toyManifest(), editor: typed })).toBe("ok");
     const { aliases: _, ...unnamed } = toyManifest();
