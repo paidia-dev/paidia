@@ -191,8 +191,9 @@ function textSink(
 
 export function createItemEntry(env: ItemEnv, first: Item): Entry<Item> {
   const frame = h("div", { part: "item", class: "pg-item-frame" });
-  // The body adds no box: a view's own element is the item.
-  const body = h("div", { class: "pg-item-body" });
+  /** The item's place. It adds no box: a view's own element is the item. */
+  const newPlace = () => h("div", { class: "pg-item-body" });
+  let body = newPlace();
   // A program may print an item a line: most have no action and no error, and make nothing for them.
   let actions: ItemActions | undefined;
   frame.append(body);
@@ -204,10 +205,28 @@ export function createItemEntry(env: ItemEnv, first: Item): Entry<Item> {
     text?.sink.destroy();
     text = undefined;
   };
-  let shown: Item | undefined;
   let view: ItemView | undefined;
-  let loading: string | undefined;
+  /** Whether the view of the item's kind is on its way to `body`. */
+  let loading = false;
   let destroyed = false;
+  /**
+   * Makes room for an item that is drawn another way. A view that still loads keeps the old place, so what it
+   * draws there, late, takes nothing away.
+   */
+  const empty = () => {
+    view?.destroy();
+    view = undefined;
+    dropText();
+    set(frame, "data-pg-waits", false);
+    if (!loading) {
+      body.replaceChildren();
+      return;
+    }
+    loading = false;
+    const old = body;
+    body = newPlace();
+    old.replaceWith(body);
+  };
   // The editor shows a part's ranges while one is hovered or focused, else the item's source
   // while the pointer or focus is on the item: one place decides, whatever order the events
   // of the item and its part come in.
@@ -240,11 +259,11 @@ export function createItemEntry(env: ItemEnv, first: Item): Entry<Item> {
   function drawText(item: Item): void {
     const ansi =
       item.kind === "text/x-ansi" ? (item.data as { text: string; stream: string }) : undefined;
-    if (!text || shown?.kind !== item.kind) {
-      dropText();
+    if (!text || kind !== item.kind) {
+      empty();
       const content = ansi ? h("pre", { part: "item-ansi" }) : h("pre", { part: "item-text" });
       text = { content, sink: textSink(content, ansi ? ANSI : TEXT) };
-      body.replaceChildren(content);
+      body.append(content);
     }
     set(text.content, "class", `pg-item pg-item-${ansi ? `ansi pg-${ansi.stream}` : "text"}`);
     set(text.content, "lang", item.lang);
@@ -258,44 +277,42 @@ export function createItemEntry(env: ItemEnv, first: Item): Entry<Item> {
 
   function drawView(item: Item): void {
     // A kind's view replaces what was drawn, the base's text too (a text that gained tags).
-    if (kind !== item.kind || text) {
-      view?.destroy();
-      view = undefined;
-      dropText();
-      body.replaceChildren();
-    }
+    if (kind !== item.kind || text) empty();
     if (view) {
       view.update(item);
       return;
     }
-    if (loading === item.kind) return;
-    const wanted = item.kind;
-    loading = wanted;
+    if (loading) return;
+    loading = true;
+    const place = body;
+    const wanted = () => !destroyed && place === body;
     set(frame, "data-pg-waits", true);
     // The view's chunk, with the host that gives it its context, loads with the first item of its kind.
     void HOST.load()
       .then((mountItemView) =>
-        mountItemView(
-          body,
-          current,
-          { env, current: () => current, outer, setPart },
-          siteViews.size > 0,
-        ),
+        wanted()
+          ? mountItemView(
+              place,
+              current,
+              { env, current: () => current, outer, setPart },
+              siteViews.size > 0,
+            )
+          : undefined,
       )
       .then(
         (mounted) => {
-          if (destroyed || loading !== wanted || current.kind !== wanted || asText(current)) {
-            mounted.destroy();
+          if (!mounted || !wanted()) {
+            mounted?.destroy();
             return;
           }
-          loading = undefined;
+          loading = false;
           view = mounted;
           view.update(current);
           set(frame, "data-pg-waits", false);
           env.viewDrawn?.();
         },
         () => {
-          if (loading === wanted) loading = undefined;
+          if (wanted()) loading = false;
         },
       );
   }
@@ -304,17 +321,9 @@ export function createItemEntry(env: ItemEnv, first: Item): Entry<Item> {
     node: frame,
     update(item) {
       current = item;
-      if (asText(item)) {
-        if (kind !== item.kind || !text) {
-          view?.destroy();
-          view = undefined;
-          loading = undefined;
-          set(frame, "data-pg-waits", false);
-        }
-        drawText(item);
-      } else drawView(item);
+      if (asText(item)) drawText(item);
+      else drawView(item);
       kind = item.kind;
-      shown = item;
       // Hover, focus and the page's marks.
       const range = item.source;
       const { linked, marked } = linkState(range && outer());

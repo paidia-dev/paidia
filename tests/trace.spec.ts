@@ -198,6 +198,73 @@ test("it opens at `start`, and moves on with what comes in its place until the r
   await expect(p.getByText("solution 3")).toBeVisible();
 });
 
+test("an item that changes its kind while a view still loads shows what came last", async ({
+  page: p,
+}) => {
+  const url = `${FULL}/trace-late.html`;
+  await servePage(p, url, page("<paidia-output></paidia-output>"));
+  await openPage(p, url);
+  const shown = p.locator(".pg-trace-body .pg-item");
+  const slider = p.getByRole("slider");
+  const text = (data: string) => ({ kind: "text/plain", data });
+  const code = (text: string) => ({
+    kind: "application/vnd.playground.code+json",
+    data: { language: "text", text },
+  });
+  const state = (name: string) => ({
+    kind: "application/vnd.playground.state+json",
+    data: { groups: [{ cells: [{ name, value: "" }] }] },
+  });
+  /** Goes through the steps while the script `view`, which draws the second one's items, is still on its way. */
+  const through = async (view: string, ...steps: object[][]) => {
+    let release = () => {};
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const asked = p.waitForRequest(`**/chunks/${view}-*.js`);
+    await p.route(`**/chunks/${view}-*.js`, async (route) => {
+      await released;
+      await route.continue();
+    });
+    await p.evaluate(
+      ([id, steps]) => {
+        const out = document.querySelector("paidia-output") as HTMLElement & { items: object[] };
+        const data = { steps: steps.map((items) => ({ items })) };
+        out.items = [{ id, kind: "application/vnd.playground.trace+json", data }];
+      },
+      [view, steps] as const,
+    );
+    await expect(shown).toHaveText(["first", view]);
+    await slider.focus();
+    for (const _ of steps.slice(1)) await p.keyboard.press("ArrowRight");
+    await asked;
+    release();
+  };
+  await test.step("a text", async () => {
+    await through(
+      "view-code",
+      [text("first"), text("view-code")],
+      [code("a"), code("b")],
+      [text("last"), code("beside")],
+    );
+    await expect(shown).toHaveText(["last", "beside"]);
+  });
+  await test.step("the same kind again, which goes on changing", async () => {
+    await through(
+      "view-state",
+      [text("first"), text("view-state")],
+      [state("a"), state("b")],
+      [text("c"), state("d")],
+      [state("last"), state("beside")],
+    );
+    await expect(shown).toHaveText(["last", "beside"]);
+    await p.getByRole("button", { name: "Back" }).click();
+    await expect(shown).toHaveText(["c", "d"]);
+    await p.getByRole("button", { name: "Next" }).click();
+    await expect(shown).toHaveText(["last", "beside"]);
+  });
+});
+
 test("a state in a trace: what changed is told by weight and by what it was, and nothing below it moves", {
   tag: "@cross-browser",
 }, async ({ page: p }) => {
