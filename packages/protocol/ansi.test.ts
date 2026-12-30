@@ -37,12 +37,13 @@ test("a sequence that is no style is removed, in each form of ECMA-48", () => {
     expect(parseAnsi(`a\u001b${form}b`), form).toEqual([{ text: "ab", classes: "" }]);
 });
 
-test("a parameter with a colon is whole in itself: a kind of underline, or a colour without a class", () => {
+test("a parameter with a colon is whole in itself: a kind of underline, or a colour", () => {
   const styles = (params: string) => parseAnsi(`\u001b[${params}mx`)[0]?.classes;
   expect(styles("4:3")).toBe("pg-ansi-underline");
   expect(styles("4;4:0")).toBe("");
-  expect(styles("38:5:1")).toBe("");
-  expect(styles("48:2::1:4:7;1")).toBe("pg-ansi-bold");
+  expect(styles("38:5:1")).toBe("pg-ansi-fg-1");
+  expect(styles("38:9:1")).toBe("");
+  expect(styles("48:2::1:4:7;1")).toBe("pg-ansi-bg-0 pg-ansi-bold");
   // With semicolons the colour's numbers follow it, an underline's too.
   expect(styles("4:3;58;2;255;0;1;3")).toBe("pg-ansi-italic pg-ansi-underline");
   expect(styles("58;5;1")).toBe("");

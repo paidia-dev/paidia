@@ -1250,6 +1250,93 @@
   :where(.pg-stderr) .pg-ansi-dim {
     color: inherit;
   }
+  /* A ground in a colour: as the colour stands out from the page, the page's own stands out from it (D272). */
+  .pg-ansi-bg-0 {
+    color: var(--pg-surface, var(--pgd-surface));
+    background: var(--pg-ansi-0, var(--pgd-ansi-0));
+    print-color-adjust: exact;
+  }
+  .pg-ansi-bg-1 {
+    color: var(--pg-surface, var(--pgd-surface));
+    background: var(--pg-ansi-1, var(--pgd-ansi-1));
+    print-color-adjust: exact;
+  }
+  .pg-ansi-bg-2 {
+    color: var(--pg-surface, var(--pgd-surface));
+    background: var(--pg-ansi-2, var(--pgd-ansi-2));
+    print-color-adjust: exact;
+  }
+  .pg-ansi-bg-3 {
+    color: var(--pg-surface, var(--pgd-surface));
+    background: var(--pg-ansi-3, var(--pgd-ansi-3));
+    print-color-adjust: exact;
+  }
+  .pg-ansi-bg-4 {
+    color: var(--pg-surface, var(--pgd-surface));
+    background: var(--pg-ansi-4, var(--pgd-ansi-4));
+    print-color-adjust: exact;
+  }
+  .pg-ansi-bg-5 {
+    color: var(--pg-surface, var(--pgd-surface));
+    background: var(--pg-ansi-5, var(--pgd-ansi-5));
+    print-color-adjust: exact;
+  }
+  .pg-ansi-bg-6 {
+    color: var(--pg-surface, var(--pgd-surface));
+    background: var(--pg-ansi-6, var(--pgd-ansi-6));
+    print-color-adjust: exact;
+  }
+  .pg-ansi-bg-7 {
+    color: var(--pg-surface, var(--pgd-surface));
+    background: var(--pg-ansi-7, var(--pgd-ansi-7));
+    print-color-adjust: exact;
+  }
+  .pg-ansi-bg-8 {
+    color: var(--pg-surface, var(--pgd-surface));
+    background: var(--pg-ansi-8, var(--pgd-ansi-8));
+    print-color-adjust: exact;
+  }
+  .pg-ansi-bg-9 {
+    color: var(--pg-surface, var(--pgd-surface));
+    background: var(--pg-ansi-9, var(--pgd-ansi-9));
+    print-color-adjust: exact;
+  }
+  .pg-ansi-bg-10 {
+    color: var(--pg-surface, var(--pgd-surface));
+    background: var(--pg-ansi-10, var(--pgd-ansi-10));
+    print-color-adjust: exact;
+  }
+  .pg-ansi-bg-11 {
+    color: var(--pg-surface, var(--pgd-surface));
+    background: var(--pg-ansi-11, var(--pgd-ansi-11));
+    print-color-adjust: exact;
+  }
+  .pg-ansi-bg-12 {
+    color: var(--pg-surface, var(--pgd-surface));
+    background: var(--pg-ansi-12, var(--pgd-ansi-12));
+    print-color-adjust: exact;
+  }
+  .pg-ansi-bg-13 {
+    color: var(--pg-surface, var(--pgd-surface));
+    background: var(--pg-ansi-13, var(--pgd-ansi-13));
+    print-color-adjust: exact;
+  }
+  .pg-ansi-bg-14 {
+    color: var(--pg-surface, var(--pgd-surface));
+    background: var(--pg-ansi-14, var(--pgd-ansi-14));
+    print-color-adjust: exact;
+  }
+  .pg-ansi-bg-15 {
+    color: var(--pg-surface, var(--pgd-surface));
+    background: var(--pg-ansi-15, var(--pgd-ansi-15));
+    print-color-adjust: exact;
+  }
+  /* The ground is the text's colour, so the letters are filled with another and leave `color` as it is. */
+  .pg-ansi-inverse {
+    background: currentColor;
+    -webkit-text-fill-color: var(--pg-surface, var(--pgd-surface));
+    print-color-adjust: exact;
+  }
   .pg-ansi-fg-0 {
     color: var(--pg-ansi-0, var(--pgd-ansi-0));
   }

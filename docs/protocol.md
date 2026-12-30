@@ -2033,7 +2033,9 @@ the limits of §4.5 (`print()` of `serve()` does).
 - **When they stay apart:** while another item stands between them, one of the other stream among them. When
   `clear` removes that item, they join.
 - **`text/plain` never joins,** since it names no stream: each such item is a text of its own.
-- **Colours** are those of SGR. Other escape sequences are left out, and one of more than 4096 characters is text.
+- **Colours** are those of SGR, for the text and for the ground behind it. The page has 16, which follow its theme: a colour of the
+  256, or one given by its red, green and blue, is the nearest of them. Words on a coloured ground have the page's own colour. Other escape
+  sequences are left out, and one of more than 4096 characters is text.
 
 A host that is older than this rule shows each piece as a block of its own.
 

@@ -152,6 +152,7 @@ export const NEWER: readonly Newer[] = [
       "core/features/notes.css",
       "core/features/marks.css",
       "element/static.css",
+      "view/playground.css",
     ],
   },
   {

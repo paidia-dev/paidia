@@ -90,16 +90,41 @@ describe("ANSI", () => {
   });
 
   it("knows bright colours, backgrounds and resets of one attribute", () => {
-    expect(parseAnsi("\u001b[94;42mx\u001b[39my\u001b[49mz")).toEqual([
-      { text: "x", classes: "pg-ansi-fg-12 pg-ansi-bg-2" },
-      { text: "y", classes: "pg-ansi-bg-2" },
+    expect(parseAnsi("\u001b[94mw\u001b[42mx\u001b[39my\u001b[49mz")).toEqual([
+      { text: "w", classes: "pg-ansi-fg-12" },
+      { text: "xy", classes: "pg-ansi-bg-2" },
       { text: "z", classes: "" },
     ]);
   });
 
-  it("skips 256-colour and true-colour codes, and OSC titles", () => {
-    expect(parseAnsi("\u001b]0;title\u0007\u001b[38;5;196;1mred\u001b[38;2;1;2;3mx")).toEqual([
-      { text: "redx", classes: "pg-ansi-bold" },
+  it("takes the nearest of the 16 for a 256-colour and a true-colour code, and skips OSC titles", () => {
+    const classOf = (sgr: string) => parseAnsi(`\u001b]0;title\u0007\u001b[${sgr}mx`)[0]?.classes;
+    const nearest = {
+      "38;5;196;1": "pg-ansi-fg-9 pg-ansi-bold",
+      "38;5;4": "pg-ansi-fg-4",
+      "38;5;22": "pg-ansi-fg-2", // a dark green
+      "38;5;208": "pg-ansi-fg-11", // orange
+      "38;5;232": "pg-ansi-fg-0",
+      "38;5;244": "pg-ansi-fg-7",
+      "38;5;255": "pg-ansi-fg-15",
+      "38;2;1;2;3": "pg-ansi-fg-0",
+      "38;2;90;90;90": "pg-ansi-fg-8",
+      "38:2::0:128:128": "pg-ansi-fg-6",
+      "38:5:201": "pg-ansi-fg-13",
+      "48;2;0;0;160": "pg-ansi-bg-4",
+      "58;5;1": "", // the colour of an underline
+      "38;7": "pg-ansi-inverse", // no form of a colour
+    };
+    expect(Object.fromEntries(Object.keys(nearest).map((sgr) => [sgr, classOf(sgr)]))).toEqual(
+      nearest,
+    );
+  });
+
+  it("keeps words on a colour readable, and both colours of a picture", () => {
+    expect(parseAnsi("\u001b[31;44m▀\u001b[7m▀ no\u001b[49m!\u001b[0;7m?")).toEqual([
+      { text: "▀", classes: "pg-ansi-fg-1 pg-ansi-bg-4" },
+      { text: "▀ no!", classes: "pg-ansi-bg-1" },
+      { text: "?", classes: "pg-ansi-inverse" },
     ]);
   });
 });
