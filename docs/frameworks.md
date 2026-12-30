@@ -471,7 +471,7 @@ The same goes for `start`, `session` and `share`. If a prop has to hold such dat
 | `hints` | a list of texts, a hint each |
 | `shown` | a list of `"prelude"` and `"after"`, the parts that stand beside the code |
 | `markers` | the marks as a fence writes them: `{2} "name"` |
-| `id`, `title`, `label`, `argv`, `depends-on`, `tabs`, `editor`, `inputs`, `toolbar`, `keymap`, `live`, `start`, `disable`, `session` | the options of a fence ([fences.md](fences.md#what-reaches-the-element)). The integration's options hold none back, since the page is your own, and each takes what the element's attribute takes ([elements.md](elements.md#attributes)), whatever a fence may write: `tabs="run.figures"` |
+| `id`, `title`, `label`, `argv`, `depends-on`, `tabs`, `editor`, `inputs`, `toolbar`, `keymap`, `live`, `start`, `disable`, `session` | the options of a fence ([fences.md](fences.md#what-reaches-the-element)). The integration's options hold none back, since the page is your own, and each takes what the element's attribute takes ([elements.md](elements.md#attributes)), whatever a fence may write: `tabs="run.figures"`. `inputs` alone shows every field, and `inputs={false}` none |
 | `readonly`, `autorun`, `wrap`, `diff`, `bands`, `precompute`, `notes`, `fails`, `untested`, `states` | true or false, as the word in a fence |
 | `share`, `storage` | a button for a link to the reader's code, and where edits are kept ([playgrounds.md](playgrounds.md)): no fence sets these, nor the ones in the next three rows |
 | `args` | the settings of the outputs' runs, by the output's id: `args={{ run: { seed: 7 } }}` ([playgrounds.md](playgrounds.md#parameters-that-stand-in-no-code)). The build checks them against what the language declares |

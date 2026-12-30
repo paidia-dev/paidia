@@ -20,12 +20,14 @@ import config, { firstOn } from "virtual:paidia";
 import { fencesFor } from "@paidia/core/fences";
 import type { PageFile, StaticAttributes } from "@paidia/core/static";
 
-interface Props extends StaticAttributes {
+interface Props extends Omit<StaticAttributes, "inputs"> {
   language: string;
   code: string;
   /** The marked lines and words, as a fence writes them: `{2} ins={3} "name"`. */
   markers?: string;
   editor?: "none" | "plain" | "basic" | "full";
+  /** The input fields: every one (`inputs` alone), none (`false`, also where the site shows them), or words of `stdin argv options`. */
+  inputs?: boolean | string;
   toolbar?: string;
   keymap?: "default" | "vim";
   live?: string;

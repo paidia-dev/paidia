@@ -16,7 +16,7 @@ files?: readonly PageFile[]
 follow-delay?: number
 hints?: readonly string[]
 id?: string
-inputs?: string
+inputs?: string | boolean
 keymap?: "default" | "vim"
 label?: string
 language: string

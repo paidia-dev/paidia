@@ -322,7 +322,9 @@ describe("the three pipelines", () => {
     expect(element({ "depends-on": " a  b ", label: "A  b" })).toContain(
       ' depends-on="a b" label="A  b"',
     );
-    expect(element({ inputs: "false" })).not.toContain(" inputs");
+    // A flag too: `<Playground inputs />` is every field.
+    expect(element({ inputs: true })).toContain(' inputs=""');
+    for (const none of [false, "false"]) expect(element({ inputs: none })).not.toContain(" inputs");
     // What no fence may say (D264): the attributes that are the site's alone, and the outputs' settings.
     expect(
       element({

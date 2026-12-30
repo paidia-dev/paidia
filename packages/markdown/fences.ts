@@ -839,8 +839,9 @@ export class Fences {
         if (!value) off.push(prop);
       } else if (VALUE_PROPS.has(prop)) {
         const [, row] = VALUE_PROPS.get(prop) as readonly [string, SiteRow];
-        // `inputs="false"`: none, also where the site's `defaults` ask for them.
-        if (typeof value === "string" && contentOff(prop, value)) off.push(prop);
+        // `inputs={false}` or `"false"`: none, also where the site's `defaults` ask for them.
+        const none = typeof value === "string" ? contentOff(prop, value) : row.flag && !value;
+        if (none) off.push(prop);
         else {
           // `inputs=""` is the attribute alone: every field.
           const said = row.flag && value === "" ? true : value;
