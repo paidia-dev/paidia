@@ -301,6 +301,24 @@ describe("the steps feature", () => {
     expect(keys(model).checked?.to).toBe(17);
   }, 30000);
 
+  it("takes a step for each of several quick presses, and none after an edit or another step", async () => {
+    const { model, api } = await stepping();
+    await goals(model);
+    await Promise.all([api.step("next"), api.step("next"), api.step("next")]);
+    expect(keys(model).checked?.to).toBe(CODE.length - 1);
+    await Promise.all([api.step("previous"), api.step("previous")]);
+    expect(keys(model).checked?.to).toBe(8);
+    // The text that the reader works on is not stepped over.
+    const edited = [api.step("next"), api.step("next")];
+    model.code = CODE.replace("intro m", "intro k");
+    await Promise.all(edited);
+    expect(keys(model).checked?.to).toBeLessThan(CODE.indexOf("simpl"));
+    // Another step than the same one again ends those that wait.
+    await api.step(0);
+    await Promise.all([api.step("next"), api.step("next"), api.step({ line: 0, character: 8 })]);
+    expect(keys(model).checked?.to).toBe(8);
+  }, 30000);
+
   it("drops what the worker checks in a version of the document it no longer holds", async () => {
     const { model, api } = await stepping("intro n.\nstale.\n");
     await api.step("next");

@@ -1810,7 +1810,8 @@ This moves the end of the checked text, which is everything before a position of
 - **The result** is where the checked text ends now: the start of the document when nothing is checked.
 
 A step checks the document, so the host sends one about foreign code only after the reader's own press. It waits
-30 seconds. A newer step supersedes one still waiting, which the host cancels. An edit before the end of the
+30 seconds. The host asks for one step at a time. When the reader presses the same step again meanwhile, it asks for that one
+after the answer. Any other step supersedes the one that waits, which the host cancels. An edit before the end of the
 checked text moves the end back to where the edit starts, and the next step's `from` says so.
 
 **`playground/checking`** (notification, worker → host; host feature `checking`)

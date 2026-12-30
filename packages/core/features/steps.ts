@@ -9,8 +9,11 @@
  *   the first place the code changed since the step was asked. A step checks the document, so
  *   the kernel admits it as a check: a foreign document steps only after the reader's own press
  *   (`by`, D115). The worker is told the document first (`CorePort.sync`), so it steps the text
- *   the reader sees. A newer step supersedes one still waiting, which then moves nothing. Any change of the code before the step position moves it back to where the change
- *   starts, as a prover retracts to an edit; `leave()` ends stepping.
+ *   the reader sees. "next" after a "next" that still waits follows it, and so does "previous" after a
+ *   "previous": three quick presses are three steps. A press does not follow a step that the site asked for, nor
+ *   the site's a press. Any other step supersedes those still waiting, which then
+ *   move nothing. Any change of the code before the step position moves it back to where the change starts, as a
+ *   prover retracts to an edit; `leave()` ends stepping.
  * - **Checking.** The worker's `playground/checking` (the host feature `checking`, at most 30 a
  *   second, the newest kept by the kernel) is `snapshot.checking`: the ranges of the reader's code
  *   not checked yet. What lies in hidden text is not the reader's to see; ranges for another
@@ -79,8 +82,9 @@ export interface Inspected {
 export interface StepsApi {
   /**
    * Moves the checked text and resolves once the worker answered. `by` is the press that asks
-   * (default the site's call); a foreign document steps only after the reader's own press. A newer
-   * step supersedes this one, which then settles without moving anything. Rejects as the request
+   * (default the site's call); a foreign document steps only after the reader's own press. "next" while a
+   * "next" waits follows it, unless that one moves nothing or the code changes, and so with "previous": a press after
+   * a press, and a call of the site's after another. Any other step supersedes those that wait, which then settle without moving anything. Rejects as the request
    * does: a worker that does not name `steps`, a refusal of the kernel's admission, a timeout.
    */
   step(to: StepTo, options?: { readonly by?: By }): Promise<void>;
@@ -151,8 +155,16 @@ export const steps = coreFeature({
     const slice = host.slice<Required<StepsKeys>>({ checked: undefined, checking: [] });
     /** The end of the checked text, an offset in the reader's code; none while nobody steps. */
     let at: number | undefined;
-    /** The step that waits for its answer. */
-    let asking: AbortController | undefined;
+    /** The steps that wait for an answer: one, or several the same way, of which each follows the one before it. */
+    interface Row {
+      readonly to: StepTo;
+      /** Whether the site asked for them, and no press. */
+      readonly site: boolean;
+      readonly stop: AbortController;
+      /** Whether the last of them moved the checked text, and the code is still as it was. */
+      last: Promise<boolean>;
+    }
+    let row: Row | undefined;
     /** The code as this feature last saw it, to find where an edit starts. */
     let seen = model.code;
     let viewTimer: ReturnType<typeof setTimeout> | undefined;
@@ -244,32 +256,57 @@ export const steps = coreFeature({
     const documentPosition = (layout: DocumentLayout, offset: number): Position =>
       toDocumentRange(codeRangeOf(layout.code, offset, offset), layout).start;
 
+    const supersede = () => {
+      row?.stop.abort(new DOMException("superseded", "AbortError"));
+      row = undefined;
+    };
     const leave = () => {
-      asking?.abort(new DOMException("superseded", "AbortError"));
-      asking = undefined;
+      supersede();
       if (at !== undefined) show(undefined);
     };
 
     async function step(to: StepTo, options?: { readonly by?: By }): Promise<void> {
       const by = byOf("step", options);
-      asking?.abort(new DOMException("superseded", "AbortError"));
-      const controller = new AbortController();
-      asking = controller;
+      const site = by === "site";
+      // The reader does not wait for what the site asked.
+      const follows = typeof to === "string" && row?.to === to && row.site === site;
+      const before = follows ? row : undefined;
+      if (!before) supersede();
+      const stop = before?.stop ?? new AbortController();
+      const last = before
+        ? before.last.then(
+            (moved) => moved && !stop.signal.aborted && take(to, by, stop.signal),
+            () => false,
+          )
+        : take(to, by, stop.signal);
+      const mine = before ?? { to, site, stop, last };
+      mine.last = last;
+      row = mine;
+      try {
+        await last;
+      } finally {
+        if (row === mine && mine.last === last) row = undefined;
+      }
+    }
+
+    /** Takes one step, and says whether another may follow it (`Row.last`). */
+    async function take(to: StepTo, by: By, signal: AbortSignal): Promise<boolean> {
+      const [was, code] = [at, model.code];
+      const moved = () => at !== was && model.code === code;
       // The code is as the build published it: the step is answered from its states, and nothing
       // starts (D199). After an edit the engine answers, as for any text.
       const states = core.published() ? await published() : undefined;
-      if (controller.signal.aborted) return;
+      if (signal.aborted) return false;
       if (states && ownText(states)) {
         const target =
           typeof to === "object" ? offsetAt(model.code, to) : (to as "next" | "previous" | number);
-        asking = undefined;
         const i = stepIndex(states, at, target);
-        if (i === undefined) return;
+        if (i === undefined) return false;
         show(states.steps[i]?.at, false);
         seeded = true;
         // As a step shows them: no result of the whole text, which a Reset would bring back (D229).
         core.seedAt(snapshotsAt(states, i));
-        return;
+        return moved();
       }
       // The engine started, and the worker told the document as the press admits it, so that the
       // step is on the text the worker holds: with no session and no run before it too (D95).
@@ -277,22 +314,18 @@ export const steps = coreFeature({
       try {
         goes = await core.activateFor(METHOD.step.role, by, (by) => step(to, { by }));
       } catch (error) {
-        if (!controller.signal.aborted) cannotCheck(error);
+        if (!signal.aborted) cannotCheck(error);
         throw error;
       }
-      if (controller.signal.aborted) return;
       // The press was held back, and the reader is asked for the site's remote: the question's button does this step.
-      if (!goes) {
-        asking = undefined;
-        return;
-      }
+      if (signal.aborted || !goes) return false;
       // The code and layout the step is asked on, taken in the turn the sync takes the text it
       // tells: the answer is a place in that document, and an edit while the sync waits is not
       // the worker's.
       const layout = layoutOf(host);
       const asked = layout.code;
       await core.sync(by);
-      if (controller.signal.aborted) return;
+      if (signal.aborted) return false;
       const place =
         typeof to === "number"
           ? documentPosition(layout, to)
@@ -307,14 +340,13 @@ export const steps = coreFeature({
         ({ position: answered } = await host.engine.call(
           METHOD.step,
           { ...(begun ? { from } : {}), to: place },
-          { by, signal: controller.signal },
+          { by, signal },
         ));
       } catch (error) {
-        if (controller.signal.aborted) return;
+        if (signal.aborted) return false;
         throw error;
       }
-      if (controller.signal.aborted) return;
-      asking = undefined;
+      if (signal.aborted) return false;
       // A place before the reader's code (setup, prelude, a cell before it) checks none of it, and
       // no text that changed since the step was asked counts as checked.
       const where = toCodeRange({ start: answered, end: answered }, layout);
@@ -327,6 +359,7 @@ export const steps = coreFeature({
           void model.run(o.id, { range: { from: at, to: at }, by: core.shows(by) }).catch(() => {});
         }
       }
+      return moved();
     }
 
     // What the worker still checks, in the reader's code: hidden text is not the reader's to see.
@@ -392,7 +425,7 @@ export const steps = coreFeature({
 
     host.onDispose(() => {
       clearTimeout(viewTimer);
-      asking?.abort();
+      row?.stop.abort();
     });
     const api = { step, leave, inspect, viewRange };
     host.editor.part({
