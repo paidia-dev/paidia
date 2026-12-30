@@ -1904,7 +1904,11 @@ async function checkOutputsAlone(
           note(at(`${output.id} on ${example.name}`), false, String(error));
         }
       }
-      const expected = await read(new Map(expectedFiles(example)).get(undefined));
+      // With `update` the file is written anew, from what the whole package prints.
+      const expected =
+        options.update === undefined
+          ? await read(new Map(expectedFiles(example)).get(undefined))
+          : undefined;
       const same = expected === undefined || printed === expected;
       note(
         at(`Run on ${example.name}`),

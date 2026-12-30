@@ -1133,6 +1133,12 @@ describe.concurrent("the kit's checks of D67", () => {
     expect(report(findings)).not.toContain("FAIL");
     expect(await readFile(join(update, "world.out"), "utf8")).toBe("hello, world\n");
     expect(await readFile(join(update, "world.lines"), "utf8")).toBe("line\nworld\n\n");
+    // Also where a second start of the outputs alone meets an example that has no file yet.
+    const two = await roles();
+    const manifest = JSON.parse(await readFile(join(two, "manifest.json"), "utf8"));
+    manifest.examples[0].expected = "examples/new.out";
+    await writeFile(join(two, "manifest.json"), JSON.stringify(manifest));
+    expect(report(await checkPackage(two, { patienceMs: 5000, update }))).not.toContain("FAIL");
   });
 
   it("warns of markup scopes in the grammar, and fails nothing for them", async () => {
