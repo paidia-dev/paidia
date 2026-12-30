@@ -28,6 +28,7 @@ import { readArgs } from "../data/page-args.ts";
 import type { MadeFile } from "../data/prefix.ts";
 import { printable } from "../data/printable.ts";
 import { parseVariant, type VariantOption } from "../data/variant.ts";
+import { namesIn } from "../protocol/parts.ts";
 import { childOf, type ElementNode, isElement, parse, type Span } from "./html.ts";
 
 /** What an element's document is made of, the files beside its code and what a run gets as input. */
@@ -90,6 +91,8 @@ export interface PagePlayground {
   slots: ReadonlySet<string>;
   /** The page's number for the `<template>` it is in; 0 outside any. */
   tree: number;
+  /** What the page's `<paidia-output for>` of its id show, by the names they have there. */
+  shownApart: readonly string[];
   /** Its first `<template data-<role>>` child: the text as it is, and its place in the HTML. */
   template(role: string): { text: string; from: number; to: number } | undefined;
   /** Where its content starts and ends in the HTML. */
@@ -149,7 +152,10 @@ function languageClass(pre: ElementNode): string | undefined {
 }
 
 /** One element. */
-function playground(host: ElementNode, number: number, tree: number, lang: string): PagePlayground {
+function playground(
+  host: ElementNode,
+  { number, tree, lang }: { number: number; tree: number; lang: string },
+): Omit<PagePlayground, "shownApart"> {
   const attributes = new Map([...host.attributes].map(([name, { text }]) => [name, text]));
   const flag = (name: "notes" | "diff" | "precompute") => {
     const raw = attributes.get(name);
@@ -250,6 +256,8 @@ function playground(host: ElementNode, number: number, tree: number, lang: strin
 /** The playgrounds of a page, in the order of their start tags; one inside another is its text. */
 export function playgroundsOf(html: string): PagePlayground[] {
   const found: { host: ElementNode; tree: number; lang: string }[] = [];
+  /** What `<paidia-output>` shows, by the tree and the id that it names: `for` finds an id in its own tree. */
+  const apart = new Map<string, string[]>();
   let trees = 0;
   const visit = (node: ElementNode, tree: number, around: string) => {
     for (const child of node.children) {
@@ -257,12 +265,19 @@ export function playgroundsOf(html: string): PagePlayground[] {
       const lang = child.attributes.get("lang")?.text.trim() || around;
       if (child.tag === "paidia-playground") found.push({ host: child, tree, lang });
       else visit(child, child.tag === "template" ? ++trees : tree, lang);
+      if (child.tag !== "paidia-output") continue;
+      const key = `${tree} ${child.attributes.get("for")?.text}`;
+      const names = namesIn(child.attributes.get("output")?.text ?? "");
+      apart.set(key, [...(apart.get(key) ?? []), ...names]);
     }
   };
   visit(parse(html), 0, "en");
   return found
     .sort((a, b) => inSource(a.host, b.host))
-    .map(({ host, tree, lang }, i) => playground(host, i + 1, tree, lang));
+    .map(({ host, tree, lang }, i) => {
+      const one = playground(host, { number: i + 1, tree, lang });
+      return { ...one, shownApart: apart.get(`${tree} ${one.id}`) ?? [] };
+    });
 }
 
 /** A code block of a page, `<pre><code class="language-x">`, outside any playground. */

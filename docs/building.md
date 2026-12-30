@@ -225,7 +225,7 @@ The command goes over every `.html` file under `<site>`, in this order:
 |---|---|
 | `fences` | makes the playgrounds of a generator that has no Markdown plugin, such as mdBook or Hugo |
 | `notes` | answers the notes in the code of each `<paidia-playground notes>`: hovers, completions, and the errors the code may have ([fences.md](fences.md#notes)) |
-| `outputs` | runs each `<paidia-playground precompute>` and writes what it showed into the page: what Run and an edit bring, and an output on demand that its `tabs` name, unless that one needs a place in the code |
+| `outputs` | runs each `<paidia-playground precompute>` and writes what it showed into the page: what Run and an edit bring, and an output on demand that its `tabs` or a `<paidia-output for>` of it name, unless that one needs a place in the code |
 | `runs` | runs every playground, as a reader's press of Run would: with its hidden parts, its input, what it builds on and [the files that other playgrounds make](playgrounds.md#a-file-that-another-playground-makes) |
 | `states` | checks a proof one step at a time and stores what each step shows ([playgrounds.md](playgrounds.md#proof-states)) |
 

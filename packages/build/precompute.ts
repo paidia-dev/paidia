@@ -199,7 +199,7 @@ export async function runPage(
       wants.set(playground, {
         write: writes,
         check: checks,
-        tabs: playground.attributes.get("tabs"),
+        tabs: [playground.attributes.get("tabs") ?? "", ...playground.shownApart].join(" "),
       });
   }
   // What shows a file of a playground that runs is run in its session too.

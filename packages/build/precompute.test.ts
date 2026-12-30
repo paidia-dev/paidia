@@ -77,7 +77,7 @@ describe("outputs computed at build time", () => {
     expect(page).toContain('echo "skip"</paidia-playground>');
   });
 
-  it("says the titles of a copy in the language of the page there, the site's own first (D205)", async () => {
+  it("says the titles of a copy in the language of the page there, the site's own first (D205), and computes what an output's own element shows", async () => {
     const titles = await mkdtemp(join(tmpdir(), "titles-"));
     await mkdir(join(titles, "parts"));
     const words = { outputs: { check: { title: "Urteil" }, run: { title: "Ausgabe" } } };
@@ -93,8 +93,21 @@ describe("outputs computed at build time", () => {
       join(site, "index.html"),
       `<html lang="de-CH"><body>${element}<section lang="en">${element}</section></body></html>`,
     );
+    // An output on demand is computed where the page names it: here in an element of its own.
+    const apart = (id: string) =>
+      `<template><paidia-output for="${id}" output="tree"></paidia-output></template>
+      <paidia-playground id="p" language="parts" tabs="none" precompute>ok</paidia-playground>
+      <p><paidia-output for="${id}" output="run.out tree"></paidia-output></p>`;
+    await writeFile(join(site, "apart.html"), apart("p"));
+    await writeFile(join(site, "other.html"), apart("q"));
     const at = { playgrounds: await echoDirectory({ packages: [pkg], titles }) };
     await precomputeSite(site, at);
+    const made = async (page: string) =>
+      [...(await readFile(join(site, page), "utf8")).matchAll(/"output":"([a-z]+)"/g)].map(
+        ([, output]) => output,
+      );
+    expect(await made("apart.html")).toContain("tree");
+    expect(await made("other.html")).not.toContain("tree");
     const [german, english] = (await readFile(join(site, "index.html"), "utf8")).split("<section");
     const said = (html = "") =>
       [...html.matchAll(/class="pg-section-title">([^<]*)</g)].map(([, title]) => title);

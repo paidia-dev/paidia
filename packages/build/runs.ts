@@ -22,7 +22,7 @@ import { arrange, namesIn } from "../protocol/parts.ts";
 export interface Want {
   /** Its outputs are written into the page: those of Run and of a change. */
   write?: boolean;
-  /** The playground's `tabs`: an output on demand that they name is written too. */
+  /** The names in the playground's `tabs` and in the page's `<paidia-output>`s of it: an output on demand that they name is written too. */
   tabs?: string | undefined;
   /** It is held to what the page says: what a press of Run produces. */
   check?: boolean;
