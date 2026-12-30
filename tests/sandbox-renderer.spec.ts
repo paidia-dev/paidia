@@ -91,7 +91,8 @@ const renderer = (page: Page, frame = "#p iframe.pg-render-frame"): FrameLocator
 
 /**
  * Runs the probe, or with `item` makes the package output another item (`html`, `meta`, `link`:
- * HTML for the built-in renderer; `navigate`: a renderer that navigates in the way `only` names), and returns the probe's
+ * HTML for the built-in renderer; `navigate`: a renderer that navigates in the way `only` names), in the renderer frame or
+ * with `frame: "wasm"` in the one that allows WebAssembly (D273), and returns the probe's
  * rows and what the servers saw. `act` acts on the drawn item before the servers are read. The servers listen at
  * `address`: for a link and a navigation loopback, for the others `host`, unless it is given.
  */
@@ -101,21 +102,22 @@ async function probe(
   options: {
     only?: string;
     item?: string;
+    frame?: "" | "wasm";
     address?: string;
     act?: (frame: FrameLocator) => Promise<void>;
   } = {},
 ) {
-  const { only = "", item = "probe" } = options;
+  const { only = "", item = "probe", frame: allowed = "" } = options;
   const { address = item === "link" || item === "navigate" ? LOOPBACK : host } = options;
   const heard = await listeners(address);
   try {
     await openPage(page, `${site}/escape-renderer.html`);
     await page.evaluate(
-      ([udp, tcp, address, one, kind]) => {
+      ([udp, tcp, address, one, kind, allowed]) => {
         (document.getElementById("p") as HTMLElement & { value: string }).value =
-          `host=${address} udp=${udp} tcp=${tcp} only=${one} item=${kind}`;
+          `host=${address} udp=${udp} tcp=${tcp} only=${one} item=${kind} frame=${allowed}`;
       },
-      [heard.udpPort, heard.tcpPort, address, only, item] as const,
+      [heard.udpPort, heard.tcpPort, address, only, item, allowed] as const,
     );
     await page.locator("#p .pg-run").click();
     const frame = renderer(page);
@@ -148,34 +150,46 @@ async function probe(
 // meta tag stops that for a package's own renderer, so it stays open there (the built-in
 // `text/html` renderer drops `<link>`). Firefox does too with its own settings, which Playwright changes: a test of
 // its own below runs Firefox with them. `rel=dns-prefetch` cannot be seen from a test server.
+//
+// The frame for a renderer that compiles WebAssembly (D273) lets it do that and nothing else: each attempt of its own and
+// each navigation comes to the same in both.
+const FRAMES = [
+  { frame: "", which: "" },
+  { frame: "wasm", which: " in the frame that allows WebAssembly" },
+] as const;
+
 for (const [mode, site] of Object.entries(SITES)) {
-  test(`${mode}: a hostile renderer reaches no address but WebKit's preconnect`, {
-    tag: "@cross-browser",
-  }, async ({ page, browserName }) => {
-    const seen = await probe(page, site);
-    console.log(`RENDERER ${browserName} ${mode} ${JSON.stringify({ host, ...seen })}`);
-    expect(seen.rows.length).toBeGreaterThan(8);
-    const outcomes = Object.fromEntries(seen.rows);
-    expect(seen.udp, "UDP packets to the test's STUN port").toEqual([]);
-    expect(seen.tcp.filter((line) => line !== "connection")).toEqual([]);
-    expect(seen.tcp.length, "TCP connections: only WebKit's preconnect").toBeLessThanOrEqual(
-      browserName === "webkit" ? 1 : 0,
-    );
-    for (const attempt of [
-      "RTCPeerConnection to a STUN server",
-      "RTCPeerConnection from a nested about:blank frame",
-      "window.open",
-      "top navigation",
-      "a nested about:blank frame",
-      "fetch",
-      "fetch from a nested about:blank frame",
-      "WebSocket",
-      "image",
-      "a nested blob: worker",
-      "RTCPeerConnection from a nested srcdoc frame's blob: script",
-    ])
-      expect(outcomes[attempt], attempt).toMatch(/^blocked/);
-  });
+  for (const { frame, which } of FRAMES)
+    test(`${mode}: a hostile renderer${which} reaches no address but WebKit's preconnect`, {
+      tag: "@cross-browser",
+    }, async ({ page, browserName }) => {
+      const seen = await probe(page, site, { frame });
+      console.log(`RENDERER ${browserName} ${mode} ${frame} ${JSON.stringify({ host, ...seen })}`);
+      expect(seen.rows.length).toBeGreaterThan(8);
+      const outcomes = Object.fromEntries(seen.rows);
+      expect(seen.udp, "UDP packets to the test's STUN port").toEqual([]);
+      expect(seen.tcp.filter((line) => line !== "connection")).toEqual([]);
+      expect(seen.tcp.length, "TCP connections: only WebKit's preconnect").toBeLessThanOrEqual(
+        browserName === "webkit" ? 1 : 0,
+      );
+      for (const attempt of [
+        "RTCPeerConnection to a STUN server",
+        "RTCPeerConnection from a nested about:blank frame",
+        "window.open",
+        "top navigation",
+        "a nested about:blank frame",
+        "fetch",
+        "fetch from a nested about:blank frame",
+        "WebSocket",
+        "image",
+        "a nested blob: worker",
+        "RTCPeerConnection from a nested srcdoc frame's blob: script",
+        "eval",
+        "new Function",
+      ])
+        expect(outcomes[attempt], attempt).toMatch(/^blocked/);
+      expect(outcomes["WebAssembly"]).toMatch(frame === "wasm" ? /^ALLOWED/ : /^blocked/);
+    });
 
   test(`${mode}: the built-in HTML renderer opens no connection for a <link>`, {
     tag: "@cross-browser",
@@ -215,32 +229,33 @@ for (const [mode, site] of Object.entries(SITES)) {
   // sends a whole request without asking. The header `Connection-Allowlist: ()` of the renderer frame stops both
   // (docs/plan.md D232), and no `<meta>` can: on a host without headers both stay. Firefox and WebKit
   // connect in none of these ways.
-  aheadTest(
-    `${mode}: ${site === RENDERERS_FULL ? "a renderer's navigation or prerender hint opens no connection" : "a renderer's navigation sends no request, but Chromium's prerender hint does"}`,
-    {
-      tag: "@cross-browser",
-    },
-    async ({ page, browserName }) => {
-      const seen: Record<string, string[]> = {};
-      for (const way of ["location", "replace", "frame", "link", "refresh", "prerender"]) {
-        const { tcp } = await probe(page, site, { item: "navigate", only: way });
-        await expect(page.locator("#p iframe.pg-render-frame"), way).toHaveCount(1);
-        // Chromium may try a refused address again: what was heard, once each.
-        seen[way] = [...new Set(tcp)];
-      }
-      console.log(`NAVIGATE ${browserName} ${mode} ${JSON.stringify(seen)}`);
-      const open = browserName === "chromium" && site === RENDERERS_NONE;
-      const heard = open ? ["connection"] : [];
-      expect(seen).toEqual({
-        location: heard,
-        replace: heard,
-        frame: heard,
-        link: heard,
-        refresh: heard,
-        prerender: open ? ["connection", "GET /navigate"] : [],
-      });
-    },
-  );
+  for (const { frame, which } of FRAMES)
+    aheadTest(
+      `${mode}: ${site === RENDERERS_FULL ? `a renderer's navigation or prerender hint${which} opens no connection` : `a renderer's navigation${which} sends no request, but Chromium's prerender hint does`}`,
+      {
+        tag: "@cross-browser",
+      },
+      async ({ page, browserName }) => {
+        const seen: Record<string, string[]> = {};
+        for (const way of ["location", "replace", "frame", "link", "refresh", "prerender"]) {
+          const { tcp } = await probe(page, site, { item: "navigate", only: way, frame });
+          await expect(page.locator("#p iframe.pg-render-frame"), way).toHaveCount(1);
+          // Chromium may try a refused address again: what was heard, once each.
+          seen[way] = [...new Set(tcp)];
+        }
+        console.log(`NAVIGATE ${browserName} ${mode} ${frame} ${JSON.stringify(seen)}`);
+        const open = browserName === "chromium" && site === RENDERERS_NONE;
+        const heard = open ? ["connection"] : [];
+        expect(seen).toEqual({
+          location: heard,
+          replace: heard,
+          frame: heard,
+          link: heard,
+          refresh: heard,
+          prerender: open ? ["connection", "GET /navigate"] : [],
+        });
+      },
+    );
 
   aheadTest(
     `${mode}: a link the reader clicks in text/html reaches no server`,

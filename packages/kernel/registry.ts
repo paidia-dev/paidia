@@ -51,11 +51,12 @@ import {
   openIsolated,
   rendererAllowed,
   rendererHooks,
+  wasmRendererFrame,
   unaskedRefused,
 } from "./switches.ts";
 import type { PageHost } from "../sandbox/switch.ts";
 
-useRendererGate(rendererAllowed);
+useRendererGate(rendererAllowed, wasmRendererFrame);
 
 /** The remote's launcher, loaded on the first worker that goes to the remote (D93). */
 const REMOTE_LAUNCH = Object.freeze({ load: () => import("./launch-remote.ts") });

@@ -82,6 +82,10 @@ const full = (): Loose =>
       { name: "Two", path: "2.toy" },
     ],
     readsFiles: true,
+    renderers: [
+      { kind: "application/vnd.toy.plot+json", module: "plot.js" },
+      { kind: "application/vnd.toy.film+json", module: "film.js", policy: "wasm" },
+    ],
     license: "MIT",
   });
 

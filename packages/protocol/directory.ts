@@ -118,6 +118,11 @@ export const directoryIndex = object({
     }),
   ),
   /**
+   * The frame document for a package's renderer that compiles WebAssembly (D273), under
+   * `frame/renderers/`, when a package of the directory has one and the build lets it draw.
+   */
+  rendererFrames: optional(object({ wasm: string({ minLength: 1 }) })),
+  /**
    * The message catalogues (D81), by language tag: `blobs/<sha256>.js`, each an
    * `export default` of one JSON object, with the sha256 of the file.
    */

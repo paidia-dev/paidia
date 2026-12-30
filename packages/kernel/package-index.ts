@@ -43,7 +43,7 @@ import {
   unpinnedDefault,
 } from "./config.ts";
 import { fetchBytes, fitsPin, jsonOf, sha256 } from "./fetched.ts";
-import { type FrameSource, frameSource, type Release } from "./frames.ts";
+import { type FrameSource, frameSource, type FrameVariant, type Release } from "./frames.ts";
 import { type Grammar, type GrammarSource, loadGrammar } from "./grammar.ts";
 
 export { configure, defaultBase };
@@ -95,8 +95,8 @@ export interface PackageIndex {
   language(name: string): Promise<PackageEntry>;
   /** The package's own renderer for an item kind, or undefined if it declares none or may not run it. */
   renderer(language: PackageEntry, kind: string): Promise<Blob | undefined>;
-  /** The renderer frame as the page opens it (D13, D88). */
-  rendererFrameSource(): Promise<FrameSource>;
+  /** The renderer frame as the page opens it (D13, D88); `"wasm"`: the one for a renderer that compiles WebAssembly (D273). */
+  rendererFrameSource(policy?: "wasm"): Promise<FrameSource>;
   /** The message catalogue for a language tag, if the directory has one (D81), checked. */
   messages(tag: string): Promise<Catalogue | undefined>;
 }
@@ -117,10 +117,16 @@ export const packageFile = (
  * registry, hands out no renderer, and does not download the switch (D119).
  */
 let rendererGate: (id: string) => Promise<boolean> = async () => false;
+/** The frame that the switch gives for a renderer that compiles WebAssembly (D273). */
+let wasmFrame: () => Promise<FrameVariant | undefined> = async () => undefined;
 
-/** The registry's answer to "may this package's renderer run?" (`switches.ts`'s `rendererAllowed`). */
-export function useRendererGate(gate: (id: string) => Promise<boolean>): void {
+/** The registry's answers: may this package's renderer run (`switches.ts`'s `rendererAllowed`), and in which frame if it compiles WebAssembly. */
+export function useRendererGate(
+  gate: typeof rendererGate,
+  frame: typeof wasmFrame = async () => undefined,
+): void {
   rendererGate = gate;
+  wasmFrame = frame;
 }
 
 /** What the page says of a directory of packages. */
@@ -317,10 +323,18 @@ export class IndexReader implements PackageIndex {
 
   /**
    * The renderer frame as the page opens it (D13, D88): the elements' own, whatever directory this
-   * is, served or inline.
+   * is, served or inline. The one that allows WebAssembly is the renderers switch's to give: a page that
+   * lets no package draw has none.
    */
-  async rendererFrameSource(): Promise<FrameSource> {
-    return frameSource("render", await releaseFrames());
+  async rendererFrameSource(policy?: "wasm"): Promise<FrameSource> {
+    if (policy === undefined) return frameSource("render", await releaseFrames());
+    const variant = await wasmFrame();
+    if (variant === undefined)
+      throw new PlaygroundError(
+        "sandbox-mismatch",
+        "no package's own renderer draws on this page: configure({ sandbox: { renderers } }) says which may",
+      );
+    return frameSource("render", await releaseFrames(), variant);
   }
 
   /**

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { frameVariant } from "../sandbox/network/page.ts";
 import { connectSrc } from "../sandbox/network/policy.ts";
+import { wasmFrame } from "../sandbox/renderers/page.ts";
 import { frameVariant as threads } from "../sandbox/threads/page.ts";
 import { policies } from "../sandbox/frame/policy.ts";
 import { configure } from "./config.ts";
@@ -129,6 +130,31 @@ describe("the frame for a network list (D105)", () => {
     expect(await frameSource("render", release(here, built), variant)).toEqual({
       url: `https://site.example/pg/${frames.render}`,
     });
+  });
+
+  it("never gives a worker the frame that lets a renderer compile WebAssembly (D273)", async () => {
+    page("https://site.example");
+    const wasm = "frame/renderers/wasm/0123456789ab.html";
+    configure({ sandbox: { renderers: "package" } });
+    const recorded = { frames, sandbox: { renderers: "package" } } as const;
+    const from = release(here, { ...recorded, rendererFrames: { wasm } });
+    expect(await frameSource("render", from, wasmFrame)).toEqual({
+      url: `https://site.example/pg/${wasm}`,
+    });
+    // Without the variant the renderer gets the default's document, and no worker gets this one.
+    expect(await frameSource("render", from)).toEqual({
+      url: `https://site.example/pg/${frames.render}`,
+    });
+    expect(await frameSource("wasm", from, wasmFrame)).toEqual({
+      url: `https://site.example/pg/${path}`,
+    });
+    const refused = async (index: Release["index"]) =>
+      expect(frameSource("render", release(here, index), wasmFrame)).rejects;
+    await (await refused(recorded)).toMatchObject({ code: "sandbox-mismatch" });
+    for (const odd of [frames.render, "frame/renderers/render/0123456789ab.html", "evil.html"])
+      await (await refused({ ...recorded, rendererFrames: { wasm: odd } })).toMatchObject({
+        code: "package-invalid",
+      });
   });
 
   it("refuses a network document outside frame/network/", async () => {

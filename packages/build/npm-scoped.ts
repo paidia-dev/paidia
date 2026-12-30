@@ -39,6 +39,7 @@ import {
 const SHARED = [
   "build/cli-table",
   "headers/index",
+  "sandbox/frame/draws-output",
   "sandbox/network/policy",
   "serve/index",
 ] as const;

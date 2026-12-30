@@ -25,11 +25,11 @@ export const ISOLATION_HEADERS: Readonly<Record<string, string>> = Object.freeze
 export const threadsBuild = Object.freeze<SwitchBuild<Threads>>({
   flag: Object.freeze({ choices: Object.freeze(["off"] as const) }),
   record: (value) => (value === "auto" ? undefined : value),
-  packageFrames: async (value, packages, target) => {
+  packageFrames: async (value, packages, { workersElsewhere, ...target }) => {
     const asks = packages.some((m) =>
       m.workers.some((w) => w.variants.some((v) => v.requires?.includes("threads"))),
     );
-    if (value === "off" || !asks) return undefined;
+    if (value === "off" || !asks || workersElsewhere) return undefined;
     const frames = await writeFrames("threads", target);
     return {
       listed: "isolatedFrames",

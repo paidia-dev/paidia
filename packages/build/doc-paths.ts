@@ -114,6 +114,8 @@ export const ELSEWHERE: Readonly<Record<string, string>> = {
   "cdn/mapped/chunks.json": "the loader's chunk list among them, pinned by hand (D88, D151)",
   "cdn/element/static.css": "the static view's sheet among them, pinned by hand (D88)",
   "dist/": "the npm package's tree for a bundler (packages/build/npm-dist.ts)",
+  "frame/renderers/wasm/":
+    "the frame for renderers that compile WebAssembly (packages/sandbox/renderers/build.ts)",
   "frame/network/": "the frames for a list of origins (packages/sandbox/network/build.ts)",
   "frame/threads/": "the isolated frames (packages/sandbox/threads/build.ts)",
   "_astro/": "Astro's own output",

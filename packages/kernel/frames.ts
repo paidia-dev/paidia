@@ -26,6 +26,10 @@
  * the threads switch's page side (`sandbox/threads/page.ts`) asks for the same way: served only,
  * since an inline frame has no header to isolate it.
  *
+ * A package's renderer that compiles WebAssembly draws in a document of its own too
+ * (`index.rendererFrames`, D273), which the renderers switch's page side
+ * (`sandbox/renderers/page.ts`) gives. Where that switch is off, nothing asks for it.
+ *
  * On a page that its site isolates whole, those are the only frames opened (D109 row 25): an inline
  * frame inherits the page's isolation, and a served one has it where a host adds the site's headers, so
  * Firefox and WebKit would give every program in it shared memory.
@@ -45,7 +49,7 @@ export type FrameSource = { url: string } | { srcdoc: string };
 /** The elements' own frame documents: the index of the page's default base, and its URL. */
 export interface Release {
   /** What it lists of frames, and the sandbox its build recorded (D105). */
-  index: Pick<DirectoryIndex, "frames" | "isolatedFrames" | "sandbox">;
+  index: Pick<DirectoryIndex, "frames" | "isolatedFrames" | "rendererFrames" | "sandbox">;
   /** The URL of that `index.json`. */
   root: URL;
 }
@@ -92,13 +96,15 @@ export function checkIndexSandbox(index: Release["index"], served: boolean): voi
  * default document becomes one.
  */
 export interface FrameVariant {
-  directory: string;
-  /** Where the index lists the variant's document of a worker policy. */
+  readonly directory: string;
+  /** Set for a document that draws renderers' output, not one of workers: the directory of it in `directory`. */
+  readonly renders?: "wasm";
+  /** Where the index lists the variant's document: of a worker policy, or its one that draws. */
   listed(index: Release["index"], kind: Exclude<FrameKind, "render">): string | undefined;
   /** The documents are made to share memory: they open on a page isolated whole too. */
   readonly isolated?: true;
   /** What the missing document asks the site to build. */
-  missing: string;
+  readonly missing: string;
   /** The inline frame's text for the variant, from the default document's. */
   text(html: string, kind: Exclude<FrameKind, "render">): string;
 }
@@ -111,7 +117,7 @@ const framePath = (directory?: string): RegExp =>
 
 /**
  * The source for `kind` from the elements' release: the default's document, or with a
- * `variant` (a switch's, only for a worker policy) the one the build made for the page's value.
+ * `variant` (a switch's, for a worker policy or for `render`) the one the build made for the page's value.
  * Every frame the kernel opens asks here first.
  */
 export async function frameSource(
@@ -121,7 +127,8 @@ export async function frameSource(
 ): Promise<FrameSource> {
   const { index, root } = release;
   const { frames, frameDocument } = frameSettings();
-  const made = kind !== "render" ? variant : undefined;
+  // Workers' variant never changes the frame that draws, nor the other way round.
+  const made = (kind === "render") === (variant?.renders !== undefined) ? variant : undefined;
   if (globalThis.crossOriginIsolated && made?.isolated !== true)
     throw new PlaygroundError(
       "frame-policy",
@@ -134,10 +141,11 @@ export async function frameSource(
         "sandbox-mismatch",
         `the directory has no frame for ${made?.missing}`,
       );
-    if (framePath(made?.directory).exec(own)?.[1] !== kind)
+    const last = made?.renders ?? kind;
+    if (framePath(made?.directory).exec(own)?.[1] !== last)
       throw new PlaygroundError(
         "package-invalid",
-        `${root.href} names ${JSON.stringify(own)} as the ${kind} frame document: a frame document is frame/${made ? `${made.directory}/` : ""}${kind}/<hash>.html of the built directory`,
+        `${root.href} names ${JSON.stringify(own)} as the ${kind} frame document: a frame document is frame/${made ? `${made.directory}/` : ""}${last}/<hash>.html of the built directory`,
         { url: root.href },
       );
     return own;

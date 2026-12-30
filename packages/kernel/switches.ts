@@ -23,6 +23,7 @@ import { needsHook, type SwitchValues, switchValue } from "../sandbox/rules.ts";
 import type {
   Autorun,
   CanvasFrame,
+  FrameVariant,
   Hook,
   HookHosts,
   Launcher,
@@ -167,7 +168,12 @@ export const rendererHooks = (): Promise<PageHooks> => ask("renderer", undefined
 
 /** Whether the page lets a site package's own renderers run. */
 export async function rendererAllowed(id: string): Promise<boolean> {
-  return (await rendererHooks()).renderer?.(id) === true;
+  return (await rendererHooks()).renderer?.allows(id) === true;
+}
+
+/** The frame for a package's renderer that compiles WebAssembly (D273); none where no package's own renderer runs. */
+export async function wasmRendererFrame(): Promise<FrameVariant | undefined> {
+  return (await rendererHooks()).renderer?.wasmFrame();
 }
 
 /** How Markdown is shown as text, when a switch says so (D122); none when it is made into nodes. */

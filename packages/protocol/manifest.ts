@@ -569,6 +569,8 @@ const written = refine(
         object({
           kind: ownKind,
           module: packagePath,
+          /** `"wasm"`: the module compiles WebAssembly, so it is drawn in a frame that allows it (D273). */
+          policy: optional(literal("wasm")),
           /** sha256 of the module, hex: the host checks it before use (D51). */
           hash: optional(string({ pattern: /^[0-9a-f]{64}$/ })),
         }),

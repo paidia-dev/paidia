@@ -188,7 +188,8 @@ export interface OwnRenderer {
 
 /** What draws the item: a package's renderer, the built-in one of `text/html` (D202), or another of ours. */
 type Renderer =
-  | { module: Blob; data: unknown }
+  /** `policy`: the manifest's, for a module that compiles WebAssembly (D273). */
+  | { module: Blob; data: unknown; policy?: "wasm" | undefined }
   | OwnRenderer
   | {
       module: "built-in";
@@ -197,6 +198,10 @@ type Renderer =
       /** What the drawn page says of itself, whenever that changes. */
       onPage?: (facts: PageFacts) => void;
     };
+
+/** What the frame of a package's renderer allows besides, if anything. */
+const wasmOf = (renderer: Renderer): "wasm" | undefined =>
+  "policy" in renderer ? renderer.policy : undefined;
 
 /** What `drawInFrame` and `renderInFrame` both take. */
 interface Common {
@@ -227,7 +232,7 @@ export function drawInFrame(
   let closed = false;
   let latest: Links = { linked: [], marked: [] };
   const ready = async () => {
-    const frame = await packages.rendererFrameSource();
+    const frame = await packages.rendererFrameSource(wasmOf(rest.renderer));
     const fill = await documentOf(frame);
     if (closed) return;
     drawn = renderInFrame({ ...rest, ...fill });
@@ -395,9 +400,10 @@ function renderInFrame(options: Common & FrameDocument): Drawing {
   const onWindow = (event: MessageEvent) => {
     if (port || event.source !== iframe.contentWindow || !is(listening, event.data)) return;
     // A renderer frame under another policy than its own gets nothing to draw (D105).
-    if (!policyMatches("render", event.data.policy)) {
+    const kind = wasmOf(options.renderer) === "wasm" ? "render-wasm" : "render";
+    if (!policyMatches(kind, event.data.policy)) {
       console.error(
-        `the renderer frame reports the policy "${event.data.policy.slice(0, 300)}", expected "${expectedPolicy("render")}" (its script hash apart): nothing is drawn in it`,
+        `the renderer frame reports the policy "${event.data.policy.slice(0, 300)}", expected "${expectedPolicy(kind)}" (its script hash apart): nothing is drawn in it`,
       );
       remove();
       options.onRemoved?.();

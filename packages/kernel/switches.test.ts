@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { wasmFrame as frame } from "../sandbox/renderers/page.ts";
 import { SWITCHES } from "../sandbox/index.ts";
 import type { Switch } from "../sandbox/switch.ts";
 import { configure } from "./config.ts";
@@ -54,7 +55,12 @@ describe("the page's side of the switches (D119)", () => {
     configure({ sandbox: { renderers: ["twin"] } });
     const list = (SWITCHES as readonly Switch<unknown>[]).map((s) =>
       s.rules.hook === "renderer"
-        ? { ...s, load: async () => ({ page: () => ({ renderer: () => false }) }) }
+        ? {
+            ...s,
+            load: async () => ({
+              page: () => ({ renderer: { allows: () => false, wasmFrame: () => frame } }),
+            }),
+          }
         : s,
     );
     await networkHooks(host, list);

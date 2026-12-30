@@ -521,6 +521,61 @@ describe("a package whose workers run only on a remote (D162)", () => {
   });
 });
 
+describe("a package whose renderer compiles WebAssembly (D273)", () => {
+  const RENDERERS = "Connection-Allowlist";
+  const build = async (policy: "wasm" | undefined, sandbox: Pick<SiteOptions, "renderers">) => {
+    const out = await echoDirectory({
+      packages: [
+        await echoPackage((source) => {
+          for (const renderer of source.renderers ?? []) if (policy) renderer.policy = policy;
+        }),
+      ],
+      ...sandbox,
+    });
+    const json = async (name: string) => JSON.parse(await readFile(join(out, name), "utf8"));
+    return {
+      out,
+      index: await json("index.json"),
+      data: validateHeadersData(await json("headers.json")),
+    };
+  };
+
+  it("gets a frame document of its own where the site lets it draw, and the default's stay", async () => {
+    const { out, index, data } = await build("wasm", { renderers: ["echo"] });
+    const path = index.rendererFrames.wasm as string;
+    expect(path).toMatch(/^frame\/renderers\/wasm\/[0-9a-f]{12}\.html$/);
+    const [own, usual] = await Promise.all(
+      [path, index.frames.render].map((p) => readFile(join(out, p), "utf8")),
+    );
+    expect(own?.replace(" 'wasm-unsafe-eval'", "")).toBe(usual);
+    const rules = rulesFor(data, { base: "/" });
+    const headers = headersAt(`/${path}`, rules);
+    const plain = headersAt(`/${index.frames.render}`, rules);
+    expect(headers[RENDERERS]).toBe("()");
+    expect(headers["Content-Security-Policy"]?.replace(" 'wasm-unsafe-eval'", "")).toBe(
+      plain["Content-Security-Policy"],
+    );
+    await writeFile(join(out, "_headers"), renderFor("cloudflare", data, { base: "/" }));
+    expect((await verifySite(out, { base: "/" })).filter((f) => !f.ok)).toEqual([]);
+    // Another document in its place is found.
+    await writeFile(join(out, path), usual ?? "");
+    const failed = (await verifySite(out, { base: "/" })).filter((f) => !f.ok);
+    expect(failed.map((f) => f.message).join("\n")).toMatch(/not the render-wasm frame's/);
+  });
+
+  it("gets none at the default, where the site lets another package draw, or without that policy", async () => {
+    for (const [policy, sandbox] of [
+      ["wasm", {}],
+      ["wasm", { renderers: ["other"] }],
+      [undefined, { renderers: "package" }],
+    ] as const) {
+      const { out, index } = await build(policy, sandbox);
+      expect(index.rendererFrames).toBeUndefined();
+      expect(await readdir(join(out, "frame"))).toEqual(["eval", "plain", "render", "wasm"]);
+    }
+  });
+});
+
 describe("a package with a variant that needs threads (D160)", () => {
   /** A directory of echo, whose first variant needs threads when `threaded`. */
   const build = async (threaded: boolean, options: Partial<SiteOptions> = {}) => {

@@ -1,9 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { expectedPolicy, type FrameKind, policies, policyMatches, renderPolicy } from "./policy.ts";
+import {
+  expectedPolicy,
+  policies,
+  policyMatches,
+  type PolicyKind,
+  renderPolicy,
+} from "./policy.ts";
+import { withWasm } from "../renderers/policy.ts";
 
-const KINDS: FrameKind[] = ["wasm", "eval", "plain", "render"];
-const metaOf = (kind: FrameKind, hash: string) =>
-  kind === "render" ? renderPolicy(hash).meta : policies(hash)[kind].meta;
+const KINDS: PolicyKind[] = ["wasm", "eval", "plain", "render", "render-wasm"];
+const metaOf = (kind: PolicyKind, hash: string) =>
+  kind === "render" || kind === "render-wasm"
+    ? renderPolicy(hash, kind === "render-wasm").meta
+    : policies(hash)[kind].meta;
 
 describe("the policy a frame reports (D105)", () => {
   it.each(KINDS)("%s: accepts its own policy under any script hash", (kind) => {
@@ -39,6 +48,17 @@ describe("the policy a frame reports (D105)", () => {
       expect(policy).toContain("default-src 'none'");
       expect(policy).not.toMatch(/connect-src|\*/);
       expect(policy.includes("'unsafe-eval'")).toBe(kind === "eval");
+      expect(policy.includes("'wasm-unsafe-eval'")).toBe(kind !== "plain" && kind !== "render");
     }
+  });
+
+  it("makes the frame for a renderer's WebAssembly from the default document, which differs in that word alone (D273)", () => {
+    const html = (policy: string) =>
+      `<meta http-equiv="Content-Security-Policy" content="${policy}"><script>1</script>`;
+    const made = withWasm(html(metaOf("render", "a+b/c=")));
+    expect(made).toBe(html(metaOf("render-wasm", "a+b/c=")));
+    expect(made.replace(" 'wasm-unsafe-eval'", "")).toBe(html(metaOf("render", "a+b/c=")));
+    for (const other of [html(metaOf("plain", "abc")), made, "<head></head>"])
+      expect(() => withWasm(other)).toThrow(/not the renderer frame's policy/);
   });
 });

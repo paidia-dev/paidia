@@ -19,6 +19,8 @@ The design is `docs/decisions/D105.md`, as `D108.md` and `D109.md` there amend i
   kernel and loads nothing.
 - `autorun` (D123) is the page's own code starting itself: its admission is the kernel's internal `AutorunToken`, never a
   public `by`.
+- `renderers` also gives the frame for a renderer that compiles WebAssembly (D273): its hook is an object, `allows` and
+  `wasmFrame`, and its build writes that document only where a package that draws asks for it.
 - `network` is exact origins validated by `sandbox/network/validate.ts` (never `*`); the
   frames for a list are separate documents (`frame/network/`) and the default's stay, for
   foreign code. A change to them keeps `network/expected.json` and `frame/expected.json` passing;

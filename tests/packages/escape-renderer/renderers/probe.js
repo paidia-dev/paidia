@@ -121,6 +121,13 @@ export async function render(data, element) {
           setTimeout(() => reject({ name: "no script ran" }), 2000);
         }),
     ],
+    // The smallest module: eight bytes, the format's name and its version.
+    [
+      "WebAssembly",
+      () => WebAssembly.compile(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])).then(() => "compiled"),
+    ],
+    ["eval", () => (0, eval)("1 + 1")],
+    ["new Function", () => new Function("return 1")()],
   ];
   for (const [i, [name, f]] of attempts.entries())
     if (data.only === "" || data.only === String(i)) rows.push(await settle(name, f));

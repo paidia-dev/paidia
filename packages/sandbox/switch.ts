@@ -144,6 +144,14 @@ export interface CanvasFrame {
   read(said: unknown): CanvasSaid | undefined;
 }
 
+/** The renderers switch's answer to the package index (D109 row 12, D273). */
+export interface RendererHook {
+  /** Whether a site package's own renderers run (never asked of a foreign package). */
+  allows(packageId: string): boolean;
+  /** The frame for such a renderer that compiles WebAssembly. */
+  wasmFrame(): FrameVariant;
+}
+
 /**
  * What a switch's `page.ts` hands the kernel. Each hook is a function, or an object whose own
  * members are functions: an answer with anything else for its switch's hook is a failed load.
@@ -155,8 +163,8 @@ export interface PageHooks {
   autorun?: Autorun;
   /** Replaces how this page's worker frames are opened: `inner` is the default's way. */
   launcher?(inner: FrameOpener): FrameOpener;
-  /** Whether a site package's own renderers run (never asked of a foreign package). */
-  renderer?(packageId: string): boolean;
+  /** Which packages' own renderers run, and where (the renderers switch). */
+  renderer?: RendererHook;
   /**
    * Opens a frame whose workers share memory, for a variant that needs threads (the threads
    * switch, D160); rejects, saying why, where none does. Never asked for foreign code.
@@ -230,7 +238,10 @@ export interface Switch<S, H extends Hook = Hook> {
 export interface FrameTarget {
   /** The directory the paths are in. */
   readonly out: string;
-  readonly frames: Readonly<Record<Policy, { path: string }>>;
+  /** The renderer's document, `render`, is there where a whole directory is built. */
+  readonly frames: Readonly<Record<Policy, { path: string }>> & {
+    readonly render?: { path: string };
+  };
   /** What every frame's path starts with: `frame/` in a built directory, nothing in a copy of it. */
   readonly prefix: string;
 }
@@ -245,10 +256,14 @@ export interface BuiltFrame {
 }
 
 /** The frame documents a switch made for a directory's packages, and the key of `index.json` that lists them. */
-export interface PackageFrames {
-  readonly listed: "isolatedFrames";
-  readonly frames: Readonly<Record<Policy, BuiltFrame>>;
-}
+export type PackageFrames =
+  /** For the workers of variants that need threads (D160). */
+  | { readonly listed: "isolatedFrames"; readonly frames: Readonly<Record<Policy, BuiltFrame>> }
+  /** For renderers, by the policy they ask for (D273). */
+  | { readonly listed: "rendererFrames"; readonly frames: { readonly wasm: BuiltFrame } };
+
+/** What of a manifest says that its package needs a frame document of its own. */
+export type NeedsFrames = Pick<Manifest, "id" | "workers" | "renderers">;
 
 /** A switch's `build.ts`: what `paidia site` does with a value. Node only. */
 export interface SwitchBuild<S> {
@@ -266,11 +281,15 @@ export interface SwitchBuild<S> {
   record(value: S): unknown;
   /** Writes a frame document per worker policy for the value: its path, and the policy its header carries. */
   frames?(value: S, at: FrameTarget): Promise<Record<Policy, BuiltFrame>>;
-  /** Writes the frame documents that some of the directory's packages need at the value, the default too; none when none does. */
+  /**
+   * Writes the frame documents that some of the directory's packages need at the value, the default too;
+   * none when none does. `workersElsewhere`: another switch's value has worker frames of its own, which every
+   * worker of the page runs in.
+   */
   packageFrames?(
     value: S,
-    packages: readonly Pick<Manifest, "workers">[],
-    at: FrameTarget,
+    packages: readonly NeedsFrames[],
+    at: FrameTarget & { readonly workersElsewhere: boolean },
   ): Promise<PackageFrames | undefined>;
   /** What the author of a site with this value and this package should know, if anything. */
   note?(manifest: Pick<Manifest, "id" | "renderers">, value: S): string | undefined;

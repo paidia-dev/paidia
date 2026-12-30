@@ -78,6 +78,8 @@ no line here changes by itself.
   (`tests/sandbox-renderer.spec.ts`). The renderer frame removes the WebRTC constructors
   before its module runs; the renderer runs in a frame nested in the renderer document, whose
   policy refuses every navigation of it; the built-in `text/html` renderer drops `<link>`. A new channel found there gets a row in that spec first.
+- **WebAssembly in a renderer (D273)** is only in `frame/renderers/wasm/`: written for a package whose renderer declares
+  `policy: "wasm"` and that the site lets draw, opened for that renderer alone. The default's renderer frame never allows it.
 
 ## What crosses between page and frame
 

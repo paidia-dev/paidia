@@ -9,7 +9,7 @@
  */
 import type { Finding } from "../protocol/finding.ts";
 import { own } from "../protocol/freeze.ts";
-import type { Manifest, Policy } from "../protocol/manifest.ts";
+import type { Manifest } from "../protocol/manifest.ts";
 import { autorunBuild } from "./autorun/build.ts";
 import { autorun } from "./autorun/validate.ts";
 import { canvasBuild } from "./canvas/build.ts";
@@ -25,6 +25,7 @@ import { type AnyRules, RULES, type SwitchValues, switchValue } from "./rules.ts
 import type {
   BuiltFrame,
   FrameTarget,
+  NeedsFrames,
   PackageFrames,
   SwitchBuild,
   SwitchRules,
@@ -151,29 +152,36 @@ export async function buildSwitches(
 
 /** The frame documents made because a package of the directory needs them: what `index.json` lists of them, and their headers. */
 export interface BuiltForPackages {
-  readonly listed: { [K in PackageFrames["listed"]]?: Record<Policy, string> };
+  readonly listed: {
+    [K in PackageFrames["listed"]]?: Record<
+      keyof Extract<PackageFrames, { listed: K }>["frames"],
+      string
+    >;
+  };
   readonly headers: FrameHeaders;
 }
 
-/** Writes the frame documents that the directory's packages need at these values, beside the default's (D160). */
+/** Writes the frame documents that the directory's packages need at these values, beside the default's (D160, D273). */
 export async function buildForPackages(
   from: SwitchValues,
-  packages: readonly Pick<Manifest, "workers">[],
+  packages: readonly NeedsFrames[],
   target: FrameTarget,
   tools: AnyTools = TOOLS,
 ): Promise<BuiltForPackages> {
-  const listed: BuiltForPackages["listed"] = {};
+  const listed: Record<string, Record<string, string>> = {};
   const headers: FrameHeaders = {};
-  // Where a switch's value has worker frames of its own, no page opens these (`isolationRefused`).
-  if (tools.some(({ rules, build }) => build.frames && rules.loads(switchValue(from, rules))))
-    return { listed, headers };
+  // A page opens no other worker frame beside a switch's own (`isolationRefused`).
+  const workersElsewhere = tools.some(
+    ({ rules, build }) => build.frames && rules.loads(switchValue(from, rules)),
+  );
   for (const { rules, build } of tools) {
-    const made = await build.packageFrames?.(switchValue(from, rules), packages, target);
+    const at = { ...target, workersElsewhere };
+    const made = await build.packageFrames?.(switchValue(from, rules), packages, at);
     if (!made) continue;
-    listed[made.listed] = pathsOf(made.frames) as Record<Policy, string>;
+    listed[made.listed] = pathsOf(made.frames);
     addHeaders(headers, rules.id, made.frames);
   }
-  return { listed, headers };
+  return { listed: listed as BuiltForPackages["listed"], headers };
 }
 
 /** What the author of a site with these values should know of a package. */

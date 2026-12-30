@@ -127,6 +127,7 @@
           # What it shares with the core, copied into its `shared/`.
           ../packages/build/cli-table.ts
           (lib.fileset.difference ../packages/headers tests)
+          ../packages/sandbox/frame/draws-output.ts
           ../packages/sandbox/network/policy.ts
           (lib.fileset.difference ../packages/serve tests)
           ../tsconfig.npm-remote.json

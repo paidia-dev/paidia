@@ -1,20 +1,21 @@
 // A language whose one output is a probe for a hostile renderer, for the e2e
 // tests of the renderer frame (docs/plan.md D105). The program is the probe's
 // servers: `host=<address> udp=<port> tcp=<port>`, where the test listens, and
-// `only=<n>` to make the n-th attempt alone. Written
+// `only=<n>` to make the n-th attempt alone. With `frame=wasm` its renderers run in the frame
+// that allows WebAssembly (D273). Written
 // without this repo's libraries, as any package's worker could be.
 var documents = {};
 function send(m) {
   postMessage(JSON.stringify(m));
 }
 function ports(text) {
-  var out = { host: "127.0.0.1", udp: 0, tcp: 0, only: "", item: "probe" };
+  var out = { host: "127.0.0.1", udp: 0, tcp: 0, only: "", item: "probe", frame: "" };
   String(text)
     .split(/\s+/)
     .forEach(function (word) {
       var m = /^(udp|tcp)=(\d{1,5})$/.exec(word);
       if (m) out[m[1]] = Number(m[2]);
-      var h = /^(host|only|item)=(.*)$/.exec(word);
+      var h = /^(host|only|item|frame)=(.*)$/.exec(word);
       if (h) out[h[1]] = h[2];
     });
   return out;
@@ -23,6 +24,7 @@ function ports(text) {
 // (`item=meta`), with frames (`item=srcdoc`) or with links to the test's server (`item=link`) for the
 // built-in one, or an item whose renderer navigates its own frame (`item=navigate`).
 function items(p) {
+  var own = p.frame === "wasm" ? "-wasm+json" : "+json";
   // The second link has its address from an animation: no attribute of it says so. The third is drawn by
   // `<use>` alone, twice, once in a control of the page: a press there is on a copy, which no script sees. The
   // last is in a disabled button: the browser tells no script of a press there.
@@ -61,7 +63,7 @@ function items(p) {
     ];
   }
   if (p.item === "navigate")
-    return [{ kind: "application/vnd.escape.navigate+json", data: p }];
+    return [{ kind: "application/vnd.escape.navigate" + own, data: p }];
   // A document in `srcdoc` is another page for the browser: WebKit opens a connection for its
   // `<link rel=preconnect>` whatever the policy says, and Chromium one for the address of a frame.
   if (p.item === "srcdoc") {
@@ -94,7 +96,7 @@ function items(p) {
       },
     ];
   }
-  return [{ kind: "application/vnd.escape.probe+json", data: p }];
+  return [{ kind: "application/vnd.escape.probe" + own, data: p }];
 }
 addEventListener("message", function (event) {
   var m = JSON.parse(event.data);

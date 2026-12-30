@@ -116,7 +116,8 @@ import {
   validate,
   validateIndex,
 } from "../protocol/index.ts";
-import { FRAME_HEADERS, type FrameKind, policyMatches } from "../sandbox/frame/policy.ts";
+import { drawsOutput } from "../sandbox/frame/draws-output.ts";
+import { FRAME_HEADERS, policyMatches, type PolicyKind } from "../sandbox/frame/policy.ts";
 import { connectSrc } from "../sandbox/network/policy.ts";
 import { connectProblem } from "../sandbox/network/verify.ts";
 import { findingsOf, summaryOf } from "../sandbox/node.ts";
@@ -690,8 +691,8 @@ const sizesCheck: Check = async ({ site, host }) => {
 
 /**
  * Every frame document `index.json` lists: the default ones by policy, the ones made for variants
- * that need threads (D160) and the ones made for the recorded network list, whose policy is its
- * directory under `frame/`: `threads/wasm`, `network/wasm`.
+ * that need threads (D160), the one for renderers that compile WebAssembly (D273) and the ones made for the
+ * recorded network list, whose policy is its directory under `frame/`: `threads/wasm`, `renderers/wasm`, `network/wasm`.
  */
 function listedFrames(
   index: DirectoryIndex,
@@ -703,6 +704,11 @@ function listedFrames(
       path,
       network: false,
       isolated: true as const,
+    })),
+    ...Object.entries(index.rendererFrames ?? {}).map(([kind, path]) => ({
+      policy: `renderers/${kind}`,
+      path,
+      network: false,
     })),
     ...Object.entries(index.sandbox?.frames ?? {}).map(([kind, path]) => ({
       policy: `network/${kind}`,
@@ -853,6 +859,7 @@ const framesCheck: Check = async ({ dir, index }) => {
         `${[
           "four frame documents",
           ...(index.isolatedFrames ? ["three for variants that need threads"] : []),
+          ...(index.rendererFrames ? ["one for renderers that compile WebAssembly"] : []),
           ...(index.sandbox?.frames ? ["three for the network list"] : []),
         ].join(" and ")}, one directory each`,
       ),
@@ -924,7 +931,10 @@ const frameReleaseCheck: Check = async ({ dir, index }) => {
   for (const { policy, path, network: listed } of listedFrames(index)) {
     const bytes = await readFile(join(dir, path)).catch(() => undefined);
     if (bytes === undefined) continue; // framesCheck says so
-    const kind = policy.replace(/^(?:network|threads)\//, "") as FrameKind;
+    const draws = drawsOutput(policy);
+    const kind = policy
+      .replace(/^(?:network|threads)\//, "")
+      .replace("renderers/", "render-") as PolicyKind;
     const html = bytes.toString("utf8");
     const problems: string[] = [];
     const both = createHash("sha256").update(bytes).update(FRAME_HEADERS);
@@ -938,7 +948,7 @@ const frameReleaseCheck: Check = async ({ dir, index }) => {
     if (blocks.length !== 1 || (html.match(/<script/gi) ?? []).length !== 1 || script === undefined)
       problems.push("it holds other than one inline script");
     else {
-      const group = kind === "render" ? "render" : "worker";
+      const group = draws ? "render" : "worker";
       const other = scripts.get(group);
       if (other === undefined) scripts.set(group, script);
       else if (other !== script)
@@ -958,12 +968,12 @@ const frameReleaseCheck: Check = async ({ dir, index }) => {
         .matchAll(/<([a-zA-Z][^\s>/]*)/g),
     ].map((m) => (m[1] ?? "").toLowerCase());
     if (
-      kind === "render" &&
+      draws &&
       ((html.match(NESTED) ?? []).length !== 1 || tags.filter((t) => t === "iframe").length !== 1)
     )
       problems.push('it holds other than one <iframe sandbox="allow-scripts">');
     const extra = [
-      ...new Set(tags.filter((t) => !FRAME_TAGS.has(t) && !(kind === "render" && t === "iframe"))),
+      ...new Set(tags.filter((t) => !FRAME_TAGS.has(t) && !(draws && t === "iframe"))),
     ];
     if (extra.length > 0) problems.push(`it holds <${extra.join(">, <")}>`);
     if (problems.length > 0)
@@ -1149,7 +1159,7 @@ const ISOLATED_GUARDED: readonly string[] = [...GUARDED, "Cross-Origin-Resource-
 function guardedAt(host: Host, policy: string, isolated = false): readonly string[] {
   if (host === "none") return GUARDED;
   if (isolated) return ISOLATED_GUARDED;
-  return policy === "render" ? RENDER_GUARDED : GUARDED;
+  return drawsOutput(policy) ? RENDER_GUARDED : GUARDED;
 }
 
 /** The framed embed's page, as a finding names it. */

@@ -49,6 +49,13 @@ describe("a package's renderer under sandbox.renderers (D109 row 12, D115)", () 
     expect(await packages().renderer(other, "x/y")).toBe(undefined);
   });
 
+  it("has a frame that allows WebAssembly only where the switch lets a package draw (D273)", async () => {
+    await expect(packages().rendererFrameSource("wasm")).rejects.toMatchObject({
+      code: "sandbox-mismatch",
+      message: expect.stringMatching(/no package's own renderer draws on this page/),
+    });
+  });
+
   it('is never fetched for a foreign package, whatever "package" says', async () => {
     const fetched = vi.fn(async () => new Response(module));
     vi.stubGlobal("fetch", fetched);

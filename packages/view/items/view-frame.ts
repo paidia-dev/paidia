@@ -69,14 +69,18 @@ const view: ItemViewFactory = (host, _first, ctx): ItemView => {
     }
     // The renderer's module, if the page has one for this kind. Foreign code's items reach no
     // package's renderer, whatever `renderers` says (D105, D109).
-    const module = c.foreign
+    const renderer = c.foreign
       ? undefined
       : await c.packages
           .language(c.language ?? "")
-          .then((entry) => c.packages.renderer(entry, item.kind))
+          .then(async (entry) => {
+            const module = await c.packages.renderer(entry, item.kind);
+            const { policy } = entry.manifest.renderers?.find((r) => r.kind === item.kind) ?? {};
+            return module && { module, data: item.data, policy };
+          })
           .catch(() => undefined);
     if (destroyed || key !== mine) return;
-    if (!module) {
+    if (!renderer) {
       say(item, c.translator()("needsRenderer", { kind: item.kind }));
       return;
     }
@@ -84,7 +88,7 @@ const view: ItemViewFactory = (host, _first, ctx): ItemView => {
     drawing = drawInFrame({
       container: box,
       packages: c.packages,
-      renderer: { module, data: item.data },
+      renderer,
       title: c.title || t("outputsLabel"),
       // The frame's own words are in the view's language; a switch draws it again.
       texts: { couldNotDraw: t("couldNotDraw"), lang: t.lang, dir: t.dir },

@@ -11,6 +11,9 @@ import type { Policy } from "../../protocol/manifest.ts";
 /** What a page asks for: a worker policy, or the renderer frame (D13). */
 export type FrameKind = Policy | "render";
 
+/** The kinds of policy that a frame document has: the page's, and the renderer frame's that allows WebAssembly (D273). */
+export type PolicyKind = FrameKind | "render-wasm";
+
 /**
  * What the headers of every frame document come to, as a short hash. A browser keeps a frame document for a year, together
  * with the headers it came with, so a document's name is the hash of its text and this: a change of a header gives each
@@ -54,11 +57,13 @@ export function policies(
  * back to `script-src`'s `blob:`); nothing over the network, no eval, no
  * WebAssembly. `default-src 'none'` is also the frame's `frame-src`: it refuses
  * every navigation of the nested frame the renderer runs in (`frame/render.ts`).
+ * With `wasm` it may compile WebAssembly too, and nothing else changes: the frame for a
+ * package's renderer that asks for it, on a site that lets the package draw (D273).
  */
-export function renderPolicy(scriptHash: string): { meta: string; header: string } {
+export function renderPolicy(scriptHash: string, wasm = false): { meta: string; header: string } {
   const meta = [
     "default-src 'none'",
-    `script-src 'sha256-${scriptHash}' blob:`,
+    `script-src 'sha256-${scriptHash}' blob:${wasm ? " 'wasm-unsafe-eval'" : ""}`,
     "style-src 'unsafe-inline'",
     "img-src data: blob:",
     "font-src data:",
@@ -73,8 +78,10 @@ export function renderPolicy(scriptHash: string): { meta: string; header: string
  * The meta policy a frame of this kind must report, its script hash left out. Only worker
  * frames take extra directives: the renderer frame never reaches the network.
  */
-export function expectedPolicy(kind: FrameKind, extra: readonly string[] = []): string {
-  return (kind === "render" ? renderPolicy("HASH") : policies("HASH", { extra })[kind]).meta;
+export function expectedPolicy(kind: PolicyKind, extra: readonly string[] = []): string {
+  if (kind === "render" || kind === "render-wasm")
+    return renderPolicy("HASH", kind === "render-wasm").meta;
+  return policies("HASH", { extra })[kind].meta;
 }
 
 /**
@@ -82,7 +89,7 @@ export function expectedPolicy(kind: FrameKind, extra: readonly string[] = []): 
  * `kind` (and `extra`), apart from the script's hash (one hash, in `script-src`).
  */
 export function policyMatches(
-  kind: FrameKind,
+  kind: PolicyKind,
   reported: string,
   extra: readonly string[] = [],
 ): boolean {

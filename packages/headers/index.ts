@@ -71,6 +71,7 @@ import {
   string,
   validate,
 } from "../protocol/schema.ts";
+import { drawsOutput } from "../sandbox/frame/draws-output.ts";
 import { withPageConnect } from "../sandbox/network/policy.ts";
 
 export interface Rule {
@@ -258,13 +259,13 @@ export function headersData(options: DataOptions): HeadersData {
         "Content-Security-Policy",
         ...detach,
         ...ISOLATING,
-        ...(policy === "render" ? Object.keys(NO_CONNECTION) : []),
+        ...(drawsOutput(policy) ? Object.keys(NO_CONNECTION) : []),
       ],
       set: {
         ...common,
         "Content-Security-Policy": frame.header,
         "Permissions-Policy": PERMISSIONS_POLICY,
-        ...(policy === "render" ? NO_CONNECTION : {}),
+        ...(drawsOutput(policy) ? NO_CONNECTION : {}),
         "Cache-Control": IMMUTABLE,
         ...frame.headers,
       },

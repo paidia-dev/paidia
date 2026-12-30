@@ -496,6 +496,9 @@ With `"package"`, or the ids of packages, those renderers run. Build with the sa
   `location` that a renderer sets and a link that the reader presses in `text/html` (with any button, or a key) send no request, whatever
   the page's policy, at the default and with `renderers` lowered. Where the host sends no headers, a navigation that a package's own
   renderer begins still opens a connection in Chrome ([Residual risks](#residual-risks)).
+- **WebAssembly.** The default's renderer frame compiles none. For a package that asks for it and that you let draw, `paidia site` writes a
+  second document, `frame/renderers/wasm/`, which allows it and nothing else: still no network, no eval and no worker. No other renderer and
+  no worker gets that frame.
 - The page removes a renderer frame that loads a second document, and shows the item's text alternative.
 
 **The built-in renderer** takes out `<script>`, `<link>`, `<meta>`, `<base>`, the document in an `<iframe srcdoc>`, and every address that a

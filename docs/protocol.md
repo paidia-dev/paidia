@@ -216,7 +216,8 @@ tool of your own, or want to know how a large file travels.
 - **Every path in `index.json`** is relative and stays inside its directory: no scheme, no leading `/`, no `.` or `..`
   segment. A host refuses an index with another.
 - **Frames:** a host opens only its own elements' frame documents, never the `frames` of a package's index.
-  `isolatedFrames` lists the documents for variants that need threads, when a package of the directory has one.
+  `isolatedFrames` lists the documents for variants that need threads, when a package of the directory has one, and
+  `rendererFrames` the one for renderers that compile WebAssembly (§5.4), when the site lets such a package draw.
 
 A package's entry in `index.json` may carry:
 
@@ -336,7 +337,7 @@ These are optional:
 | `readsSettings?` | `true`: the language server looks at what the outputs' options and parameters are set to, which the host then tells it with the document ([§4.2](#what-the-outputs-are-set-to)) |
 | `groups?` | outputs that a page shows together under one name, one below the other: `{ id, title, shows }[]`, at most 8 (§5.1). A group's `id` is no output's, and no id in `replaces` or `retired` |
 | `retired?` | ids of outputs that are gone: a host that holds stored results drops those of these outputs (§5.1, `replaces`) |
-| `renderers?` | `{ kind, module, hash? }` for each kind of your own (§5.4) |
+| `renderers?` | `{ kind, module, policy?, hash? }` for each kind of your own (§5.4) |
 | `project?` | what a reader downloads as the project ([below](#project)) |
 | `l10n?` | the package's titles in other languages ([below](#l10n)) |
 
@@ -2510,7 +2511,11 @@ export function render(data: unknown, element: HTMLElement, host: {
 ```
 
 - **Where it runs:** in a sandboxed frame of its own, separate from your workers. That frame has no network, no
-  eval and no WebAssembly, and allows inline styles. Nothing needs clearing up: the frame goes as a whole.
+  eval and no workers, and allows inline styles. Nothing needs clearing up: the frame goes as a whole.
+- **When it runs:** only on a site that lets your package draw ([sandbox.md](sandbox.md#renderers)). Give each item a `text`, which
+  every other site shows in its place.
+- **WebAssembly:** declare `policy: "wasm"` beside the `module`, and your module may compile it. The frame has no network, so the
+  module holds the bytes itself, for example as base64.
 - **Its size:** as wide as the output and as high as your document, up to 4000 px. A document whose height
   follows the window's (`100vh`) gets 400 px and scrolls.
 
@@ -2697,6 +2702,7 @@ none. Each later addition adds its row.
 | the step that is shown first | `start?` of the trace kind (§5.3) | declared | shows the first step | sends none |
 | edges without arrows, and what stands out | `directed?` of the graph kind, `strong?` of its nodes and edges (§5.3) | declared | draws every edge as an arrow, and all alike | sends none |
 | a canvas | the request `playground/canvas` and the notification `playground/canvasState`, worker to host, the notification `playground/canvasEvents`, host to worker, all during a produce (§5.2.2); `self.playground.canvas(request)` and `self.playground.picture(request, bitmap)` (§3.1); the kind `application/vnd.playground.canvas+json` (§5.3) | host feature `canvas`; the kind by `kinds` (§4.1) | names none: the package draws a still picture. Lists no such kind, so is sent none | asks for none |
+| WebAssembly in a renderer | `renderers[].policy?: "wasm"` of the manifest; `rendererFrames?` of `index.json` (§5.4) | declared | gives the renderer the frame without it: compiling fails, and the item says that it could not be drawn | declares none: its renderer compiles none |
 | places of a table's rows | `ranges?` of the table kind (§5.3) | declared | shows the table without links | sends none |
 | a library's text | LSP's `workspace/textDocumentContent`, host to worker, for a definition's URI (§4.1.1) | LSP's server capability `workspace.textDocumentContent.schemes` | asks for none: a definition in a library does nothing | names no scheme, is not asked |
 | the values of a verdict | `expected?` and `got?` of the verdicts kind (§5.3) | declared | shows the name and the message alone | sends none: the page shows its `message` |
