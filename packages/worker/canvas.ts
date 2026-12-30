@@ -285,10 +285,16 @@ export function canvasOf(host: Host) {
     const still = async () => {
       if (over) return;
       over = true;
-      const file = await surface.convertToBlob({ type: "image/png" });
-      const base64 = base64Of(new Uint8Array(await file.arrayBuffer()));
-      const image = { kind: "image/png", data: { base64, alt, width, height } };
-      host.emit([kinds.includes(image.kind) ? image : { kind: "text/plain", data: alt }]);
+      let item: Item = { kind: "text/plain", data: alt };
+      if (kinds.includes("image/png"))
+        try {
+          const file = await surface.convertToBlob({ type: "image/png" });
+          const base64 = base64Of(new Uint8Array(await file.arrayBuffer()));
+          item = { kind: "image/png", data: { base64, alt, width, height } };
+        } catch {
+          // No picture is to be had of it, as of WebGL that lost the graphics card: the words stand for it.
+        }
+      host.emit([item]);
     };
     done = async () => {
       if (broken) throw broken.error;

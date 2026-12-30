@@ -321,6 +321,19 @@ describe("a canvas where the page gives none (D203)", () => {
     // An older host gets the words.
     const old = await rig(() => "ok", { live: false, kinds: ["text/plain"] });
     expect(old.items()).toEqual([{ kind: "text/plain", data: "A clock" }]);
+    // WebGL that lost the graphics card leaves no picture: the words, and what the run itself says.
+    vi.stubGlobal(
+      "OffscreenCanvas",
+      class extends Surface {
+        override convertToBlob = () =>
+          Promise.reject(
+            new DOMException("Readback of the source image has failed", "EncodingError"),
+          );
+      },
+    );
+    const lost = await rig(() => "ok", { live: false });
+    expect(lost.items()).toEqual([{ kind: "text/plain", data: "A clock" }]);
+    expect(lost.answer()).toEqual({ status: "ok" });
   });
 
   it("is its words where nothing draws", async () => {
