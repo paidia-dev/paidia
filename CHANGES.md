@@ -1,5 +1,92 @@
 # Changes
 
+## 1.3.0
+
+This release draws what programs do: a processor's registers and stack at each step, and the waves of a sound. No setting was renamed or removed.
+
+- **Registers and memory you can see.** The steps of a program can be a drawing: registers as boxes, a vector or an array as a row of them, the stack as places on each other, and arrows to what is pointed at ([docs/playgrounds.md](https://github.com/paidia-dev/paidia/blob/v1.3.0/docs/playgrounds.md#the-steps-of-a-run)). For a language of your own it is one line of the package's description ([docs/guide.md](https://github.com/paidia-dev/paidia/blob/v1.3.0/docs/guide.md#the-steps-of-a-run)).
+- **Sounds you can see.** A sound shows its wave, with a line that glides along it, and one wave for each instrument or speaker ([docs/playgrounds.md](https://github.com/paidia-dev/paidia/blob/v1.3.0/docs/playgrounds.md#sounds)).
+- **Links that change a playground.** A link in your text puts another program into a playground of the page. What the reader has written stays ([docs/playgrounds.md](https://github.com/paidia-dev/paidia/blob/v1.3.0/docs/playgrounds.md#share-the-readers-code)).
+- **Pages that stay still.** What is below a playground no longer moves when it loads and runs, because a page keeps the room of its tabs, input fields and outputs from the start ([docs/styling.md](https://github.com/paidia-dev/paidia/blob/v1.3.0/docs/styling.md#a-place-for-the-input-fields)).
+- **Clearer graphs.** Edges are round and keep clear of their labels, a path or a state can stand out, edges may have no arrows, and a tree keeps the order of its branches ([docs/protocol.md](https://github.com/paidia-dev/paidia/blob/v1.3.0/docs/protocol.md#trees-and-graphs)).
+- **Symbols found by what they do.** Type `take` to find `↑`: the list says what each symbol is called ([docs/guide.md](https://github.com/paidia-dev/paidia/blob/v1.3.0/docs/guide.md#symbols-by-name)).
+
+### Sites
+
+#### Features
+
+- `<Playground>` of `@paidia/astro` takes the outputs' settings (`args={{ run: { seed: 7 } }}`) and all attributes of the element but `base`, such as `variant`, `name`, `load` and `run-timeout`. `inputs` needs no value there, as in HTML ([docs/frameworks.md](https://github.com/paidia-dev/paidia/blob/v1.3.0/docs/frameworks.md#the-astro-component)).
+- The framed embed can be light or dark as your page is, whatever the reader's system says: give the iframe the CSS property `color-scheme`, and the frame follows it, now in Safari too, also when it changes. Where a platform takes no CSS, write `&color-scheme=light` in the address (`docs/framed-embed.md`).
+- `<Playground>` of `@paidia/astro` and `renderStatic` take the files beside the code (`files`), each a text or what another playground of the page makes ([docs/playgrounds.md](https://github.com/paidia-dev/paidia/blob/v1.3.0/docs/playgrounds.md#files-beside-the-code)).
+- `--pg-input-min-height` keeps the place of the input fields (`inputs`) from the first paint, so that nothing below them moves when they come. Set it to the height that they have on your page ([docs/styling.md](https://github.com/paidia-dev/paidia/blob/v1.3.0/docs/styling.md#a-place-for-the-input-fields)). The fields also come sooner: their code loads beside the package, not after it.
+- A share link on the page itself opens at once: with `<a href="#pg.lesson-1=…">Try it with a loop</a>` your text can put another program into the playground `lesson-1`, which has `share`. As with every link, it runs only when the reader presses Run. What the reader wrote stays, and a line below the code says that the link opens once they reload the page (`state.linkWaits`). Before, such a link did nothing until the page was reloaded ([docs/playgrounds.md](https://github.com/paidia-dev/paidia/blob/v1.3.0/docs/playgrounds.md#share-the-readers-code)).
+- `view="wave"` on a `<paidia-output>` shows sounds as their waves, also those that your page gives it (`items`, a stored `snapshot`) and those of a language that offers no waveform by itself. `view="cells"` draws the state of a program as memory cells in the same way ([docs/playgrounds.md](https://github.com/paidia-dev/paidia/blob/v1.3.0/docs/playgrounds.md#sounds)).
+- `configure({ remotes })` takes paths of your own site: `{ url: "/remote/", ticket: "/ticket" }`. The page asks for a ticket there before each connection, and the console says what was wrong with the answer. A function for `ticket` works as before, and is still the way to a backend on another origin ([docs/sandbox.md](https://github.com/paidia-dev/paidia/blob/v1.3.0/docs/sandbox.md#running-on-a-remote)).
+- The edges of a graph are round at their corners, and their labels stand beside them instead of on them.
+- The wave of a sound can be one for each of its tracks, where the package tells them: the instruments of a tune, or two speakers. They stand in rows with their names, or in layers on top of each other with `--pg-wave-tracks: layers`. The colours follow your theme (`docs/styling.md`).
+- A sound can show its wave, beside its player or alone: Play, the wave with the place gliding along it, and the time. Name it where a package declares it, `output="tune tune.wave"`. Tokens set its height, its shape (a smooth curve, bars or steps), its fill and outline, the line and an axis of time (`docs/styling.md`).
+- A package can offer the steps of a program as a drawing beside the list: registers and variables as boxes, a vector or an array as a row of boxes, the stack as places on each other, with arrows at what is pointed at. It is a part of the output, which a page places by its name, `<paidia-output for="p1" output="steps.diagram">`, or gets as a tab where the package makes it one. Two views of the same steps, such as this one and the list, now always show the same step (`docs/playgrounds.md`, "The steps of a run"). The words beside what the drawing leaves out are the message `stateUnused`, and the word of that name for `itemsToHtml`, which draws the cells with `view: "cells"`.
+
+#### Fixes
+
+- An output on demand that only a `<paidia-output for>` names is computed when the site is built, like one that the playground's `tabs` name ([docs/building.md](https://github.com/paidia-dev/paidia/blob/v1.3.0/docs/building.md)).
+- `paidia pages` and the Astro integration run a playground with the attribute `variant` by the variants that it leaves. Before, an output computed in the build could come from another variant than the reader's ([docs/building.md](https://github.com/paidia-dev/paidia/blob/v1.3.0/docs/building.md#when-something-is-wrong)).
+- A page no longer moves when the playground draws the state of a program, or code whose parts lead to a source, over the copy that a build wrote: the copy has the same columns and lines.
+- A program whose `fetch` is refused reads that it has no network. The message said that a worker fetches only its own files, which tells a reader nothing.
+- What the reader typed and chose in the input fields (`inputs`) stays when a change of the page makes a new playground in the same element, such as another `variant` or more than 30 seconds out of the page. Before, the fields were empty again, and with `storage` the page then asked the reader which of two versions of their program to keep.
+- The size and the button of a file that a program offers are as large as the other words and buttons around an output. They were an eighth smaller.
+- The button that saves a graph as an SVG file stands beside a graph that leaves room for it, no longer in a row of its own. A graph wider than the screen opens at its first node and not at a corner that may be empty.
+- `--pg-output-min-height` also holds the place of several outputs that a playground or a `<paidia-output>` shows together. The first result of a run took the place away, and what is below moved up and down as the others came ([docs/styling.md](https://github.com/paidia-dev/paidia/blob/v1.3.0/docs/styling.md)).
+- What belongs to an item of an output stands as far from its neighbours as the items do: a note below a picture or a tree, the line after the steps of a run, an item's buttons, the detail of a term. Below the last of them there is no more space than below any other output; there was twice as much under goals and under a graph.
+- A program that prints a line at a time takes about a fifth less time to draw. Since 1.2.0 the page made the box of the buttons for each line, which has none.
+- A `<paidia-output for="…">` has its place from the first paint, with its toolbar where it has `controls`, if the page links `static.css`. It took none before its script had loaded, and then pushed down what is below it ([docs/playgrounds.md](https://github.com/paidia-dev/paidia/blob/v1.3.0/docs/playgrounds.md)).
+- On a page that reads from right to left, a value of a program stands as the program wrote it: `-5` was drawn as `5-` and `[1, 2, 3]` as `[3 ,2 ,1]` in tables, trees, the state of a program, and the names and messages of tests, steps and problems. A table begins at the edge of its output there, as everything else does.
+- A pane without padding (`chrome="none"`) no longer scrolls by one pixel when a graph comes last in it.
+- Every colour that a program prints is drawn: a colour of the 256 or of red, green and blue as the nearest of the 16 that the theme has, and the ground behind a text, also when it is inverse. Words on a coloured ground keep the page's own colour, so that they can be read. Before, only letters in one of the 16 had a colour ([docs/protocol.md](https://github.com/paidia-dev/paidia/blob/v1.3.0/docs/protocol.md)).
+- Several quick presses of Step, or of Step back, are as many steps. Until now a press while the prover still worked on the one before it was lost.
+- On a phone the page no longer moves by a line when a playground with a long table or a file for the reader has loaded: the copy that a build wrote keeps the room of their buttons. If you give `renderStatic` or `itemsToHtml` its `words` in your page's language, add `tablePrevious`, `tableNext` and `download`, as in the catalogues.
+- A name has the colour that the language server gives it, also where the language's grammar has one for it. So a type looks the same where it is declared and where it is used.
+- A problem whose message begins with its severity, such as OCaml's "Warning 8: …", is no longer shown as "Warning: Warning 8: …".
+- The slider of a sound glides while it plays. Before, it went on in steps, of some 6 pixels in a wide column.
+- The state of a program (registers, memory) gives long names, such as an address with its label, wider columns, so that a value beside one is no longer broken in the middle. Its headings have the font of your page.
+- The items of a step of a run look as they do in any output: as large and as far apart. They were an eighth smaller, and a drawing touched the words below it when the steps came last in their output. The buttons and words around a step have the font of your page, no longer that of code.
+- The first press of Step in a proof that has hidden lines or earlier cells before it goes to the first sentence on show. Before, that press changed nothing the reader could see, and `paidia pages` recorded only the start of such a proof.
+- A symbol typed by its name right after a number, such as `2\to`, now takes the name's place.
+- On a phone the page no longer moves by a line when the tabs of a playground with many outputs take a second row: a page made by the Markdown plugins, the Astro integration or `renderStatic` with `declared` keeps that room from the start.
+- `data-pg-wrap="false"` on a block that `upgrade()` turns into a playground also holds against a language that wraps its long lines of its own accord. Until now such a block wrapped all the same ([docs/playgrounds.md](https://github.com/paidia-dev/paidia/blob/v1.3.0/docs/playgrounds.md)).
+- An arrow such as `->` in coloured code stays whole where a long line wraps. Browsers put its `-` at the end of a row and its `>` on the next one.
+- The words and buttons around code have one size and the font of your page. An item's buttons were too large. "No goals.", the time of a sound, the rows above a drawing and the line of the hidden code were an eighth smaller than the rest, some of them in the font of code.
+
+### Language packages
+
+#### Features
+
+- The `label` of a picture's area shows as a tooltip when the reader points at the area. Until now only a screen reader read it, so look whether yours say something to a reader who sees the picture ([docs/guide.md](https://github.com/paidia-dev/paidia/blob/v1.3.0/docs/guide.md#images)).
+- A graph can be one whose edges have no arrows (`directed: false`), and a node or an edge can stand out (`strong: true`): a map of neighbours, the shortest path in a network, the state that a machine is in.
+- A group of outputs can show a part with a `view`, so that the wave of a sound is there before a page names it: `"shows": ["tune", "tune.wave"]` (`docs/guide.md`, "Outputs, parts and groups"). A page with an older version leaves such a group out and gives each output its tab.
+- The name at a resting cursor is marked wherever the document says it, also for a language server that answers `textDocument/references` and has no `documentHighlight`.
+- A part of an output can have a `view`, which draws its items in another way: `view: "wave"` shows a sound as its wave (`docs/guide.md`, "Sounds"). The worker sends nothing for it. An older page leaves such a part out.
+- A package's own renderer may compile WebAssembly: it declares `policy: "wasm"` beside its `module`. It runs only on a site that lets the package draw (`sandbox.renderers`), in a frame of its own that allows this and nothing else. The default sandbox is unchanged ([docs/protocol.md](https://github.com/paidia-dev/paidia/blob/v1.3.0/docs/protocol.md#54-renderers-of-your-own), [docs/sandbox.md](https://github.com/paidia-dev/paidia/blob/v1.3.0/docs/sandbox.md#renderers)).
+- A sound can tell the tracks that it mixes, and a page draws a wave for each. Give `soundItem` of `@paidia/worker` their samples, and a name for each that has one: `soundItem(wav, alt, { cues, tracks })` (`docs/guide.md`, "Sounds"). A list of cues alone works as before, and an older page plays the sound without the tracks.
+- A table of symbols (`editor.abbreviations`) can now serve the keys of an array language. It may have the space alone as a name, `{ " ": "‿" }`, and a symbol may say what it is called, `{ "r": { "symbol": "↑", "title": "Take, Prefixes" } }`: the list shows that, and Ctrl+Space after `take` finds the symbol. An older version refuses such a table as a whole, so a package with one needs this version ([docs/guide.md](https://github.com/paidia-dev/paidia/blob/v1.3.0/docs/guide.md#symbols-by-name)).
+- `startPackage(dir, { kinds: ["text/plain", "text/x-ansi"] })` runs a package as on an older page, one that can show only those kinds of items. A run then rejects once it gives an item of another kind that has no `text`, since such a page refuses it ([docs/guide.md](https://github.com/paidia-dev/paidia/blob/v1.3.0/docs/guide.md#a-languages-own-checks)).
+- A program's state can be drawn as memory cells: registers as boxes, a vector register, an array or a list such as `[5, 2, 8]` as a row of boxes that touch, a dictionary or an object with its keys above them, and the stack as places on each other. Declare a part of the output with `view: "cells"`; it works for a state alone and for the steps of a trace. Eight optional members make the drawing say more: what a cell holds (`count`, `first`, `size`, `flags`), where it points (`to`), and what is not used yet (`docs/guide.md`, "The steps of a run"). An older page leaves the part out and draws the list as before.
+- The steps of a run may open at another step than the first: `traceItem(steps, { start })`, or `start` in the trace's data. A search whose steps are its solutions opens at the best one ([docs/protocol.md](https://github.com/paidia-dev/paidia/blob/v1.3.0/docs/protocol.md#the-steps-of-a-run)).
+- A group may show one part with a `view` alone, `"shows": ["steps.diagram"]`, which gives that view a tab of its own before its output's (`docs/guide.md`, "Outputs, parts and groups"). And such a part may list kinds that its view does not draw, which are then drawn as usual.
+- A picture's `text`, of SVG or of pixels, is there for a screen reader right after the picture's name, line by line, also in a step of a run, and without the lines that the name or the picture's areas have said. A package need no longer print beside a drawing what the drawing shows ([docs/guide.md](https://github.com/paidia-dev/paidia/blob/v1.3.0/docs/guide.md#images)).
+
+#### Fixes
+
+- A program that draws with WebGL and loses the graphics card ends as its worker says, also on a page that gives it no canvas. The picture's words stand in its place, and no longer an error of the browser's ([docs/protocol.md](https://github.com/paidia-dev/paidia/blob/v1.3.0/docs/protocol.md#522-a-canvas-that-a-program-draws-on)).
+- A graph that is a tree is drawn in the order of its edges, so a syntax tree of `f x` no longer comes out as `x f`.
+- `paidia check <dir> --update <examples-dir>` exits with 0 when the first example is new or prints something new. It wrote the files, but failed at the check of the outputs alone.
+
+### Operators
+
+#### Features
+
+- Where AppArmor keeps the remote from starting a jail, as on Ubuntu 24.04 and later, the error at the start names AppArmor's rule and the command that lifts it. Before, it gave only bubblewrap's own words, such as `setting up uid map: Permission denied` ([docs/remote.md](https://github.com/paidia-dev/paidia/blob/v1.3.0/docs/remote.md#what-the-machine-needs)).
+
 ## 1.2.0
 
 This release lets pages and languages show more, and it closes a security hole. No setting was renamed or removed.
