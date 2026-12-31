@@ -26,10 +26,13 @@ export const named = (s: Pick<ControlSnapshot, "output" | "shown">): string[] | 
       ? undefined
       : [s.output];
 
-/** Whether a run is in progress: one of the outputs named, or any. */
+/**
+ * Whether a run is in progress: one of the outputs named, or any. One that follows the typing or a control
+ * of the page counts once it takes a while, or the buttons would flicker at each step (D274).
+ */
 const running = (s: ControlSnapshot) =>
   s.state.waiting === true ||
-  (named(s)?.some((id) => s.state.running.includes(id)) ?? s.state.running.length > 0);
+  s.state.running.some((id) => !s.progress[id]?.quiet && (named(s)?.includes(id) ?? true));
 
 /** The declarations of the outputs named that have the trigger. */
 const triggered = (s: ControlSnapshot, trigger: "run" | "change" | "demand") =>

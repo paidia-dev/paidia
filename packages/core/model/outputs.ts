@@ -159,6 +159,10 @@ interface OutState extends RunText {
   /** The step a worker announced, while running. */
   step?: string;
   startedAt?: number;
+  /** The last run followed the typing, the code or a control of the page (D274). */
+  live?: boolean;
+  /** While such a run is quiet: what ends that. */
+  quiet?: ReturnType<typeof setTimeout> | undefined;
   /** How long the last run that a worker answered took (D191). */
   ms?: number;
   /** A press of the reader's ran it here: where the site asks for it, it follows their typing (D193). */
@@ -169,6 +173,9 @@ interface OutState extends RunText {
 }
 
 const DEBOUNCE_MS = 500;
+
+/** How long a run that follows something goes on before a view shows it (D274). */
+const QUIET_MS = 1000;
 
 /** Why a run ends that was stopped: the kernel gives its worker a second at most to end it (D180). */
 const stopped = () => new PlaygroundError("cancelled", "the run was stopped");
@@ -1120,6 +1127,7 @@ function refused(
     const state: OutState = me.outputs.outs.get(id) ?? { items: [], status: "idle", seeded: false };
     me.outputs.outs.set(id, state);
     state.run = run;
+    state.live = false;
     state.status = "failed";
     state.error = errorOf(error);
     delete state.step;
@@ -1253,6 +1261,12 @@ async function produce(
   delete state.stopped;
   if (fresh) delete state.ms;
   state.startedAt = Date.now();
+  state.live = by === "auto" || options.live === true;
+  if (state.live)
+    state.quiet = setTimeout(() => {
+      delete state.quiet;
+      outputMoved(me, id);
+    }, QUIET_MS);
   // What an earlier run showed stays until this one has items, or ends with none of its own: its
   // first take the place (D229). An item's action adds to what is there.
   const text = textNow(me, id);
@@ -1294,6 +1308,8 @@ async function produce(
     if (stays) state.stopped = doc.hash;
     state.status = status;
     delete state.step;
+    clearTimeout(state.quiet);
+    delete state.quiet;
     if (error !== undefined) state.error = errorOf(error);
     const bySelf = status === "ok" || status === "error";
     // One that was given up would have taken longer.
@@ -1518,6 +1534,7 @@ async function produce(
       // Nor is what the same press would run next.
       if (other) extra.ceiling?.abort(error);
       me.outputs.going.delete(id);
+      clearTimeout(state.quiet);
       me.outputs.outs.set(id, before);
       outputMoved(me, id);
       // The run's listeners heard it start: it ends for them with nothing, and the output is as it was.

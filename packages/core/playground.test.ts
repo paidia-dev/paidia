@@ -921,6 +921,34 @@ describe("the model: running", () => {
     expect(why).toEqual(["superseded", "cancelled", "cancelled", "cancelled"]);
   });
 
+  it("says of a run that follows a control of the page that it does, and that it is quiet for a second (D274)", async () => {
+    vi.useFakeTimers();
+    const { pg, engine } = rig();
+    engine.handler = (_p, _e, signal) =>
+      new Promise((_r, reject) =>
+        signal?.addEventListener("abort", () => reject(new DOMException("", "AbortError"))),
+      );
+    const now = () => pg.snapshot.progress["run"];
+    void pg.run("run", { live: true });
+    await vi.advanceTimersByTimeAsync(900);
+    expect(now()).toMatchObject({ by: "site", live: true, quiet: true });
+    // The control's next step is another run, with a second of its own.
+    void pg.run("run", { live: true });
+    await vi.advanceTimersByTimeAsync(900);
+    expect(now()).toMatchObject({ quiet: true });
+    await vi.advanceTimersByTimeAsync(200);
+    expect(now()).toMatchObject({ live: true });
+    expect(now()).not.toHaveProperty("quiet");
+    // A press is no such run.
+    void pg.run("run", { by: reader });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(now()).not.toHaveProperty("live");
+    expect(now()).not.toHaveProperty("quiet");
+    pg.stop();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(now()).toBeUndefined();
+  });
+
   it("tells once what a turn brings, before the run is over, and releases what it replaced (D133)", async () => {
     const { pg, engine } = rig();
     const cell = (ref: string): Item => ({
@@ -2429,7 +2457,7 @@ describe("the model: provenance and the site's run() of foreign code (D105)", ()
     );
     await refuses(
       run("run", { timeout: 9 }),
-      'run(): unknown option "timeout": the options are args, stdin, argv, options, range, timeoutMs, signal, by',
+      'run(): unknown option "timeout": the options are args, stdin, argv, options, range, timeoutMs, signal, live, by',
     );
     await refuses(
       run(null),

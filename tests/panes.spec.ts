@@ -1185,3 +1185,51 @@ test("an item is 12 px from the next and has nothing below it at the end, whatev
   expect(words).toHaveLength(10);
   expect(words).toEqual(words.map(() => ["14px", around]));
 });
+
+test("a result that follows a control of the page changes where it stands, and no button or line comes and goes (D274)", async ({
+  page,
+}) => {
+  const url = `${FULL}/slider-test.html`;
+  await servePage(
+    page,
+    url,
+    '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>slider</title><script type="module" src="/element/define.js"></script></head><body><main><paidia-playground id="p" language="echo" base="/"><pre><code>echo 0</code></pre></paidia-playground></main></body></html>',
+  );
+  await openPage(page, url);
+  await expect(page.locator("#p .cm-line")).toHaveText("echo 0");
+  const seen = await page.locator("#p").evaluate(async (element) => {
+    const p = element as HTMLElement & {
+      value: string;
+      run(output: string, options?: { live: boolean }): Promise<unknown>;
+    };
+    const root = p.shadowRoot as ShadowRoot;
+    const frame = () => new Promise(requestAnimationFrame);
+    await p.run("run");
+    await frame();
+    await frame();
+    const item = root.querySelector(".pg-item-frame");
+    const look = () =>
+      JSON.stringify([
+        ...[...root.querySelectorAll("button")].map((b) => [b.textContent, b.disabled]),
+        root.querySelector(".pg-dated")?.textContent,
+      ]);
+    const rest = look();
+    const others = new Set<string>();
+    // Each look while a run goes on, also one that a fast program ends before it is painted.
+    const watch = new MutationObserver(() => {
+      const runs = root.querySelector('.pg-output[data-status="running"]');
+      if (runs && look() !== rest) others.add(look());
+    });
+    watch.observe(root, { subtree: true, childList: true, attributes: true, characterData: true });
+    for (let n = 1; n <= 12; n++) {
+      p.value = `echo ${n}`;
+      await p.run("run", { live: true });
+      await frame();
+    }
+    await frame();
+    watch.disconnect();
+    return { others: [...others], stays: item?.isConnected };
+  });
+  expect(seen).toEqual({ others: [], stays: true });
+  await expect(page.locator("#p .pg-output")).toContainText("12");
+});

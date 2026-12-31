@@ -310,6 +310,13 @@ describe("the built-in definitions", () => {
   test("Stop is there only while a run is in progress", () => {
     expect(stateOf("stop", snap()).hidden).toBe(true);
     expect(stateOf("stop", snap({ state: { running: ["run"] } }))).toEqual({ label: "Stop" });
+    // One that follows a control of the page changes no button in its first second (D274).
+    const quiet = snap({
+      state: { running: ["run"] },
+      progress: { run: { live: true, quiet: true } },
+    });
+    expect(stateOf("stop", quiet).hidden).toBe(true);
+    expect(stateOf("run", quiet)).toMatchObject({ busy: false, disabled: false });
   });
 
   test("Reset is always there and always resets, Undo reset while there is one to take back (D171)", async () => {

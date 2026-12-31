@@ -472,6 +472,8 @@ export class ModelCore extends EventTarget implements Model {
       ...(o?.step === undefined ? {} : { step: o.step }),
       ...(o?.startedAt === undefined ? {} : { since: o.startedAt }),
       ...(o?.run === undefined ? {} : { by: o.run.by }),
+      ...(o?.live ? { live: true } : {}),
+      ...(o?.quiet === undefined ? {} : { quiet: true }),
     };
   }
 

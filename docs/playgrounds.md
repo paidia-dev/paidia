@@ -611,12 +611,17 @@ import { itemsToText } from "/paidia/element/items.js";
 const program = document.querySelector("#triangle");
 document.querySelector("#n").addEventListener("input", async (event) => {
   program.value = `n = ${event.target.value}\nprint(n * (n + 1) // 2)`;
-  const { outputs } = await program.run("run");
+  const { outputs } = await program.run("run", { live: true });
   // The next step of the slider ends this run: then it has nothing to show.
   if (outputs.run?.status === "ok")
     document.querySelector("#sum").textContent = itemsToText(outputs.run.items);
 });
 ```
+
+`live: true` says that the run follows a field of yours. The playground then draws the result in the place of the last
+one, so a picture does not blink and nothing moves. Stop appears once such a run has taken a second. A screen reader is not told
+of these runs: the `<output>` above says the result. Leave the option out for a button of yours that runs the program
+once.
 
 Such a call before the reader's first press of Run starts the language's download. So say beside the field how
 much that is, or turn the field on after the first run (`playground-items` tells of it). The call is refused,
@@ -643,7 +648,7 @@ A choice is set to the id of one of its values. If your page changes a value lat
 const program = document.querySelector("#sample");
 document.querySelector("#seed").addEventListener("input", (event) => {
   program.args = { run: { seed: Number(event.target.value) } };
-  program.run("run");
+  program.run("run", { live: true });
 });
 ```
 

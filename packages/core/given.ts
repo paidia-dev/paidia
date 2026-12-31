@@ -9,6 +9,7 @@ import type { By } from "../kernel/index.ts";
 import { own } from "../protocol/freeze.ts";
 import {
   array,
+  boolean,
   formatIssues,
   is,
   type Issue,
@@ -60,6 +61,7 @@ const RUN: Takes<RunOptions> = {
   signal: refine(unknown(), (signal) =>
     isObject(signal) && "aborted" in signal ? undefined : "expected an AbortSignal",
   ),
+  live: boolean(),
   by: BY,
 };
 

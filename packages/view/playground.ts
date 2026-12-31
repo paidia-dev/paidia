@@ -446,14 +446,14 @@ export function mountPlayground(
   }
   /**
    * The outputs the last press ran: Run's, or those that answer the page's tests (D193). One that ran
-   * again because the reader typed is not among them, so nothing is said into the typing.
+   * again because the reader typed or moved a control of the page is not among them, so nothing is said into that.
    */
   function pressed() {
     const runs = pg.outputs
       .filter((o) => o.triggers.includes("run"))
       .map((o) => ({ ...pg.progressOf(o.id), tests: o.tests === true, output: pg.output(o.id) }))
       // Nor is what a build computed a run of this page.
-      .filter((o) => o.by !== "auto" && (o.since !== undefined || o.output.status === "failed"));
+      .filter((o) => !o.live && (o.since !== undefined || o.output.status === "failed"));
     const last = Math.max(...runs.map((o) => o.since ?? 0));
     const tests = last > 0 && !runs.some((o) => !o.tests && o.since === last);
     return { tests, outputs: runs.filter((o) => o.tests === tests).map((o) => o.output) };

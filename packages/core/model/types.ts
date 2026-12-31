@@ -356,6 +356,13 @@ export interface RunProgress {
   since?: number;
   /** Who asked for it: `auto` is no press and no call, an output that follows the code. */
   by?: RunInfo["by"];
+  /**
+   * It follows the reader's typing, the code or a control of the page (`run()` with `live`): its result
+   * is drawn in the place of the last one, and nothing says that it runs or how it ended.
+   */
+  live?: true;
+  /** Such a run began less than a second ago: no button changes for it yet. */
+  quiet?: true;
 }
 
 /** When an attached host gets its editor (`attach()`). */
@@ -698,6 +705,12 @@ export interface RunOptions {
   timeoutMs?: number;
   /** Ends the run when aborted, as `cancel()` does (D180). */
   signal?: AbortSignal;
+  /**
+   * The run follows a control of your page, such as a slider (D274): its result is drawn in the place of
+   * the last one, as after typing with `live="run"`. Stop appears once it has run for a second, and a
+   * screen reader is not told of it.
+   */
+  live?: boolean;
   /**
    * Who asks (D115): the event that caused the call (`run(output, { by: event })`), or `"site"`
    * (default) for the site's own call. The kernel counts an event as the reader's only if it is a

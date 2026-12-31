@@ -101,8 +101,8 @@ const SOON = 1000;
 export function saysEarlier(pg: PlaygroundModel, output: string): boolean {
   const { status } = pg.output(output);
   if (status !== "running") return status !== "idle" && status !== "ok" && status !== "error";
-  const { since = Number.POSITIVE_INFINITY, by } = pg.progressOf(output);
-  return by !== "auto" && (pg.state.engine !== "ready" || Date.now() - since >= SOON);
+  const { since = Number.POSITIVE_INFINITY, live } = pg.progressOf(output);
+  return !live && (pg.state.engine !== "ready" || Date.now() - since >= SOON);
 }
 
 /** What a pane's line says: that the items may be out of date or are an earlier run's, or what a run does. */
@@ -320,7 +320,7 @@ export function createPane(options: PaneOptions): Pane {
   /**
    * How often a run that somebody asked for took the place of an earlier one here: its items get views of
    * their own, as after an empty pane, so a page the program made starts anew. One that follows the
-   * code is drawn into the views that are there.
+   * code or a control of the page is drawn into the views that are there.
    */
   let round = 0;
   let renew = false;
@@ -383,8 +383,9 @@ export function createPane(options: PaneOptions): Pane {
     const none = snapshot.items.length === 0;
     const idle = snapshot.status === "idle";
     const triggers = decl?.triggers ?? [];
-    // What only the reader's typing ran again is not read out: a press says what came of it (D193).
-    const itself = pg.progressOf(output).by === "auto";
+    // What only the reader's typing or a control of the page ran again is not read out: a press says what
+    // came of it (D193, D274).
+    const itself = pg.progressOf(output).live === true;
     const typed = triggers.join() === "run" && itself;
     set(root, "aria-live", typed ? "off" : "polite");
     // Whether a run gave what there is, nothing too; an idle output with nothing had none, or a Reset since.
