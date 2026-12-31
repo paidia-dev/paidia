@@ -141,12 +141,18 @@ test("the server's format, highlights, folding, references, rename and code acti
   const value = () =>
     page.evaluate(() => (document.getElementById("r") as { value?: string }).value);
   await expect(r.locator(".cm-editor")).toBeVisible();
-  await r.locator(".cm-content").click();
+  await r.evaluate((el) => (el as unknown as { activate(): Promise<void> }).activate());
   // The controls wait for the server, then open.
   for (const name of ["format", "rename", "code-actions"])
     await expect(r.locator(`button[part~=${name}]`)).toBeEnabled({ timeout: 15000 });
 
-  // Highlights: with the cursor on `foo` in `let foo`, the write and the read are marked.
+  // Highlights: none before the reader turns to the code, though its cursor stands on a name.
+  const ringed = r.locator(".pg-highlight-read, .pg-highlight-write");
+  await page.waitForTimeout(400); // the time the rings need
+  await expect(ringed).toHaveCount(0);
+  await r.locator(".cm-content").focus();
+  await expect(ringed).not.toHaveCount(0);
+  // With the cursor on `foo` in `let foo`, the write and the read are marked.
   await page.keyboard.press("ControlOrMeta+Home");
   for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
   await expect(r.locator(".pg-highlight-write")).toHaveCount(1, { timeout: 5000 });

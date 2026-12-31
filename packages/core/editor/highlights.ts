@@ -1,7 +1,8 @@
 /**
  * Document highlights (docs/plan.md D94): while the cursor rests on a name, the places that read
  * it and the places that write it have a ring (`--pg-highlight-read`, `--pg-highlight-write`).
- * Typing or moving the cursor clears them; they are asked for again once the cursor rests.
+ * Typing or moving the cursor clears them; they are asked for again once the cursor rests. Code that
+ * the reader has not turned to shows no cursor, and so no rings.
  * Part of the chunk `capable.ts`.
  */
 import { type Extension, RangeSetBuilder, StateEffect, StateField } from "@codemirror/state";
@@ -40,7 +41,7 @@ class Resting {
     this.#wait();
   }
   update(u: ViewUpdate): void {
-    if (u.selectionSet || u.docChanged) this.#wait();
+    if (u.selectionSet || u.docChanged || (u.focusChanged && u.view.hasFocus)) this.#wait();
   }
   destroy(): void {
     clearTimeout(this.timer);
@@ -53,7 +54,7 @@ class Resting {
     const view = this.#view;
     const link = linkOf(view);
     const main = view.state.selection.main;
-    if (!link?.session.capabilities.highlight || !main.empty) return;
+    if (!view.hasFocus || !link?.session.capabilities.highlight || !main.empty) return;
     const state = view.state;
     const version = link.sync();
     const signal = link.question("highlights");
