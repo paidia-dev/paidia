@@ -174,7 +174,12 @@
         packages.node-modules = pkgs.importNpmLock.buildNodeModules {
           inherit package packageLock;
           inherit (config) nodejs;
-          derivationArgs = { inherit version; };
+          derivationArgs = {
+            inherit version;
+            # No package's install script runs, as .npmrc has it. nixpkgs' hook ends with an
+            # `npm rebuild', which would run them; esbuild's only makes its command start faster.
+            npmRebuildFlags = [ "--ignore-scripts" ];
+          };
         };
 
         npmTask =
