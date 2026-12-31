@@ -26,7 +26,7 @@ import { type PackageIndex, wentOn } from "../kernel/index.ts";
 import type { SiblingFile } from "../data/notes.ts";
 import { hasFields, type OutputDecl } from "../protocol/index.ts";
 import type { DrawnControl } from "./controls.ts";
-import { h } from "./dom.ts";
+import { h, set } from "./dom.ts";
 import { drawnByView, foldedCode } from "./slices.ts";
 import { askFocus, keepFocus, shownWith } from "./focus.ts";
 
@@ -138,6 +138,11 @@ export interface RegionRow<T> {
    * nothing, it goes. The chunk loads as soon as the place is held.
    */
   readonly holds?: (s: PlaygroundSnapshot, at: RegionAt) => boolean;
+  /**
+   * The part of the view's own element. A held place has it until the view is there, so a site that
+   * places or hides the region by it does so from the first paint.
+   */
+  readonly part?: string;
 }
 
 /** The fields of an output that asks the reader for input up front (D91). */
@@ -221,6 +226,7 @@ const files: RegionRow<readonly Readonly<SiblingFile>[]> = {
     s.files === undefined &&
     (at.page?.getAttribute("notes") ?? "false") !== "false" &&
     at.page?.querySelector(":scope > template[data-file]") !== null,
+  part: "files",
   load: () => import("./files-region.ts").then((m) => m.view),
 };
 
@@ -283,6 +289,7 @@ const hints: RegionRow<ExerciseHelp> = {
     const page = at.page as { hints?: readonly unknown[]; solution?: unknown };
     return written(page.solution) || page.hints?.some(written) === true;
   },
+  part: "hints",
   load: () => Promise.all([HINTS.load(), HINTS.controls()]).then(([m]) => m.view),
 };
 
@@ -308,6 +315,7 @@ const inputFields: RegionRow<InputFields> = {
     const decl = s.language?.outputs.find((o) => o.id === at.output);
     return decl ? hasFields(decl) : at.awaited === true;
   },
+  part: "input",
   load: () => import("./input-fields.ts").then((m) => m.view),
 };
 
@@ -453,11 +461,11 @@ export function createRegions(
   /** Shown: its view with a value, or its place held. */
   const shown = (d: Drawn): boolean => (d.view ? d.value !== undefined : d.held);
   /** Marks the host held or not. */
-  const hold = (d: Drawn, held: boolean): void => {
+  const hold = (row: RegionRow<unknown>, d: Drawn, held: boolean): void => {
     if (d.held === held) return;
     d.held = held;
-    if (held) d.host.setAttribute("data-held", "");
-    else d.host.removeAttribute("data-held");
+    set(d.host, "data-held", held);
+    set(d.host, "part", held ? row.part : undefined);
   };
 
   /** The chunk of a region, asked for once unless it does not come. */
@@ -483,7 +491,7 @@ export function createRegions(
     }
     at.loading = false;
     if (destroyed) return;
-    hold(at, false);
+    hold(row, at, false);
     at.words = ctx.translator;
     at.view = view(at.host, ctx);
     at.view.update(at.value);
@@ -516,7 +524,7 @@ export function createRegions(
         const before = shown(d);
         // Held while the page says so, and from then on until the view is there.
         const kept = d.held || (first && row.holds !== undefined);
-        hold(d, !d.view && (given === HELD || (value !== undefined && kept)));
+        hold(row, d, !d.view && (given === HELD || (value !== undefined && kept)));
         // One that does not come is asked for again, and told of, once the region shows.
         if (given === HELD && !d.view) chunk(row, d).catch(() => {});
         const was = d.value;

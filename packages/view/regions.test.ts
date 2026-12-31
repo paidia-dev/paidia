@@ -353,6 +353,7 @@ describe("the regions' loop", () => {
       place: "above-code",
       when: (s) => (s as unknown as { v?: unknown }).v,
       holds: (s) => (s as unknown as { promised?: boolean }).promised === true,
+      part: "its-part",
       load: () => {
         loads++;
         return new Promise((resolve) => {
@@ -366,6 +367,8 @@ describe("the regions' loop", () => {
     const host = () => regions.hosts("above-code")[0] as unknown as FakeElement | undefined;
     draw({ promised: true });
     expect(host()?.hasAttribute("data-held")).toBe(true);
+    // A site places it by its part before the view is there; then the view's own element has that part.
+    expect(host()?.getAttribute("part")).toBe("its-part");
     // The chunk loads beside what the value waits for, and once; the place stays held until it is there.
     expect(loads).toBe(1);
     draw({ promised: false, v: 1 });
@@ -374,6 +377,7 @@ describe("the regions' loop", () => {
     finish();
     await settle();
     expect(host()?.hasAttribute("data-held")).toBe(false);
+    expect(host()?.hasAttribute("part")).toBe(false);
     // The value is there first: the place is held for the view as well (D182).
     const first = createRegions(["above-code"], {} as ViewContext, () => {}, [row]);
     first.draw(first.pick({ v: 1 } as unknown as PlaygroundSnapshot, { output: undefined }));
