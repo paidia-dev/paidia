@@ -287,3 +287,4 @@ Texts cite `docs/plan.md` with a decision's number, a section's or a source's. E
 - [D271](decisions/D271.md). A state drawn as memory cells (2026-12-29)
 - [D272](decisions/D272.md). Every colour that a program prints is drawn (2026-12-30)
 - [D273](decisions/D273.md). A package's renderer may compile WebAssembly, where the site lets it draw (2026-12-30) *(approved by the author)*
+- [D274](decisions/D274.md). A page says of a run that it follows a control of its own (2026-12-31)

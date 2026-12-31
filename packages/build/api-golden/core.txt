@@ -1831,6 +1831,7 @@ name . RunOptions	interface RunOptions { }
 name . RunOptions.args	args?: unknown;
 name . RunOptions.argv	argv?: readonly string[];
 name . RunOptions.by	by?: By;
+name . RunOptions.live	live?: boolean;
 name . RunOptions.options	options?: Readonly<Record<string, string>>;
 name . RunOptions.range	range?: RangeInput;
 name . RunOptions.signal	signal?: AbortSignal;
@@ -1838,6 +1839,8 @@ name . RunOptions.stdin	stdin?: string;
 name . RunOptions.timeoutMs	timeoutMs?: number;
 name . RunProgress	interface RunProgress { }
 name . RunProgress.by	by?: RunInfo["by"];
+name . RunProgress.live	live?: true;
+name . RunProgress.quiet	quiet?: true;
 name . RunProgress.since	since?: number;
 name . RunProgress.step	step?: string;
 name . RunRequest	type RunRequest<P, R> = WorkerMethod<P, R> & { readonly kind: "request"; readonly during: readonly [ "playground/produce", ...string[] ]; readonly feature: { readonly side: "host"; readonly name: string; }; readonly hands?: never; };
@@ -3203,6 +3206,7 @@ name ./element RunOptions	interface RunOptions { }
 name ./element RunOptions.args	args?: unknown;
 name ./element RunOptions.argv	argv?: readonly string[];
 name ./element RunOptions.by	by?: By;
+name ./element RunOptions.live	live?: boolean;
 name ./element RunOptions.options	options?: Readonly<Record<string, string>>;
 name ./element RunOptions.range	range?: RangeInput;
 name ./element RunOptions.signal	signal?: AbortSignal;
