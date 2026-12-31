@@ -279,6 +279,39 @@ test("a page takes the site's colour scheme, and its own where it names one", {
   expect(await canvas()).toBe("rgba(0, 0, 0, 0)");
 });
 
+test("a package's own renderer is light or dark as the page is, with the page's colour behind it (D13)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await openPage(page, `${RENDERERS_FULL}/links.html`);
+  const el = page.locator("#links");
+  const looks = async (scheme: string, ground: string) => {
+    await page.evaluate(
+      ([scheme, ground]) => {
+        Object.assign(document.documentElement.style, { colorScheme: scheme, background: ground });
+      },
+      [scheme, ground] as const,
+    );
+    await el.locator(".pg-run").click();
+    await expect(el.locator(".pg-output")).toHaveAttribute("data-status", "ok");
+    const row = el.frameLocator("iframe.pg-render-frame").frameLocator("iframe").locator(".row");
+    await expect(row.first()).toBeVisible();
+    return row.first().evaluate((row) => {
+      const { colorScheme, backgroundColor } = getComputedStyle(document.documentElement);
+      return [colorScheme, backgroundColor, getComputedStyle(row).color];
+    });
+  };
+  const [scheme, ground, text] = await looks("dark", "rgb(1, 2, 3)");
+  expect([scheme, ground]).toEqual(["dark", "rgb(1, 2, 3)"]);
+  // White, or nearly so in Firefox.
+  expect(text).toMatch(/^rgb\(25\d, 25\d, 25\d\)$/);
+  // On a light page nothing is set: the page shows through.
+  expect(await looks("light", "rgb(250, 251, 252)")).toEqual([
+    "normal",
+    "rgba(0, 0, 0, 0)",
+    "rgb(0, 0, 0)",
+  ]);
+});
+
 test("a page with a viewport tag has a slider for its width, by key and by pointer", {
   tag: "@cross-browser",
 }, async ({ page }) => {

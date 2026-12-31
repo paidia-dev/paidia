@@ -10,8 +10,8 @@
  */
 import { type Drawing, drawInFrame } from "../../kernel/index.ts";
 import type { Item, Range } from "../../protocol/index.ts";
-import { h, set, setText } from "../dom.ts";
-import { tokenAt, tokensOf } from "../tokens.ts";
+import { groundAt, h, set, setText } from "../dom.ts";
+import { schemeAt, tokenAt, tokensOf } from "../tokens.ts";
 import { type DrawnPage, drawPage } from "./drawn-page.ts";
 import type { ItemCtx, ItemView, ItemViewFactory } from "./types.ts";
 
@@ -97,6 +97,7 @@ const view: ItemViewFactory = (host, _first, ctx): ItemView => {
       onLink: (ranges, scroll) => ctx.linker?.show(ranges ?? [], scroll),
       // The page's tokens where the item is shown, read as the frame connects.
       tokens: (names) => tokensOf(names, (name) => tokenAt(box, name)),
+      look: () => ({ scheme: schemeAt(box), ground: groundAt(box) }),
     });
     drawing.links(links);
   }

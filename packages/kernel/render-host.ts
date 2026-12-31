@@ -216,6 +216,8 @@ interface Common {
   texts?: FrameTexts;
   /** The page's design tokens for the renderer, from the view that draws the item. */
   tokens?: Tokens;
+  /** Whether the page is light or dark there, and the colour behind the output, for a package's renderer. */
+  look?: () => { readonly scheme: "light" | "dark"; readonly ground?: string | undefined };
   /** The page removed the frame: it loaded a second document, reported another policy, or never spoke. */
   onRemoved?: () => void;
 }
@@ -384,6 +386,7 @@ function renderInFrame(options: Common & FrameDocument): Drawing {
         module: new Blob([renderer.module, "\n;", SETTLE], { type }),
         data: renderer.data,
         tokens: tokensOf(options.tokens),
+        ...(options.look ? { look: options.look() } : {}),
         transfer: [],
       };
     const { port1, port2 } = new MessageChannel();

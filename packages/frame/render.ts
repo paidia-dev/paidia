@@ -15,7 +15,7 @@
  *
  * The renderer document tells the page it is listening once the nested one is,
  * and hands the page's port on unopened. The nested document takes one `connect`
- * with that port, then one `render` message: `{ module: Blob, data, tokens, texts? }`.
+ * with that port, then one `render` message: `{ module: Blob, data, tokens, look?, texts? }`.
  * It imports the module from a blob: URL and calls its `render(data, element, host)`.
  * It tells the page only its height, an item's actions, and the document ranges it
  * links to (D53); the page tells it the ranges linked and marked now (`links`).
@@ -27,6 +27,7 @@ import {
   is,
   literal,
   object,
+  oneOf,
   optional,
   record,
   string,
@@ -38,12 +39,18 @@ const connect = object(
   { type: literal("connect"), protocol: literal(FRAME_PROTOCOL) },
   { strict: true },
 );
+/** The page where the item is: light or dark, and the colour behind the output. */
+const look = object(
+  { scheme: oneOf(["light", "dark"]), ground: optional(string({ maxLength: 200 })) },
+  { strict: true },
+);
 const renderMessage = object(
   {
     type: literal("render"),
     module: instance(Blob, "Blob"),
     data: unknown(),
     tokens: record(string({ maxLength: 200 })),
+    look: optional(look),
     texts: optional(frameTexts),
   },
   { strict: true },
@@ -194,9 +201,16 @@ function draw(frame: Window): void {
     }
     if (rendered || !is(renderMessage, event.data)) return;
     rendered = true;
-    const { module, data, tokens, texts } = event.data;
+    const { module, data, tokens, look, texts } = event.data;
     for (const [name, value] of Object.entries(tokens))
       if (/^--pg-[a-z0-9-]+$/.test(name)) root.style.setProperty(name, value);
+    if (look?.scheme === "dark") {
+      // The document around this one is light, so a browser puts a ground of its own behind a dark one: it is
+      // the page's. In a layer, where every rule of the renderer's wins, and on paper all is light.
+      const style = frame.document.createElement("style");
+      style.textContent = `@media screen{@layer{:root{color-scheme:dark;background:${look.ground ?? "Canvas"}}}}`;
+      frame.document.head.append(style);
+    }
     const element = frame.document.createElement("div");
     // The page's words for the frame, in their own language (D103).
     if (texts) {

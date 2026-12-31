@@ -2513,6 +2513,8 @@ export function render(data: unknown, element: HTMLElement, host: {
 
 - **Where it runs:** in a sandboxed frame of its own, separate from your workers. That frame has no network, no
   eval and no workers, and allows inline styles. Nothing needs clearing up: the frame goes as a whole.
+- **Its colours:** the document is light or dark as the page is where the output stands, and the page shows behind it. Text and
+  controls that you give no colour can be read on both. For your own colours take the `tokens`, or `light-dark()`.
 - **When it runs:** only on a site that lets your package draw ([sandbox.md](sandbox.md#renderers)). Give each item a `text`, which
   every other site shows in its place.
 - **WebAssembly:** declare `policy: "wasm"` beside the `module`, and your module may compile it. The frame has no network, so the
